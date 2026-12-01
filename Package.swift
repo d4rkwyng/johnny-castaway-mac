@@ -4,10 +4,14 @@ import PackageDescription
 let package = Package(
     name: "johnny-castaway-mac",
     platforms: [
-        .macOS(.v14)
+        .macOS(.v14),
+        .iOS(.v17)
     ],
     products: [
         .library(name: "JohnnyEngine", targets: ["JohnnyEngine"]),
+        // iOS/iPadOS renderer glue (UIKit + AVFoundation), the iOS twin of
+        // JohnnyEngineAppKit. Consumed by ios/JohnnyCastaway.xcodeproj.
+        .library(name: "JohnnyEngineUIKit", targets: ["JohnnyEngineUIKit"]),
         .executable(name: "jctool", targets: ["jctool"]),
         .executable(name: "JohnnyDemo", targets: ["JohnnyDemo"]),
         // Built as a dylib, then assembled into JohnnyCastaway.saver by
@@ -31,6 +35,15 @@ let package = Package(
         // asset directory discovery/import.
         .target(
             name: "JohnnyEngineAppKit",
+            dependencies: ["JohnnyEngine"]
+        ),
+
+        // UIKit/AVFoundation glue for the iOS app: frame→CGImage, WAV
+        // playback, Application Support asset import, the engine host
+        // view. Builds for macOS too (UIKit-guarded) so `swift build`
+        // stays green.
+        .target(
+            name: "JohnnyEngineUIKit",
             dependencies: ["JohnnyEngine"]
         ),
 
