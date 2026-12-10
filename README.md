@@ -36,7 +36,10 @@ All engine phases complete — the full screensaver works.
 
 ## Install
 
+Recent Homebrew versions, seen on 7.0.12, refuse the tap until it is trusted.
+
 ```sh
+brew trust d4rkwyng/tap
 brew install --cask d4rkwyng/tap/johnny-castaway
 ```
 
@@ -48,8 +51,14 @@ That single import provisions the screensaver too. Then open
 **System Settings → Screen Saver**, click **Show All** under "Other", and
 select **Johnny Castaway**.
 
-Screensaver only: `brew install --cask d4rkwyng/tap/johnny-castaway-saver`,
-then import the resource files via the saver's **Options…** sheet.
+Screensaver only:
+
+```sh
+brew trust d4rkwyng/tap
+brew install --cask d4rkwyng/tap/johnny-castaway-saver
+```
+
+Then import the resource files via the saver's **Options…** sheet.
 
 All zips (combined, app-only, saver-only) are on the
 [latest release](https://github.com/d4rkwyng/johnny-castaway-mac/releases/latest)
