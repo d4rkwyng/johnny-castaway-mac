@@ -258,13 +258,18 @@ public enum PixelDecoder {
     public static func decode4bpp(
         _ data: [UInt8], width: Int, height: Int, palette: Palette
     ) -> [Pixel] {
+        let total = max(width, 0) * max(height, 0)
         var out = [Pixel]()
-        out.reserveCapacity(width * height)
-        for i in 0..<(width * height / 2) {
-            let byte = data[i]
+        out.reserveCapacity(total)
+        // Truncated payloads (or odd pixel counts) are padded with palette
+        // index 0 so the result always holds exactly width*height pixels
+        // and later blits cannot index out of range on a malformed file.
+        for i in 0..<((total + 1) / 2) {
+            let byte = i < data.count ? data[i] : 0
             out.append(palette[(byte & 0xF0) >> 4])
             out.append(palette[byte & 0x0F])
         }
+        if out.count > total { out.removeLast(out.count - total) }
         return out
     }
 
@@ -292,8 +297,10 @@ public enum PixelDecoder {
         for image in 0..<bmp.numImages {
             let width = Int(bmp.widths[image])
             let height = Int(bmp.heights[image])
-            let byteCount = width * height / 2
-            let slice = Array(bmp.data[offset..<(offset + byteCount)])
+            let byteCount = width * height / 2  // floor, as in the original: offsets must not change
+            let start = min(offset, bmp.data.count)
+            let end = min(offset + byteCount, bmp.data.count)
+            let slice = Array(bmp.data[start..<end])
             let pixels = decode4bpp(slice, width: width, height: height, palette: palette)
             sprites.append(Sprite(width: width, height: height, pixels: pixels))
             offset += byteCount
