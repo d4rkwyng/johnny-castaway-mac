@@ -13,3 +13,7 @@ dist/
 *.xcuserdata
 .swiftpm/
 .vscode/
+
+# build dirs are often symlinks to /Volumes/External; a trailing slash does not match a symlink
+.build
+.dd
