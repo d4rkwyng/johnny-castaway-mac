@@ -17,11 +17,13 @@ quite escapes.
 
 This project is a from-scratch Swift port of the reverse-engineered engine,
 rendering the original 640×480 pixel art crisply scaled on Retina displays,
-packaged both as a `.saver` screensaver bundle and a standalone demo app.
+packaged both as a `.saver` screensaver bundle and a windowed player app. An
+[iPhone and iPad app](#iphone-and-ipad) is in the works.
 
 ## Status
 
-All engine phases complete — the full screensaver works.
+The Mac app and screensaver are complete and released. The iPhone and iPad app
+builds and runs from source, but isn't released yet.
 
 - [x] Asset extraction & verification (`jctool verify`)
 - [x] Resource layer (MAP/001 containers, RLE + LZW decompression, SCR/BMP/PAL/TTM/ADS parsers — byte-identical dumps vs. the reference C engine)
@@ -33,13 +35,15 @@ All engine phases complete — the full screensaver works.
 - [x] `.saver` bundle with Sonoma+ lifecycle workarounds
 - [x] [Releases](https://github.com/d4rkwyng/johnny-castaway-mac/releases) — `.saver` + `.app` zips built by CI
 - [x] Developer ID signed + notarized releases, Homebrew tap
+- [x] iPhone and iPad app (build from source)
+- [ ] iPhone and iPad release
 
 ## Install
 
 Recent Homebrew versions, seen on 7.0.12, refuse the tap until it is trusted.
 
 ```sh
-brew trust d4rkwyng/tap
+brew trust --tap d4rkwyng/tap
 brew install --cask d4rkwyng/tap/johnny-castaway
 ```
 
@@ -55,7 +59,7 @@ That single import provisions the screensaver too. Then select
 Screensaver only:
 
 ```sh
-brew trust d4rkwyng/tap
+brew trust --tap d4rkwyng/tap
 brew install --cask d4rkwyng/tap/johnny-castaway-saver
 ```
 
@@ -89,7 +93,8 @@ Johnny does his thing in a window. Press **H** for the key reference:
 
 **File → Import Game Files…** replaces the files later, and **File → Show
 Game Files in Finder** finds them, for example to copy them to an iPhone or
-iPad.
+iPad. The File menu is newer than v0.2.6; until the next release, build from
+source to get it.
 
 Other modes:
 
@@ -152,7 +157,8 @@ files jc_reborn uses are in the
 
 ## Building
 
-Only the Xcode **Command Line Tools** are required — no Xcode:
+The Mac app and screensaver need only the Xcode **Command Line Tools**. The
+[iPhone and iPad app](#iphone-and-ipad) needs full Xcode.
 
 ```sh
 swift build                            # engine + jctool
