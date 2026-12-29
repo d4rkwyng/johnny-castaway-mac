@@ -111,7 +111,8 @@ final class StoryTests: XCTestCase {
         XCTAssertEqual(raft("MARY", 4), 5)
         XCTAssertNil(raft("MARY", 5))
         XCTAssertEqual(raft("WALKSTUF", 2), 1)
-        XCTAssertNil(raft("JOHNNY", 2))
+        XCTAssertEqual(raft("JOHNNY", 2), 1)
+        XCTAssertNil(raft("JOHNNY", 6))
         XCTAssertEqual(raft("FISHING", 1), 1)
     }
 
