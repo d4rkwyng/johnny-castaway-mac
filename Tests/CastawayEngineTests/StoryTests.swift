@@ -1,0 +1,101 @@
+import XCTest
+@testable import CastawayEngine
+
+final class StoryTests: XCTestCase {
+    func testEveryChapterIsInTheCatalog() {
+        XCTAssertEqual(Story.chapters.count, 11)
+        for id in Story.chapters { XCTAssertEqual(SceneCatalog.scene(id)?.is(.chapter), true, "\(id)") }
+        XCTAssertEqual(SceneCatalog.all.filter { $0.is(.chapter) }.count, 11)
+    }
+
+    func testAChapterOpensOnlyOnANewDayAndAfterTheLastWasSeen() {
+        var progress = Progress()
+        progress.begin(day: 100)
+        progress.begin(day: 101)
+        XCTAssertEqual(progress.chapter, 1, "not seen yet")
+        progress.finishChapter(day: 101)
+        progress.begin(day: 101)
+        XCTAssertEqual(progress.chapter, 1, "still the same day")
+        progress.begin(day: 100)
+        XCTAssertEqual(progress.chapter, 1, "the date went back")
+        progress.begin(day: 105)
+        XCTAssertEqual(progress.chapter, 2, "one chapter, however long the break")
+        XCTAssertFalse(progress.isSeen)
+    }
+
+    func testTheStoryStartsOver() {
+        var progress = Progress()
+        for day in 0..<11 {
+            progress.begin(day: day)
+            XCTAssertEqual(progress.chapter, day + 1)
+            progress.finishChapter(day: day)
+        }
+        progress.begin(day: 11)
+        XCTAssertEqual(progress.chapter, 1)
+    }
+
+    func testADateFarAheadDoesNotStopTheStory() {
+        var progress = Progress()
+        progress.begin(day: 30_000)
+        progress.finishChapter(day: 30_000)
+        progress.begin(day: 100)
+        XCTAssertEqual(progress.chapter, 1)
+        progress.begin(day: 101)
+        XCTAssertEqual(progress.chapter, 2)
+    }
+
+    func testSavedProgressIsCheckedWhenRead() throws {
+        var progress = Progress()
+        progress.begin(day: 7)
+        progress.note((0..<20).map { SceneID("FISHING", $0) })
+        let copy = try JSONDecoder().decode(Progress.self, from: JSONEncoder().encode(progress))
+        XCTAssertEqual(copy, progress)
+        XCTAssertEqual(copy.recentScenes.count, Progress.recentLimit)
+        let odd = Data(#"{"chapter": 900, "isSeen": false}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(Progress.self, from: odd).chapter, 11)
+    }
+
+    func testTheRaftGrows() {
+        XCTAssertEqual((1...11).map(Story.raftStage), [1, 1, 2, 3, 4, 5, 5, nil, nil, nil, nil])
+    }
+
+    func testNightAndHolidays() {
+        let cycle = Settings.Light.cycle(startHour: 9)
+        XCTAssertFalse(cycle.isNight(minuteOfDay: 9 * 60))
+        XCTAssertFalse(cycle.isNight(minuteOfDay: 14 * 60 + 59))
+        XCTAssert(cycle.isNight(minuteOfDay: 15 * 60))
+        XCTAssertFalse(cycle.isNight(minuteOfDay: 17 * 60))
+        XCTAssert(cycle.isNight(minuteOfDay: 7 * 60 + 30))
+        let real = Settings.Light.realNight(fromHour: 20, toHour: 6)
+        XCTAssert(real.isNight(minuteOfDay: 60))
+        XCTAssertFalse(real.isNight(minuteOfDay: 6 * 60))
+        XCTAssertEqual(Holiday(month: 1, day: 1), .newYear)
+        XCTAssertEqual(Holiday(month: 12, day: 23), .christmas)
+        XCTAssertNil(Holiday(month: 12, day: 26))
+    }
+
+    func testPlansKeepToTheRules() {
+        for night in [false, true] {
+            var progress = Progress()
+            var dice = Dice(seed: night ? 1 : 2)
+            var seen: Set<SceneID> = []
+            for _ in 0..<3000 {
+                let plan = SessionPlanner(settings: Settings(), progress: progress, isNight: night, holiday: nil)
+                    .plan(dice: &dice)
+                XCTAssert(plan.scenes.last!.is(.closes))
+                XCTAssertEqual(plan.scenes.filter { $0.is(.closes) }.count, 1)
+                XCTAssertEqual(Set(plan.scenes.map(\.id)).count, plan.scenes.count)
+                for scene in plan.scenes {
+                    if let shift = scene.shift { XCTAssert(shift.contains(plan.setting.offset.x), "\(scene.id)") }
+                    if scene.is(.touchesWater) { XCTAssertEqual(plan.setting.tide, .high) }
+                    if !scene.is(.chapter) { XCTAssertFalse(scene.is(night ? .daylight : .night)) }
+                    seen.insert(scene.id)
+                }
+                XCTAssert((plan.setting.tide == .low ? -20...35 : -20...100).contains(plan.setting.offset.y))
+                progress.note(plan.scenes.map(\.id))
+            }
+            let possible = SceneCatalog.all.filter { !$0.is(night ? .daylight : .night) && !$0.is(.chapter) }
+            for scene in possible { XCTAssert(seen.contains(scene.id), "\(scene.id) never comes up") }
+        }
+    }
+}

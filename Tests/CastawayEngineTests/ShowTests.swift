@@ -1,0 +1,138 @@
+import XCTest
+@testable import CastawayEngine
+
+final class ShowTests: XCTestCase {
+    private func plainSettings(scene: SceneID? = nil) -> Settings {
+        var settings = Settings()
+        settings.showsIntro = false
+        settings.fades = false
+        settings.forcedScene = scene
+        return settings
+    }
+
+    /// Plays one scene and returns how many updates it took.
+    private func length(of id: SceneID, files: GameFiles, seed: UInt64) -> Int {
+        let show = Show(files: files, seed: seed, settings: plainSettings(scene: id), clock: TestClock().clock)
+        var updates = 0
+        repeat {
+            show.step()
+            updates += 1
+        } while show.currentScene != nil && updates < 20_000
+        return updates
+    }
+
+    func testEverySceneReachesItsEnd() throws {
+        let files = try GameFixture.files()
+        for id in Show.allScenes {
+            for seed in 1...20 {
+                let seconds = Double(length(of: id, files: files, seed: UInt64(seed))) * 0.055
+                XCTAssertGreaterThan(seconds, 5, "\(id), seed \(seed)")
+                XCTAssertLessThan(seconds, id == SceneID("ACTIVITY", 1) ? 14 * 60 : 240, "\(id), seed \(seed)")
+            }
+        }
+    }
+
+    func testEveryWaitReachesItsEnd() throws {
+        let files = try GameFixture.files()
+        for wait in Place.allCases.flatMap(\.waits) {
+            let screenplay = try XCTUnwrap(files.screenplays[wait.id.fileName])
+            for seed in 1...20 {
+                var player = try XCTUnwrap(ScenePlayer(files: files, screenplay: screenplay, part: wait.id.part, origin: .zero))
+                var dice = Dice(seed: UInt64(seed)), time = Timebase(), stage = Stage(), sounds: [Int] = []
+                var stoodPlainly = false
+                while !player.isOver, time.updates < 10_000 {
+                    player.applyRules(time: time, dice: &dice)
+                    stoodPlainly = stoodPlainly || player.isStandingPlainly
+                    player.show(on: &stage, time: time, dice: &dice, sounds: &sounds)
+                    time.moveOn()
+                }
+                XCTAssertLessThan(time.updates, 10_000, "\(wait.id), seed \(seed)")
+                XCTAssert(stoodPlainly || wait.facing == nil, "\(wait.id), seed \(seed)")
+            }
+        }
+    }
+
+    func testTheSameSeedGivesTheSameShow() throws {
+        let files = try GameFixture.files()
+        func fingerprint(seed: UInt64) -> [Int] {
+            let show = Show(files: files, seed: seed, clock: TestClock().clock)
+            return (0..<6000).flatMap { number -> [Int] in
+                let sounds = show.step().sounds
+                return number % 50 == 0 ? sounds + [show.picture.hashOfPixels] : sounds
+            }
+        }
+        XCTAssertEqual(fingerprint(seed: 3), fingerprint(seed: 3))
+        XCTAssertNotEqual(fingerprint(seed: 3), fingerprint(seed: 4))
+    }
+
+    func testABreakIsNotMadeUpFor() throws {
+        let show = Show(files: try GameFixture.files(), seed: 1, clock: TestClock().clock)
+        XCTAssertFalse(show.advance(by: 0.01).isPictureNew)
+        XCTAssert(show.advance(by: 0.05).isPictureNew)
+        show.advance(by: 3600)
+        // Still in the two seconds of the opening picture.
+        let intro = show.picture
+        show.advance(by: 0.06)
+        XCTAssertEqual(show.picture, intro)
+        show.isPaused = true
+        XCTAssertFalse(show.advance(by: 1).isPictureNew)
+    }
+
+    func testSoundCanBeOff() throws {
+        var settings = plainSettings(scene: SceneID("BUILDING", 1))
+        let files = try GameFixture.files()
+        func sounds() -> Int {
+            let show = Show(files: files, seed: 1, settings: settings, clock: TestClock().clock)
+            return (0..<250).reduce(0) { count, _ in count + show.step().sounds.count }
+        }
+        XCTAssertGreaterThan(sounds(), 0)
+        settings.isSoundOn = false
+        XCTAssertEqual(sounds(), 0)
+    }
+
+    func testForcedLooksAreUsed() throws {
+        var settings = plainSettings()
+        settings.light = .alwaysNight
+        settings.forcedChapter = 5
+        let show = Show(files: try GameFixture.files(), seed: 1, settings: settings, clock: TestClock().clock)
+        show.step()
+        XCTAssertEqual(show.sessionScenes.last, SceneID("MARY", 1))
+        XCTAssertEqual(show.progress, Progress(), "forcing a chapter leaves the real story alone")
+    }
+
+    func testTwoWeeksOfShowMoveTheStoryOn() throws {
+        let clock = TestClock()
+        var progress = Progress()
+        let files = try GameFixture.files()
+        var chapters: [Int] = []
+        for day in 0..<14 {
+            let show = Show(files: files, seed: UInt64(day), settings: plainSettings(), progress: progress, clock: clock.clock)
+            // An hour and a half a day, at noon by the clock.
+            for _ in 0..<98_000 { show.step() }
+            // A chapter can wait in vain for its chance, but not for days.
+            progress = show.progress
+            chapters.append(progress.chapter)
+            clock.date += 86_400
+        }
+        XCTAssertGreaterThanOrEqual(Set(chapters).count, 7)
+        for (one, next) in zip(chapters, chapters.dropFirst()) { XCTAssert(next == one || next == one % 11 + 1) }
+    }
+
+    func testAnUpdateIsQuick() throws {
+        let show = Show(files: try GameFixture.files(), seed: 2, clock: TestClock().clock)
+        let start = Date()
+        for _ in 0..<2000 { show.step() }
+        let milliseconds = Date().timeIntervalSince(start) * 1000 / 2000
+        print("One update takes \(milliseconds) ms.")
+        #if !DEBUG
+        XCTAssertLessThan(milliseconds, 5)
+        #endif
+    }
+}
+
+private extension Picture {
+    var hashOfPixels: Int {
+        // Not `hashValue`, which is different at every start.
+        pixels.reduce(17) { ($0 &* 31) &+ Int($1) }
+    }
+}
