@@ -190,11 +190,13 @@ public struct ResourceLibrary: Sendable {
             guard let ads = adsResources.first(where: { $0.name == name }) else {
                 throw EngineError.notJohnnyCastaway(missing: name)
             }
-            // The interpreters read 16-bit words.
-            try need(!ads.data.isEmpty && ads.data.count % 2 == 0, "\(name) script")
+            try need(ScriptCheck.isPlayableAds(ads.data), "\(name) script")
             for res in ads.res {
                 try need(Int(res.id) < maxTtmSlots, "\(res.name) slot")
-                try need(ttmResources.contains { $0.name == res.name }, res.name)
+                guard let ttm = ttmResources.first(where: { $0.name == res.name }) else {
+                    throw EngineError.notJohnnyCastaway(missing: res.name)
+                }
+                try need(ScriptCheck.isPlayableTtm(ttm.data), "\(res.name) script")
             }
         }
     }
@@ -222,6 +224,9 @@ public struct ResourceLibrary: Sendable {
     }
 
     // MARK: - Typed resource parsers
+
+    /// Several times the 640×480 screen.
+    private static let maxPixels = 1 << 21
 
     /// Reads the common "<TAG:> u32(size) u8(method) u32(outSize) payload"
     /// compressed-block pattern. The stored size includes the 5 bytes of
@@ -282,6 +287,10 @@ public struct ResourceLibrary: Sendable {
         let numImages = Int(try r.u16())
         let widths = try r.u16Block(numImages)
         let heights = try r.u16Block(numImages)
+        // Sizes come from the file: a damaged one could ask for gigabytes.
+        guard zip(widths, heights).allSatisfy({ Int($0) * Int($1) <= maxPixels }) else {
+            throw EngineError.badData("oversized image in \(name)")
+        }
 
         let data = try compressedBlock(&r, tag: "BIN:", context: "BMP resource")
 
@@ -319,6 +328,10 @@ public struct ResourceLibrary: Sendable {
         _ = try r.u32()  // dimSize
         let width = try r.u16()
         let height = try r.u16()
+
+        guard Int(width) * Int(height) <= maxPixels else {
+            throw EngineError.badData("oversized screen \(name)")
+        }
 
         let data = try compressedBlock(&r, tag: "BIN:", context: "SCR resource")
 

@@ -16,31 +16,36 @@ public struct SyntheticGame {
     ].map { $0 + ".ADS" }
 
     /// A complete, playable-looking set, minus the resources in `omitting`.
-    /// `marker` ends the data file, to tell two sets apart.
-    public init(omitting: Set<String> = [], marker: UInt8 = 0) {
+    /// `marker` ends the data file, to tell two sets apart. `ttm` and `ads`
+    /// replace the scripts (up to 127 bytes).
+    public init(omitting: Set<String> = [], marker: UInt8 = 0,
+                ttm: [UInt8] = [0xF0, 0x0F], ads: [UInt8] = [0xFF, 0xFF]) {
         var resources: [(String, [UInt8])] = []
-        resources.append(("TEST.PAL", Self.tag("PAL:") + [0, 0, 0, 0] + Self.tag("VGA:")
-            + Self.u32(768) + [UInt8](repeating: 0, count: 768)))
+        let version = Self.join(Self.tag("VER:"), Self.u32(5), Array("1.00\0".utf8))
+        let noTags = Self.join(Self.tag("TAG:"), Self.u32(2), Self.u16(0))
+        resources.append(("TEST.PAL", Self.join(
+            Self.tag("PAL:"), Self.u32(0), Self.tag("VGA:"), Self.u32(768),
+            [UInt8](repeating: 0, count: 768))))
         for name in ["INTRO", "NIGHT", "OCEAN00", "OCEAN01", "OCEAN02"] {
-            resources.append((name + ".SCR", Self.tag("SCR:") + Self.u16(0) + Self.u16(0)
-                + Self.tag("DIM:") + Self.u32(4) + Self.u16(2) + Self.u16(1)
-                + Self.block("BIN:", [0])))
+            resources.append((name + ".SCR", Self.join(
+                Self.tag("SCR:"), Self.u16(0), Self.u16(0),
+                Self.tag("DIM:"), Self.u32(4), Self.u16(2), Self.u16(1),
+                Self.block("BIN:", [0]))))
         }
         for name in ["BACKGRND", "JOHNWALK"] {
-            resources.append((name + ".BMP", Self.tag("BMP:") + Self.u16(2) + Self.u16(1)
-                + Self.tag("INF:") + Self.u32(6) + Self.u16(1) + Self.u16(2) + Self.u16(1)
-                + Self.block("BIN:", [0])))
+            resources.append((name + ".BMP", Self.join(
+                Self.tag("BMP:"), Self.u16(2), Self.u16(1),
+                Self.tag("INF:"), Self.u32(6), Self.u16(1), Self.u16(2), Self.u16(1),
+                Self.block("BIN:", [0]))))
         }
-        resources.append(("TEST.TTM", Self.tag("VER:") + Self.u32(5) + Array("1.00\0".utf8)
-            + Self.tag("PAG:") + Self.u32(1) + [0, 0]
-            + Self.block("TT3:", [0xF0, 0x0F])
-            + Self.tag("TTI:") + Self.u32(0) + Self.tag("TAG:") + Self.u32(2) + Self.u16(0)))
+        resources.append(("TEST.TTM", Self.join(
+            version, Self.tag("PAG:"), Self.u32(1), [0, 0], Self.block("TT3:", ttm),
+            Self.tag("TTI:"), Self.u32(0), noTags)))
         for name in Self.adsNames {
-            resources.append((name, Self.tag("VER:") + Self.u32(5) + Array("1.00\0".utf8)
-                + Self.tag("ADS:") + Self.u32(0)
-                + Self.tag("RES:") + Self.u32(0) + Self.u16(1) + Self.u16(1) + Array("TEST.TTM\0".utf8)
-                + Self.block("SCR:", [0xFF, 0xFF])
-                + Self.tag("TAG:") + Self.u32(2) + Self.u16(0)))
+            resources.append((name, Self.join(
+                version, Self.tag("ADS:"), Self.u32(0),
+                Self.tag("RES:"), Self.u32(0), Self.u16(1), Self.u16(1), Array("TEST.TTM\0".utf8),
+                Self.block("SCR:", ads), noTags)))
         }
         resources.removeAll { omitting.contains($0.0) }
 
@@ -72,11 +77,12 @@ public struct SyntheticGame {
         for sound in sounds { try Data([1, 2, 3]).write(to: dir.appendingPathComponent(sound)) }
     }
 
+    private static func join(_ parts: [UInt8]...) -> [UInt8] { Array(parts.joined()) }
     private static func tag(_ s: String) -> [UInt8] { Array(s.utf8) }
     private static func u16(_ v: Int) -> [UInt8] { [UInt8(v & 0xFF), UInt8(v >> 8 & 0xFF)] }
     private static func u32(_ v: Int) -> [UInt8] { u16(v & 0xFFFF) + u16(v >> 16) }
     /// A compressed block using RLE literals.
     private static func block(_ name: String, _ bytes: [UInt8]) -> [UInt8] {
-        tag(name) + u32(bytes.count + 1 + 5) + [1] + u32(bytes.count) + [UInt8(bytes.count)] + bytes
+        join(tag(name), u32(bytes.count + 1 + 5), [1], u32(bytes.count), [UInt8(bytes.count)], bytes)
     }
 }

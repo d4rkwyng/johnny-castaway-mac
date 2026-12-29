@@ -133,6 +133,19 @@ final class JohnnyUITests: XCTestCase {
 
     // MARK: - Player
 
+    /// Closing the menu without choosing used to leave the bar up for good.
+    func testControlsHideAfterMenuIsDismissed() throws {
+        try launchPlaying()
+        showControls()
+        app.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["Start Story Over"].waitForExistence(timeout: 5))
+        sleep(6)
+        XCTAssertTrue(app.buttons["Start Story Over"].exists, "an open menu must stay")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+        XCTAssertTrue(app.buttons["Start Story Over"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["More"].waitForNonExistence(timeout: 12))
+    }
+
     func testPlayerControls() throws {
         try launchPlaying()
         sleep(8)

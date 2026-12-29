@@ -89,6 +89,34 @@ import Testing
         #expect(importer.load() != nil)
     }
 
+    /// A new file can clash with the old install's other file until its own
+    /// partner arrives; that used to be reported as a damaged file.
+    @Test func replacingASetOneFileAtATime() throws {
+        try SyntheticGame(marker: 5).write(to: folder("game"))
+        _ = try importer.add([folder("game")])
+        // Different offsets, so the two maps don't fit each other's data.
+        let other = SyntheticGame(marker: 7, ttm: [0x11, 0x11, 1, 0, 0xF0, 0x0F])
+        try other.write(to: folder("other"))
+
+        guard case .needs(let missing) = try importer.add([folder("other/RESOURCE.MAP")]) else {
+            Issue.record("installed a mixed set"); return
+        }
+        #expect(missing == ["RESOURCE.001"])
+        #expect(installed("RESOURCE.001")?.last == 5)
+        #expect(isInstalled(try importer.add([folder("other/RESOURCE.001")])))
+        #expect(installed("RESOURCE.001")?.last == 7)
+    }
+
+    @Test func zipFileIsExplained() throws {
+        try Data([1]).write(to: folder("johnny.ZIP"))
+        do {
+            _ = try importer.add([folder("johnny.ZIP")])
+            Issue.record("accepted a zip")
+        } catch {
+            #expect(error.localizedDescription.contains("zip"))
+        }
+    }
+
     @Test func unrelatedPickIsExplained() throws {
         try Data([1]).write(to: folder("holiday.jpg"))
         #expect(throws: AssetImporter.ImportError.self) { _ = try importer.add([folder("holiday.jpg")]) }

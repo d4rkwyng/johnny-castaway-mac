@@ -18,7 +18,7 @@ final class PlayerViewController: UIViewController {
     private let hint = UILabel()
     private var pauseButton: UIButton!
     private var soundButton: UIButton!
-    private var menuButton: UIButton!
+    private let menuButton = MenuButton(type: .system)
     private var hideTimer: Timer?
 
     private var userPaused = false
@@ -41,7 +41,7 @@ final class PlayerViewController: UIViewController {
         }
 
         var offset: TimeInterval? {
-            let calendar = Calendar.current
+            let calendar = Calendar(identifier: .gregorian)
             let year = calendar.component(.year, from: Date())
             func at(_ month: Int, _ day: Int) -> Date? {
                 calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))
@@ -98,6 +98,10 @@ final class PlayerViewController: UIViewController {
             setControls(visible: true)
         } else if !UserDefaults.standard.bool(forKey: "controlsHintSeen") {
             UIView.animate(withDuration: 0.4, delay: 1) { self.hint.alpha = 1 }
+            // Not in front of Johnny for good; it returns next time.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+                UIView.animate(withDuration: 0.4) { self?.hint.alpha = 0 }
+            }
         }
         #if DEBUG
         // Simulator screenshots: simctl has no way to rotate.
@@ -133,32 +137,40 @@ final class PlayerViewController: UIViewController {
     // MARK: - Controls
 
     private func buildControls() {
-        func button(_ symbol: String, _ label: String, _ action: UIAction?) -> UIButton {
+        func setUp(_ b: UIButton, _ symbol: String, _ label: String) {
             var config = UIButton.Configuration.plain()
             config.image = UIImage(systemName: symbol)
             config.preferredSymbolConfigurationForImage = .init(pointSize: 20, weight: .medium)
             config.baseForegroundColor = .white
-            let b = UIButton(configuration: config, primaryAction: action)
-            if action != nil { b.configuration?.image = UIImage(systemName: symbol) }
+            b.configuration = config
             b.accessibilityLabel = label
             b.widthAnchor.constraint(equalToConstant: 60).isActive = true
             b.heightAnchor.constraint(equalToConstant: 52).isActive = true
-            return b
         }
-        pauseButton = button("pause.fill", "Pause", UIAction { [weak self] _ in
+        pauseButton = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in
             guard let self else { return }
-            self.userPaused.toggle()
+            // Nothing is playing after a failure; Play tries again.
+            if self.userPaused || self.johnny.isRunning { self.userPaused.toggle() }
             self.refresh()
+            if !self.userPaused, !self.johnny.isRunning { self.johnny.start(self.assets) }
             self.scheduleHide()
         })
-        soundButton = button("speaker.wave.2.fill", "Turn sound off", UIAction { [weak self] _ in
+        setUp(pauseButton, "pause.fill", "Pause")
+        soundButton = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in
             guard let self else { return }
             self.johnny.isMuted.toggle()
             UserDefaults.standard.set(self.johnny.isMuted, forKey: "soundOff")
             self.refresh()
             self.scheduleHide()
         })
-        menuButton = button("ellipsis.circle", "More", nil)
+        setUp(soundButton, "speaker.wave.2.fill", "Turn sound off")
+        setUp(menuButton, "ellipsis.circle", "More")
+        // Don't let the bar vanish from under an open menu, nor stay for
+        // good when the menu is closed without a choice.
+        menuButton.onOpen = { [weak self] in self?.hideTimer?.invalidate() }
+        menuButton.onClose = { [weak self] in
+            if self?.bar.isHidden == false { self?.scheduleHide() }
+        }
         menuButton.showsMenuAsPrimaryAction = true
         menuButton.preferredMenuElementOrder = .fixed
         // Built each time it opens, so the day and tick marks are current.
@@ -202,8 +214,6 @@ final class PlayerViewController: UIViewController {
     }
 
     private func menuItems() -> [UIMenuElement] {
-        // Don't let the bar vanish from under an open menu.
-        hideTimer?.invalidate()
         let nextDay = UIAction(
             title: "Skip to Next Day", subtitle: "Day \(johnny.storyDay) of 11",
             image: UIImage(systemName: "forward.end")
@@ -313,11 +323,40 @@ final class PlayerViewController: UIViewController {
         alert.addAction(UIAlertAction(title: "Import Files", style: .default) { [weak self] _ in
             self?.changeFiles()
         })
-        present(alert, animated: true)
+        presentOnTop(alert)
+    }
+
+    /// On top of whatever is open, so the message is never lost.
+    private func presentOnTop(_ alert: UIViewController) {
+        var top: UIViewController = self
+        while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
+        top.present(alert, animated: true)
     }
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
+}
+
+/// Reports when its menu opens and closes.
+private final class MenuButton: UIButton {
+    var onOpen: (() -> Void)?
+    var onClose: (() -> Void)?
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: UIContextMenuInteractionAnimating?
+    ) {
+        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
+        onOpen?()
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration,
+        animator: UIContextMenuInteractionAnimating?
+    ) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        onClose?()
+    }
 }
 
 extension PlayerViewController: UIGestureRecognizerDelegate {

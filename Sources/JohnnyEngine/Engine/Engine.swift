@@ -152,6 +152,12 @@ public final class Engine {
     }
 }
 
+extension Calendar {
+    /// Johnny's holidays are Gregorian dates, whichever calendar the device
+    /// is set to (Hebrew, Persian and Islamic months differ).
+    public static var story: Calendar { Calendar(identifier: .gregorian) }
+}
+
 /// Persists the 11-day story arc across runs (the original used a
 /// config file; the saver uses ScreenSaverDefaults).
 public protocol StoryStateStore: AnyObject {
@@ -177,7 +183,7 @@ extension StoryStateStore {
     }
 
     static func dayOfYear(_ date: Date) -> Int {
-        Calendar.current.ordinality(of: .day, in: .year, for: date) ?? 1
+        Calendar.story.ordinality(of: .day, in: .year, for: date) ?? 1
     }
 
     /// A throwaway copy for playing on a pretend date without touching the

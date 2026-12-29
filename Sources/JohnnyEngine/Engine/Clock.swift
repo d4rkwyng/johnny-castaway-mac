@@ -68,7 +68,8 @@ public final class RealTimeClock: Clock {
     /// When paused, lets the engine advance one frame.
     public func step() {
         lock.lock()
-        stepRequested = true
+        // Otherwise the request would wait and spoil the next pause.
+        if paused { stepRequested = true }
         lock.broadcast()
         lock.unlock()
     }

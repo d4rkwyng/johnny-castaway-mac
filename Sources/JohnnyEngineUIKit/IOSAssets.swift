@@ -34,12 +34,15 @@ public final class AssetImporter: @unchecked Sendable {
 
     public enum ImportError: LocalizedError {
         case nothingFound
+        case zipped
         case unusable(String)
         case unreadable(String)
         public var errorDescription: String? {
             switch self {
             case .nothingFound:
                 return "There's no RESOURCE.MAP or RESOURCE.001 in what you chose."
+            case .zipped:
+                return "That's a zip file. Tap it in the Files app to open it up, then choose the folder that appears."
             case .unusable(let message): return message
             case .unreadable(let name):
                 return "\(name) couldn't be read. If it's in iCloud Drive, check that you're online and try again."
@@ -89,7 +92,10 @@ public final class AssetImporter: @unchecked Sendable {
         defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
 
         let found = urls.flatMap { gameFiles(in: $0) }
-        guard !found.isEmpty else { throw ImportError.nothingFound }
+        guard !found.isEmpty else {
+            let zip = urls.contains { $0.pathExtension.lowercased() == "zip" }
+            throw zip ? ImportError.zipped : ImportError.nothingFound
+        }
 
         try fm.createDirectory(at: pendingDirectory, withIntermediateDirectories: true)
         for (name, url) in found {
@@ -122,6 +128,12 @@ public final class AssetImporter: @unchecked Sendable {
         do {
             library = try ResourceLibrary.playable(directory: staging)
         } catch {
+            // Replacing a set one file at a time: a new file next to the old
+            // partner doesn't fit, so wait for its own partner.
+            let picked = pendingFiles
+            if picked.count == 1 {
+                return .needs(Self.requiredFiles.filter { !picked.contains($0) })
+            }
             discardPending()
             throw ImportError.unusable(EngineError.importMessage(for: error))
         }

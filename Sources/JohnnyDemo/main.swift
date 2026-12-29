@@ -303,7 +303,7 @@ final class DateOverrideAccessory: NSView {
         picker.dateValue = initial
         picker.sizeToFit()
 
-        let calendar = Calendar.current
+        let calendar = Calendar.story
         let year = calendar.component(.year, from: Date())
         func date(month: Int, day: Int, hour: Int) -> Date? {
             calendar.date(from: DateComponents(
@@ -672,7 +672,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     func restartEngine() {
         engineClock.cancel()
         engineClock = RealTimeClock()
-        if paused { engineClock.setPaused(true) }
+        paused = false  // or the new scene would stay hidden until Space
         engineClock.speedMultiplier = speed
         startEngine(skipIntro: true)
     }

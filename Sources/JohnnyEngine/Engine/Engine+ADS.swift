@@ -178,6 +178,7 @@ extension Engine {
         guard !adsRandOps.isEmpty else { return }
 
         let totalWeight = adsRandOps.reduce(0) { $0 + $1.weight }
+        guard totalWeight > 0 else { return }
         let a = rng.next(upperBound: totalWeight)
 
         var partialWeight = 0
@@ -228,7 +229,7 @@ extension Engine {
 
     // MARK: - Chunk interpreter (port of adsPlayChunk)
 
-    func adsPlayChunk(_ data: [UInt8], offset startOffset: Int) {
+    func adsPlayChunk(_ data: [UInt8], offset startOffset: Int, depth: Int = 0) {
         var offset = startOffset
         var inRandBlock = false
         var inOrBlock = false
@@ -358,7 +359,10 @@ extension Engine {
 
             case 0xF200:  // GOSUB_TAG (only STAND.ADS → tag 14)
                 let tag = u16()
-                adsPlayChunk(data, offset: adsFindTag(tag))
+                // Real scripts nest once; a damaged one could call itself.
+                if depth < 8 {
+                    adsPlayChunk(data, offset: adsFindTag(tag), depth: depth + 1)
+                }
 
             case 0xFFFF:  // END
                 if inSkipBlock {
