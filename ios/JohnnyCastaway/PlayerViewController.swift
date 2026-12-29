@@ -23,6 +23,7 @@ final class PlayerViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         UIApplication.shared.isIdleTimerDisabled = true
+        #if DEBUG
         // Debug aid for simulator screenshots (no rotate API in simctl).
         if ProcessInfo.processInfo.arguments.contains("-jcLandscape"),
            let scene = view.window?.windowScene {
@@ -31,6 +32,7 @@ final class PlayerViewController: UIViewController {
             }
             setNeedsUpdateOfSupportedInterfaceOrientations()
         }
+        #endif
         do {
             if !johnny.isRunning { try johnny.start(assetDir: assetDir) }
             johnny.setPaused(false)

@@ -80,8 +80,7 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         do {
-            let matches = try IOSAssets.importFiles(from: urls)
-            if !matches { NSLog("Johnny: imported files differ from the reference release (OK, parsed fine)") }
+            try IOSAssets.importFiles(from: urls)
             onImported()
         } catch {
             status.text = error.localizedDescription
