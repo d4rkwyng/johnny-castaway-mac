@@ -40,10 +40,10 @@ builds and runs from source, but isn't released yet.
 
 ## Install
 
-**v0.2.6 and earlier need Apple silicon and macOS 14 or later.** Intel,
-macOS 12 and 13, zip files and the **Choose Files…** button come with the next
-release; v0.2.6 has **Choose Folder…** instead. To get them now, build from
-source.
+Needs macOS 12 or later, on Apple silicon or Intel. It is tested on macOS 14,
+15 and 26. macOS 12 and 13 should work but are untested, so please
+[report](https://github.com/d4rkwyng/johnny-castaway-mac/issues) any problems.
+v0.2.6 and earlier need Apple silicon and macOS 14.
 
 Recent Homebrew versions, seen on 7.0.12, refuse the tap until it is trusted.
 
@@ -100,8 +100,7 @@ Johnny does his thing in a window. Press **H** for the key reference:
 
 **File → Import Game Files…** replaces the files later, and **File → Show
 Game Files in Finder** finds them, for example to copy them to an iPhone or
-iPad. The File menu is newer than v0.2.6; until the next release, build from
-source to get it.
+iPad.
 
 Other modes:
 
