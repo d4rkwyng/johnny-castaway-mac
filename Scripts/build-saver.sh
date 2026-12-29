@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Builds JohnnyCastaway.saver from the SwiftPM JohnnySaver dylib.
-# Output: dist/JohnnyCastaway.saver
+# Output: dist.noindex/JohnnyCastaway.saver
 # Usage: Scripts/build-saver.sh [--install]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,8 +12,8 @@ BUILD_DIR=$(swift build -c $CONFIG --show-bin-path)
 DYLIB="$BUILD_DIR/libJohnnySaver.dylib"
 [[ -f "$DYLIB" ]] || { echo "error: $DYLIB not found" >&2; exit 1; }
 
-SAVER=dist/JohnnyCastaway.saver
-rm -rf "$SAVER"
+SAVER=dist.noindex/JohnnyCastaway.saver
+rm -rf "$SAVER" dist/JohnnyCastaway.saver  # dist/ is the old location
 mkdir -p "$SAVER/Contents/MacOS"
 
 cp Sources/JohnnySaver/Info.plist "$SAVER/Contents/Info.plist"
