@@ -141,7 +141,7 @@ final class ShowTests: XCTestCase {
     }
 }
 
-private extension Picture {
+private extension ShowPicture {
     var hashOfPixels: Int {
         // Not `hashValue`, which is different at every start.
         pixels.reduce(17) { ($0 &* 31) &+ Int($1) }

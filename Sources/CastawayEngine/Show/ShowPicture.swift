@@ -5,7 +5,7 @@ import CoreGraphics
 
 /// What to put on the screen: palette numbers, one byte per pixel, row by row
 /// from the top left corner.
-public struct Picture: Equatable, Sendable {
+public struct ShowPicture: Equatable, Sendable {
     public static let width = Canvas.width
     public static let height = Canvas.height
 

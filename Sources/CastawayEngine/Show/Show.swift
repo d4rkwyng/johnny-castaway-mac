@@ -118,12 +118,12 @@ public final class Show {
         return Changes(isPictureNew: true, sounds: settings.isSoundOn ? sounds : [])
     }
 
-    public var picture: Picture {
+    public var picture: ShowPicture {
         let palette = brightness >= 1 ? files.palette : files.palette.map { color in
             func dim(_ part: UInt8) -> UInt8 { UInt8((Double(part) * max(0, brightness)).rounded()) }
             return PaletteColor(red: dim(color.red), green: dim(color.green), blue: dim(color.blue))
         }
-        return Picture(pixels: stage.picture.pixels, palette: palette)
+        return ShowPicture(pixels: stage.picture.pixels, palette: palette)
     }
 
     /// Drops what's on and begins a new session with the present settings.
