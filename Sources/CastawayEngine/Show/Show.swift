@@ -174,10 +174,7 @@ public final class Show {
             act = nil
             player.applyRules(time: time, dice: &dice)
             let isEnough = wait.facing != nil && now >= canStopFrom && player.isStandingPlainly
-            // The rules can be through at once and leave him standing. That
-            // still makes a wait.
-            let hasEnded = player.isOver && (now >= canStopFrom || !player.isStandingPlainly)
-            let isOver = hasEnded || isEnough || now - began > Self.longestScene
+            let isOver = player.isOver || isEnough || now - began > Self.longestScene
             act = .wait(player, wait, canStopFrom: canStopFrom, began: began)
             return !isOver
         case .walk(let poses, let shown):

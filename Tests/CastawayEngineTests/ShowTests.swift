@@ -47,6 +47,7 @@ final class ShowTests: XCTestCase {
         let files = try GameFixture.files()
         for wait in Place.allCases.flatMap(\.waits) {
             let screenplay = try XCTUnwrap(files.screenplays[wait.id.fileName])
+            var timesStood = 0
             for seed in 1...20 {
                 var player = try XCTUnwrap(ScenePlayer(files: files, screenplay: screenplay, part: wait.id.part, origin: .zero))
                 var dice = Dice(seed: UInt64(seed)), time = Timebase(), stage = Stage(), sounds: [Int] = []
@@ -57,11 +58,12 @@ final class ShowTests: XCTestCase {
                     player.show(on: &stage, time: time, dice: &dice, sounds: &sounds)
                     time.moveOn()
                 }
-                // The rules can be through after one update, with him standing.
-                stoodPlainly = stoodPlainly || player.isStandingPlainly
                 XCTAssertLessThan(time.updates, 10_000, "\(wait.id), seed \(seed)")
-                XCTAssert(stoodPlainly || wait.facing == nil, "\(wait.id), seed \(seed)")
+                if stoodPlainly { timesStood += 1 }
             }
+            // That's when the show can cut in. By chance a wait is sometimes
+            // over by itself before that.
+            if wait.facing != nil { XCTAssertGreaterThanOrEqual(timesStood, 15, "\(wait.id)") }
         }
     }
 
