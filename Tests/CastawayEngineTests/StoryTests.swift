@@ -110,7 +110,26 @@ final class StoryTests: XCTestCase {
         // He stands on it when they break up, and that scene doesn't draw one.
         XCTAssertEqual(raft("MARY", 4), 5)
         XCTAssertNil(raft("MARY", 5))
+        XCTAssertEqual(raft("WALKSTUF", 2), 1)
         XCTAssertNil(raft("JOHNNY", 2))
         XCTAssertEqual(raft("FISHING", 1), 1)
+    }
+
+    func testNoRaftIsBuiltOnceHeHasLeft() {
+        let building = SceneID("WALKSTUF", 2)
+        for chapter in 1...Story.chapters.count {
+            var settings = ShowSettings()
+            settings.forcedChapter = chapter
+            var dice = Dice(seed: UInt64(chapter))
+            var built = 0
+            for _ in 0..<1000 {
+                let plan = SessionPlanner(settings: settings, progress: StoryProgress(), isNight: false, holiday: nil)
+                    .plan(dice: &dice)
+                guard plan.scenes.contains(where: { $0.id == building }) else { continue }
+                built += 1
+                XCTAssertNotNil(plan.setting.raftStage)
+            }
+            if chapter >= 8 { XCTAssertEqual(built, 0, "chapter \(chapter)") }
+        }
     }
 }

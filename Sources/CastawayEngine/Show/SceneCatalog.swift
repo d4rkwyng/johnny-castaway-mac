@@ -40,6 +40,8 @@ struct Scene: Sendable {
         static let rare = Traits(rawValue: 1 << 7)
         /// Part of the story, and never chosen for anything else.
         static let chapter = Traits(rawValue: 1 << 8)
+        /// Works on the standing raft, so there has to be one.
+        static let needsRaft = Traits(rawValue: 1 << 9)
     }
 
     static let leftDrawingShift = 272
@@ -124,7 +126,7 @@ enum SceneCatalog {
         Scene("SUZY", 1, "Suzy City Dweller", [.closes, .fullScreen, .chapter]),
         Scene("SUZY", 2, "John Meets Suzy", [.closes, .fullScreen, .chapter]),
         Scene("WALKSTUF", 1, "Would-be rescuers", from: .a, shift: 0...0, [.closes, .touchesWater, .daylight]),
-        Scene("WALKSTUF", 2, "Builds the raft", from: .e, to: .d, shift: -272...40, [.ownRaft, .touchesWater]),
+        Scene("WALKSTUF", 2, "Builds the raft", from: .e, to: .d, shift: -272...40, [.needsRaft, .touchesWater]),
         Scene("WALKSTUF", 3, "Jog", from: .d, to: .e, shift: -272...40),    ]
 
     private static let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })

@@ -39,6 +39,7 @@ from the new date instead of waiting for the old one to come round again.
 version to version, and tests need the same show for the same seed. The sea has
 its own series, so it doesn't influence what scenes do.
 
-**The raft in the break-up scene.** The description says to hide the standing
-raft in MARY 4. The scene's own script never draws a whole raft, only planks and
-tools, and Johnny would stand on the water. So the raft stays.
+**Which scenes keep the raft.** Only MARY 5 draws a whole raft, so only there the
+standing one goes. MARY 4 and WALKSTUF 2 draw loose boards next to it and need
+it. WALKSTUF 2 isn't chosen on days without a raft. This follows from what the
+scripts draw. Nobody has compared it with the original on screen.

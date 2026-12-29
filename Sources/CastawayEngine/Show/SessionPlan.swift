@@ -68,6 +68,7 @@ struct SessionPlanner {
                 && !scenes.contains { $0.id == scene.id }
                 && scene.shift?.overlaps(common) != false
                 && !scene.is(isNight ? .daylight : .night)
+                && !(scene.is(.needsRaft) && Story.raftStage(chapter: storyChapter) == nil)
         }
         let fresh = fitting.filter { !progress.recentScenes.contains($0.id) }
         // A closing scene is a must. Better one that was on lately than none.
