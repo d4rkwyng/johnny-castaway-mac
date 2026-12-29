@@ -6,11 +6,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CONFIG=release
-swift build -c $CONFIG --product JohnnySaver
-
-BUILD_DIR=$(swift build -c $CONFIG --show-bin-path)
-DYLIB="$BUILD_DIR/libJohnnySaver.dylib"
-[[ -f "$DYLIB" ]] || { echo "error: $DYLIB not found" >&2; exit 1; }
+# One build for Apple silicon and one for Intel, joined below. Newer Swift
+# versions build both in the same folder, so each result is copied aside.
+PARTS=$(mktemp -d)
+trap 'rm -rf "$PARTS"' EXIT
+for arch in arm64 x86_64; do
+    swift build -c $CONFIG --arch $arch --product JohnnySaver
+    DYLIB="$(swift build -c $CONFIG --arch $arch --show-bin-path)/libJohnnySaver.dylib"
+    [[ -f "$DYLIB" ]] || { echo "error: $DYLIB not found" >&2; exit 1; }
+    cp "$DYLIB" "$PARTS/$arch"
+done
 
 SAVER=dist.noindex/JohnnyCastaway.saver
 rm -rf "$SAVER" dist/JohnnyCastaway.saver  # dist/ is the old location
@@ -27,7 +32,7 @@ VERSION=${VERSION:-0.0.0}
     -c "Set :CFBundleShortVersionString $VERSION" \
     -c "Set :CFBundleVersion $VERSION" \
     "$SAVER/Contents/Info.plist"
-cp "$DYLIB" "$SAVER/Contents/MacOS/JohnnyCastaway"
+lipo -create "$PARTS"/* -output "$SAVER/Contents/MacOS/JohnnyCastaway"
 
 # The copied SwiftPM product is an MH_DYLIB, so it still has LC_ID_DYLIB.
 # An empty install name is rejected by dyld on macOS 27 (issue #1).

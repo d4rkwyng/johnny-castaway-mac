@@ -69,7 +69,8 @@ jobs:
             dist.noindex/JohnnyCastaway-app-${{ github.ref_name }}.zip
           body: |
             **JohnnyCastaway.saver** (screensaver) and **Johnny Castaway.app**
-            (windowed player with debug keys — press H) for macOS 14+.
+            (windowed player with debug keys — press H) for macOS 12+, on Apple
+            silicon and Intel.
             `JohnnyCastaway-${{ github.ref_name }}.zip` contains both.
 
             Easiest install (app + screensaver, then launch the app once to

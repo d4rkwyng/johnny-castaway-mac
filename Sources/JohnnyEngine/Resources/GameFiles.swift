@@ -69,12 +69,18 @@ public enum GameFiles {
     static func canonicalName(_ fileName: String) -> (name: String, isExact: Bool)? {
         let upper = fileName.uppercased()
         if required.contains(upper) { return (upper, true) }
-        if let match = upper.wholeMatch(of: #/RESOURCE(?: ?\(\d{1,2}\)|[ -]\d{1,2})\.(MAP|001)/#) {
-            return ("RESOURCE.\(match.1)", false)
+        // String patterns, because Swift's Regex needs macOS 13.
+        for name in required {
+            let end = name.dropFirst("RESOURCE".count)
+            if matches(upper, "RESOURCE( ?\\([0-9]{1,2}\\)|[ -][0-9]{1,2})\\\(end)") { return (name, false) }
         }
-        guard let match = upper.wholeMatch(of: #/SOUND(\d{1,2})\.WAV/#),
-              let n = Int(match.1), n < 25 else { return nil }
+        guard matches(upper, "SOUND[0-9]{1,2}\\.WAV"),
+              let n = Int(upper.dropFirst(5).dropLast(4)), n < 25 else { return nil }
         return ("sound\(n).wav", true)
+    }
+
+    private static func matches(_ text: String, _ pattern: String) -> Bool {
+        text.range(of: "^(?:\(pattern))$", options: .regularExpression) != nil
     }
 
     /// Files not downloaded yet can appear as ".NAME.icloud".

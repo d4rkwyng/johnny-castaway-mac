@@ -475,7 +475,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
                 + "In \(AppLinks.screenSaverPlace), choose Johnny Castaway, click "
                 + "Options… and import the same folder there."
         }
-        alert.addButton(withTitle: "Open System Settings")
+        alert.addButton(withTitle: AppLinks.settingsButton)
         alert.addButton(withTitle: "Not Now")
         alert.beginSheetModal(for: window) { response in
             if response == .alertFirstButtonReturn {
@@ -851,16 +851,25 @@ func buildMainMenu() -> NSMenu {
 
 enum AppLinks {
     static let repo = URL(string: "https://github.com/d4rkwyng/johnny-castaway-mac")!
-    /// macOS 26 moved screensavers into the Wallpaper pane.
+    /// macOS 26 moved screensavers into the Wallpaper pane; before macOS 13
+    /// it was System Preferences.
     static var screenSaverSettings: URL {
         if #available(macOS 26, *) {
             return URL(string: "x-apple.systempreferences:com.apple.Wallpaper-Settings.extension")!
         }
-        return URL(string: "x-apple.systempreferences:com.apple.ScreenSaver-Settings.extension")!
+        if #available(macOS 13, *) {
+            return URL(string: "x-apple.systempreferences:com.apple.ScreenSaver-Settings.extension")!
+        }
+        return URL(string: "x-apple.systempreferences:com.apple.preference.desktopscreeneffect")!
     }
     static var screenSaverPlace: String {
         if #available(macOS 26, *) { return "System Settings > Wallpaper > Screen Saver" }
-        return "System Settings > Screen Saver"
+        if #available(macOS 13, *) { return "System Settings > Screen Saver" }
+        return "System Preferences > Desktop & Screen Saver"
+    }
+    static var settingsButton: String {
+        if #available(macOS 13, *) { return "Open System Settings" }
+        return "Open System Preferences"
     }
     static let newIssue = URL(string: "https://github.com/d4rkwyng/johnny-castaway-mac/issues/new")!
 }
