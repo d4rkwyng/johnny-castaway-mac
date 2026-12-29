@@ -10,10 +10,8 @@ struct Timebase: Sendable {
     /// Ticks at the present update.
     var tick: Int { updates * Self.updateMilliseconds / Self.tickMilliseconds }
 
-    /// Whether something that began at a tick has been on for long enough.
-    ///
-    /// This is asked after showing it, so what comes next shows one update
-    /// later. Everything that moves in steps goes by this one rule.
+    /// Whether a number of ticks has gone by. Asked after showing something, so
+    /// what comes next shows one update later.
     func isUp(_ ticks: Int, since began: Int) -> Bool { tick - began >= ticks }
 
     mutating func moveOn() { updates += 1 }

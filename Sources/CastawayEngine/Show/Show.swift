@@ -29,10 +29,10 @@ public final class Show {
     /// Every scene there is, for a menu or a test.
     public static var allScenes: [SceneID] { SceneCatalog.all.map(\.id) }
 
-    public var settings: Settings
+    public var settings: ShowSettings
     /// While this is true, time doesn't move on.
     public var isPaused = false
-    public private(set) var progress: Progress
+    public private(set) var progress: StoryProgress
 
     /// The scene that's on, if any.
     public private(set) var currentScene: SceneID?
@@ -43,7 +43,7 @@ public final class Show {
         case intro(until: Int)
         case scene(ScenePlayer, Scene, began: Int, idleSince: Int?)
         case wait(ScenePlayer, Place.Wait, canStopFrom: Int, began: Int)
-        case walk([Pose], index: Int, poseBegan: Int?)
+        case walk([Pose], updatesShown: Int)
         case hold(until: Int)
         case fadeOut(from: Int, until: Int)
     }
@@ -79,8 +79,8 @@ public final class Show {
     private var brightness = 1.0
 
     public init(
-        files: GameFiles, seed: UInt64 = .random(in: .min ... .max), settings: Settings = Settings(),
-        progress: Progress = Progress(), clock: Clock = Clock()
+        files: GameFiles, seed: UInt64 = .random(in: .min ... .max), settings: ShowSettings = ShowSettings(),
+        progress: StoryProgress = StoryProgress(), clock: Clock = Clock()
     ) {
         self.files = files
         self.settings = settings
@@ -174,8 +174,8 @@ public final class Show {
             let isOver = player.isOver || isEnough || now - began > Self.longestScene
             act = .wait(player, wait, canStopFrom: canStopFrom, began: began)
             return !isOver
-        case .walk(let poses, let index, _):
-            return index < poses.count
+        case .walk(let poses, let shown):
+            return shown / Walker.updatesPerPose < poses.count
         }
     }
 
@@ -189,12 +189,11 @@ public final class Show {
             act = nil
             player.show(on: &stage, time: time, dice: &dice, sounds: &sounds)
             act = .wait(player, wait, canStopFrom: canStopFrom, began: began)
-        case .walk(let poses, let index, let poseBegan):
-            if let sheet = files.sprites(Walker.sheetName) { Walker.draw(poses[index], sheet: sheet, on: &stage) }
-            let began = poseBegan ?? time.tick
-            act = time.isUp(poses[index].ticks, since: began)
-                ? .walk(poses, index: index + 1, poseBegan: nil)
-                : .walk(poses, index: index, poseBegan: began)
+        case .walk(let poses, let shown):
+            if let sheet = files.sprites(Walker.sheetName) {
+                Walker.draw(poses[shown / Walker.updatesPerPose], sheet: sheet, on: &stage)
+            }
+            act = .walk(poses, updatesShown: shown + 1)
         case .hold, .fadeOut, .intro, nil:
             break
         }
@@ -253,7 +252,7 @@ public final class Show {
         case .walk(let route):
             let walk = Walker.walk(along: route, facing: facing, dice: &dice)
             facing = walk.facing
-            act = .walk(walk.poses, index: 0, poseBegan: nil)
+            act = .walk(walk.poses, updatesShown: 0)
         case .hold(let seconds):
             act = .hold(until: now + Timebase.updates(seconds: seconds))
         case .fadeOut:

@@ -41,6 +41,7 @@ func plainClock() -> Show.Clock {
     return Show.Clock(calendar: calendar) { start }
 }
 
+@MainActor
 func option(_ name: String) -> String? {
     guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else { return nil }
     return arguments[index + 1]
@@ -55,7 +56,7 @@ case "timing":
     for id in Show.allScenes {
         var lengths: [Int] = []
         for seed in 1...max(1, seeds) {
-            var settings = Settings()
+            var settings = ShowSettings()
             settings.showsIntro = false
             settings.fades = false
             settings.forcedScene = id
@@ -77,7 +78,7 @@ case "pictures":
     let folder = URL(fileURLWithPath: output)
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
-    var settings = Settings()
+    var settings = ShowSettings()
     settings.showsIntro = option("--scene") == nil && option("--chapter") == nil
     settings.forcedScene = option("--scene").flatMap(SceneID.init)
     settings.forcedChapter = option("--chapter").flatMap(Int.init)

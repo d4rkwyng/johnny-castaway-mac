@@ -35,7 +35,8 @@ struct SectionPlayer {
     private let firstFrame: Int
     private var frame: Int
     private var isNewFrame = true
-    private var frameBegan = 0
+    /// The tick from which the present frame's time counts.
+    private var countedFrom = 0
     private var pen = Pen()
     private var strokes: [Stroke] = []
     private var remaining: Remaining
@@ -76,14 +77,17 @@ struct SectionPlayer {
             return
         }
         isNewFrame = false
-        frameBegan = time.tick
         strokes.removeAll(keepingCapacity: true)
 
+        // Time counts from the moment the last frame gave way, unless this one
+        // sets a new pace. Then it counts from now.
+        let paceBefore = pen.frameTicks
         switch reel.frames[frame].pace {
         case .fixed(let ticks): pen.frameTicks = ticks
         case .random(let range): pen.frameTicks = dice.number(in: range)
         case nil: break
         }
+        if pen.frameTicks != paceBefore { countedFrom = time.tick }
 
         for cue in reel.frames[frame].cues {
             switch cue {
@@ -131,23 +135,31 @@ struct SectionPlayer {
 
     // MARK: Moving on
 
+    enum Outcome {
+        case goesOn
+        /// Its last frame has been shown for the last time.
+        case playedOut
+        /// It was only to run for some ticks, and those are over.
+        case timeRanOut
+    }
+
     /// Moves to the next frame if this one has been on for long enough.
-    /// Returns true when the section has played out.
-    mutating func moveOn(time: Timebase) -> Bool {
-        if case .until(let tick) = remaining, time.tick >= tick { return true }
-        guard time.isUp(pen.frameTicks, since: frameBegan) else { return false }
+    mutating func moveOn(time: Timebase) -> Outcome {
+        if case .until(let tick) = remaining, time.tick >= tick { return .timeRanOut }
+        guard time.isUp(pen.frameTicks, since: countedFrom) else { return .goesOn }
+        countedFrom = time.tick
         isNewFrame = true
         switch reel.frames[frame].follow {
         case .nextFrame: frame += 1
         case .jump(let destination): frame = destination
         case .end:
             if case .times(let count) = remaining {
-                if count <= 1 { return true }
+                if count <= 1 { return .playedOut }
                 remaining = .times(count - 1)
             }
             frame = firstFrame
             pen = Pen()
         }
-        return false
+        return .goesOn
     }
 }

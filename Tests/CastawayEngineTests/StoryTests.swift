@@ -9,7 +9,7 @@ final class StoryTests: XCTestCase {
     }
 
     func testAChapterOpensOnlyOnANewDayAndAfterTheLastWasSeen() {
-        var progress = Progress()
+        var progress = StoryProgress()
         progress.begin(day: 100)
         progress.begin(day: 101)
         XCTAssertEqual(progress.chapter, 1, "not seen yet")
@@ -24,7 +24,7 @@ final class StoryTests: XCTestCase {
     }
 
     func testTheStoryStartsOver() {
-        var progress = Progress()
+        var progress = StoryProgress()
         for day in 0..<11 {
             progress.begin(day: day)
             XCTAssertEqual(progress.chapter, day + 1)
@@ -35,7 +35,7 @@ final class StoryTests: XCTestCase {
     }
 
     func testADateFarAheadDoesNotStopTheStory() {
-        var progress = Progress()
+        var progress = StoryProgress()
         progress.begin(day: 30_000)
         progress.finishChapter(day: 30_000)
         progress.begin(day: 100)
@@ -45,14 +45,14 @@ final class StoryTests: XCTestCase {
     }
 
     func testSavedProgressIsCheckedWhenRead() throws {
-        var progress = Progress()
+        var progress = StoryProgress()
         progress.begin(day: 7)
         progress.note((0..<20).map { SceneID("FISHING", $0) })
-        let copy = try JSONDecoder().decode(Progress.self, from: JSONEncoder().encode(progress))
+        let copy = try JSONDecoder().decode(StoryProgress.self, from: JSONEncoder().encode(progress))
         XCTAssertEqual(copy, progress)
-        XCTAssertEqual(copy.recentScenes.count, Progress.recentLimit)
+        XCTAssertEqual(copy.recentScenes.count, StoryProgress.recentLimit)
         let odd = Data(#"{"chapter": 900, "isSeen": false}"#.utf8)
-        XCTAssertEqual(try JSONDecoder().decode(Progress.self, from: odd).chapter, 11)
+        XCTAssertEqual(try JSONDecoder().decode(StoryProgress.self, from: odd).chapter, 11)
     }
 
     func testTheRaftGrows() {
@@ -60,13 +60,13 @@ final class StoryTests: XCTestCase {
     }
 
     func testNightAndHolidays() {
-        let cycle = Settings.Light.cycle(startHour: 9)
+        let cycle = ShowSettings.Light.cycle(startHour: 9)
         XCTAssertFalse(cycle.isNight(minuteOfDay: 9 * 60))
         XCTAssertFalse(cycle.isNight(minuteOfDay: 14 * 60 + 59))
         XCTAssert(cycle.isNight(minuteOfDay: 15 * 60))
         XCTAssertFalse(cycle.isNight(minuteOfDay: 17 * 60))
         XCTAssert(cycle.isNight(minuteOfDay: 7 * 60 + 30))
-        let real = Settings.Light.realNight(fromHour: 20, toHour: 6)
+        let real = ShowSettings.Light.realNight(fromHour: 20, toHour: 6)
         XCTAssert(real.isNight(minuteOfDay: 60))
         XCTAssertFalse(real.isNight(minuteOfDay: 6 * 60))
         XCTAssertEqual(Holiday(month: 1, day: 1), .newYear)
@@ -76,11 +76,11 @@ final class StoryTests: XCTestCase {
 
     func testPlansKeepToTheRules() {
         for night in [false, true] {
-            var progress = Progress()
+            var progress = StoryProgress()
             var dice = Dice(seed: night ? 1 : 2)
             var seen: Set<SceneID> = []
             for _ in 0..<3000 {
-                let plan = SessionPlanner(settings: Settings(), progress: progress, isNight: night, holiday: nil)
+                let plan = SessionPlanner(settings: ShowSettings(), progress: progress, isNight: night, holiday: nil)
                     .plan(dice: &dice)
                 XCTAssert(plan.scenes.last!.is(.closes))
                 XCTAssertEqual(plan.scenes.filter { $0.is(.closes) }.count, 1)

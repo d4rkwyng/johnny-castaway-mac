@@ -36,13 +36,6 @@ struct Area: Equatable, Sendable {
     func moved(by offset: Point) -> Area {
         Area(left: left + offset.x, top: top + offset.y, right: right + offset.x, bottom: bottom + offset.y)
     }
-
-    func union(_ other: Area) -> Area {
-        if isEmpty { return other }
-        if other.isEmpty { return self }
-        return Area(left: min(left, other.left), top: min(top, other.top),
-                    right: max(right, other.right), bottom: max(bottom, other.bottom))
-    }
 }
 
 /// A 640 × 480 picture of palette numbers, and the drawing the scripts need.
@@ -69,7 +62,7 @@ struct Canvas: Equatable, Sendable {
     /// - Parameter allowed: when given, only pixels where this is 0 are touched.
     mutating func draw(
         _ sheet: SpriteSheet, _ number: Int, at place: Point, mirrored: Bool = false,
-        clip: Area = area, onlyWhereZero allowed: Canvas? = nil
+        clip: Area = Canvas.area, onlyWhereZero allowed: Canvas? = nil
     ) {
         guard let sprite = sheet[number] else { return }
         let visible = Area(x: place.x, y: place.y, width: sprite.width, height: sprite.height)
@@ -113,7 +106,7 @@ struct Canvas: Equatable, Sendable {
 
     // MARK: Shapes
 
-    mutating func dot(_ x: Int, _ y: Int, color: UInt8, clip: Area = area) {
+    mutating func dot(_ x: Int, _ y: Int, color: UInt8, clip: Area = Canvas.area) {
         guard x >= max(clip.left, 0), x < min(clip.right, Self.width),
               y >= max(clip.top, 0), y < min(clip.bottom, Self.height) else { return }
         self[x, y] = color
@@ -126,7 +119,7 @@ struct Canvas: Equatable, Sendable {
     }
 
     /// A line that stops just before its second point.
-    mutating func line(from start: Point, to end: Point, color: UInt8, clip: Area = area) {
+    mutating func line(from start: Point, to end: Point, color: UInt8, clip: Area = Canvas.area) {
         let across = end.x - start.x, down = end.y - start.y
         let steps = max(abs(across), abs(down))
         guard steps > 0 else { return }
@@ -141,7 +134,7 @@ struct Canvas: Equatable, Sendable {
         value >= 0 ? (2 * value + divisor) / (2 * divisor) : -((-2 * value + divisor) / (2 * divisor))
     }
 
-    mutating func box(_ area: Area, outline: UInt8, fill: UInt8, clip: Area = area) {
+    mutating func box(_ area: Area, outline: UInt8, fill: UInt8, clip: Area = Canvas.area) {
         guard !area.isEmpty else { return }
         for y in Self.rows(area, clip) {
             if y == area.top || y == area.bottom - 1 {
@@ -155,7 +148,7 @@ struct Canvas: Equatable, Sendable {
     }
 
     /// An ellipse that touches all four sides of a box.
-    mutating func oval(_ area: Area, outline: UInt8, fill: UInt8, clip: Area = area) {
+    mutating func oval(_ area: Area, outline: UInt8, fill: UInt8, clip: Area = Canvas.area) {
         guard !area.isEmpty else { return }
         let width = area.right - area.left, height = area.bottom - area.top
 

@@ -14,8 +14,11 @@ instruction names a rectangle. Copying all that's visible in it would also
 freeze waves and other figures that happen to be there. Waves, the raft and the
 decoration stay behind what scripts have added, such as the side of the tanker.
 
-**One rule for time.** `Timebase.isUp` decides for script frames, timed sections
-and Johnny's own walks alike, so he walks at one pace everywhere.
+**How long frames last.** `SectionPlayer` counts a frame's time from the moment
+the last frame gave way, or from its own first showing if it sets a new pace.
+The original's real speed hasn't been measured. To change the speed of
+everything, change `Timebase`. To change only how frames count, change
+`countedFrom` in `SectionPlayer`.
 
 **No gap between acts.** When a scene is over, the next act begins in the same
 update. While a new scene is still loading, the last picture of Johnny stays.

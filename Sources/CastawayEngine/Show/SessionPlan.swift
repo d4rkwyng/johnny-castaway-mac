@@ -12,8 +12,8 @@ struct SessionPlan: Sendable {
 struct SessionPlanner {
     static let lowTideShift = -120...0
 
-    let settings: Settings
-    let progress: Progress
+    let settings: ShowSettings
+    let progress: StoryProgress
     let isNight: Bool
     let holiday: Holiday?
 

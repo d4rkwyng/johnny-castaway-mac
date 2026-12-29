@@ -16,6 +16,8 @@ struct ScenePlayer {
 
     private var parts: [ActivePart] = []
     private var running: [SectionRef: SectionPlayer] = [:]
+    /// Sections that were cut short. They carry on from there if started again.
+    private var interrupted: [SectionRef: SectionPlayer] = [:]
     private var sprites: [Int: LoadedSprites] = [:]
     private var started: Set<SectionRef> = []
     private var finished: Set<SectionRef> = []
@@ -68,8 +70,11 @@ struct ScenePlayer {
 
     private mutating func runPart(_ index: Int, time: Timebase, dice: inout Dice) {
         let position = parts[index].pausedAt
+        // After a wait only the block with the wait is finished. The rules after
+        // it have their turn at the next update, with all the others.
+        let steps = parts[index].part.steps.prefix(position.first.map { $0 + 1 } ?? .max)
         parts[index].pausedAt = perform(
-            parts[index].part.steps, from: position[...], part: index, time: time, dice: &dice) ?? []
+            Array(steps), from: position[...], part: index, time: time, dice: &dice) ?? []
     }
 
     /// Works through a list of steps.
@@ -111,11 +116,16 @@ struct ScenePlayer {
             } else {
                 started.insert(ref)
                 finished.remove(ref)
+                if var section = interrupted.removeValue(forKey: ref) {
+                    section.extend(length, tick: time.tick)
+                    running[ref] = section
+                    return
+                }
                 guard let name = reelName(ref.slot), let reel = files.reel(name) else { return }
                 running[ref] = SectionPlayer(reel: reel, section: ref.section, length: length, tick: time.tick)
             }
         case .stop(let ref):
-            running[ref] = nil
+            if let section = running.removeValue(forKey: ref) { interrupted[ref] = section }
             finished.remove(ref)
         case .bringToFront(let ref):
             movedToFront[ref] = (movedToFront.values.max() ?? 0) + 1
@@ -153,8 +163,14 @@ struct ScenePlayer {
             running[ref]?.show(
                 on: &stage, origin: origin, sprites: &sprites[ref.slot, default: LoadedSprites()],
                 files: files, time: time, dice: &dice, sounds: &sounds)
-            if running[ref]?.moveOn(time: time) == true {
+            switch running[ref]?.moveOn(time: time) {
+            case .goesOn, nil:
+                break
+            case .playedOut:
                 running[ref] = nil
+                finished.insert(ref)
+            case .timeRanOut:
+                interrupted[ref] = running.removeValue(forKey: ref)
                 finished.insert(ref)
             }
         }

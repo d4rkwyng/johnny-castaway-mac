@@ -2,7 +2,7 @@ import Foundation
 
 /// How far the story is. Save it when the app closes and give it back at the
 /// next start.
-public struct Progress: Codable, Equatable, Sendable {
+public struct StoryProgress: Codable, Equatable, Sendable {
     /// 1 to 11.
     public internal(set) var chapter = 1
     /// Whether this chapter has been shown.

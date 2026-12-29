@@ -2,8 +2,8 @@ import XCTest
 @testable import CastawayEngine
 
 final class ShowTests: XCTestCase {
-    private func plainSettings(scene: SceneID? = nil) -> Settings {
-        var settings = Settings()
+    private func plainSettings(scene: SceneID? = nil) -> ShowSettings {
+        var settings = ShowSettings()
         settings.showsIntro = false
         settings.fades = false
         settings.forcedScene = scene
@@ -29,6 +29,17 @@ final class ShowTests: XCTestCase {
                 XCTAssertGreaterThan(seconds, 5, "\(id), seed \(seed)")
                 XCTAssertLessThan(seconds, id == SceneID("ACTIVITY", 1) ? 14 * 60 : 240, "\(id), seed \(seed)")
             }
+        }
+    }
+
+    func testScenesOfFixedLengthTakeAsLongAsTheyShould() throws {
+        let files = try GameFixture.files()
+        let expected: [(String, Double)] = [
+            ("JOHNNY 1", 19), ("SUZY 1", 30), ("BUILDING 1", 14), ("VISITOR 4", 7), ("MARY 3", 47), ("MARY 5", 25),
+        ]
+        for (name, seconds) in expected {
+            let id = try XCTUnwrap(SceneID(name))
+            XCTAssertEqual(Double(length(of: id, files: files, seed: 1)) * 0.055, seconds, accuracy: 1.2, name)
         }
     }
 
@@ -97,12 +108,12 @@ final class ShowTests: XCTestCase {
         let show = Show(files: try GameFixture.files(), seed: 1, settings: settings, clock: TestClock().clock)
         show.step()
         XCTAssertEqual(show.sessionScenes.last, SceneID("MARY", 1))
-        XCTAssertEqual(show.progress, Progress(), "forcing a chapter leaves the real story alone")
+        XCTAssertEqual(show.progress, StoryProgress(), "forcing a chapter leaves the real story alone")
     }
 
     func testTwoWeeksOfShowMoveTheStoryOn() throws {
         let clock = TestClock()
-        var progress = Progress()
+        var progress = StoryProgress()
         let files = try GameFixture.files()
         var chapters: [Int] = []
         for day in 0..<14 {

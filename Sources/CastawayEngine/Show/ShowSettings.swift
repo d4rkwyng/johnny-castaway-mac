@@ -2,7 +2,7 @@ import Foundation
 
 /// What the person watching, or a test, can choose. Changes to how things look
 /// take effect with the next session.
-public struct Settings: Codable, Equatable, Sendable {
+public struct ShowSettings: Codable, Equatable, Sendable {
     public enum Light: Codable, Equatable, Sendable {
         /// Six hours of day and two of night, over and over from this hour on.
         case cycle(startHour: Int)

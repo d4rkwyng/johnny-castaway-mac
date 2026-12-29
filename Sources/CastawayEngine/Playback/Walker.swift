@@ -6,13 +6,13 @@ struct Pose: Equatable, Sendable {
     let mirrored: Bool
     /// The point under his feet, at the island's standard place.
     let feet: Point
-    let ticks: Int
 }
 
 /// Works out Johnny's walks between places, and draws him.
 struct Walker {
     static let sheetName = "JOHNWALK.BMP"
-    private static let ticksPerStep = 7
+    /// How long each picture of a walk stays.
+    static let updatesPerPose = 2
     /// Feet above this line are behind the tree.
     private static let treeLine = 293
 
@@ -29,9 +29,10 @@ struct Walker {
     }
 
     private static func gait(_ facing: Facing) -> Gait {
-        let across = Array(zip(1...8, [5.0, 9, 8, 7, 8, 10, 7, 6]))
-        let away = Array(zip([11, 19, 20, 21, 22, 23], [7.0, 7, 9, 4, 5, 6]))
-        let toward = Array(zip(24...29, [2.0, 5, 7, 3, 7, 8]))
+        typealias Steps = [(sprite: Int, distance: Double)]
+        let across: Steps = [(1, 5), (2, 9), (3, 8), (4, 7), (5, 8), (6, 10), (7, 7), (8, 6)]
+        let away: Steps = [(11, 7), (19, 7), (20, 9), (21, 4), (22, 5), (23, 6)]
+        let toward: Steps = [(24, 2), (25, 5), (26, 7), (27, 3), (28, 7), (29, 8)]
         switch facing {
         case .east: return Gait(steps: across, standing: 0, mirrored: false)
         case .west: return Gait(steps: across, standing: 0, mirrored: true)
@@ -48,9 +49,9 @@ struct Walker {
 
     // MARK: Planning
 
-    static func standing(_ facing: Facing, at feet: Point, ticks: Int = ticksPerStep) -> Pose {
+    static func standing(_ facing: Facing, at feet: Point) -> Pose {
         let gait = gait(facing)
-        return Pose(sprite: gait.standing, mirrored: gait.standsMirrored ?? gait.mirrored, feet: feet, ticks: ticks)
+        return Pose(sprite: gait.standing, mirrored: gait.standsMirrored ?? gait.mirrored, feet: feet)
     }
 
     /// - Parameters:
@@ -104,8 +105,7 @@ struct Walker {
             Pose(
                 sprite: gait.steps[index % gait.steps.count].sprite, mirrored: gait.mirrored,
                 feet: Point(x: start.x + Int((across * sum / total).rounded()),
-                            y: start.y + Int((down * sum / total).rounded())),
-                ticks: ticksPerStep)
+                            y: start.y + Int((down * sum / total).rounded())))
         }
     }
 
