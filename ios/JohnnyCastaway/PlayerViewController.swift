@@ -294,7 +294,7 @@ final class PlayerViewController: UIViewController {
     private func showAbout() {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         let alert = UIAlertController(
-            title: "Johnny Castaway \(version)",
+            title: "Castaway \(version)",
             message: """
             A native recreation of Screen Antics: Johnny Castaway \
             (© 1992 Sierra On-Line / Dynamix, not affiliated).
