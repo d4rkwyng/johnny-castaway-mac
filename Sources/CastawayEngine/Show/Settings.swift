@@ -1,0 +1,52 @@
+import Foundation
+
+/// What the person watching, or a test, can choose. Changes to how things look
+/// take effect with the next session.
+public struct Settings: Codable, Equatable, Sendable {
+    public enum Light: Codable, Equatable, Sendable {
+        /// Six hours of day and two of night, over and over from this hour on.
+        case cycle(startHour: Int)
+        /// Night between two hours of the real day, such as 20 and 6.
+        case realNight(fromHour: Int, toHour: Int)
+        case alwaysDay
+        case alwaysNight
+
+        func isNight(minuteOfDay: Int) -> Bool {
+            switch self {
+            case .alwaysDay: return false
+            case .alwaysNight: return true
+            case .cycle(let start):
+                let sinceStart = ((minuteOfDay - start * 60) % 480 + 480) % 480
+                return sinceStart >= 360
+            case .realNight(let from, let to):
+                let begin = from * 60, end = to * 60
+                return begin <= end
+                    ? (begin..<end).contains(minuteOfDay)
+                    : minuteOfDay >= begin || minuteOfDay < end
+            }
+        }
+    }
+
+    public enum Decoration: Codable, Equatable, Sendable {
+        case byCalendar
+        case none
+        case always(Holiday)
+    }
+
+    public var isSoundOn = true
+    public var light = Light.cycle(startHour: 9)
+    /// nil to leave it to chance and to what the scenes need.
+    public var tide: Tide?
+    public var decoration = Decoration.byCalendar
+    public var showsIntro = true
+    /// Fade between sessions instead of cutting.
+    public var fades = true
+
+    /// Plays this chapter, 1 to 11, in every session and leaves the saved
+    /// progress alone.
+    public var forcedChapter: Int?
+    /// Plays only this scene, again and again.
+    public var forcedScene: SceneID?
+
+    public init() {}
+}
