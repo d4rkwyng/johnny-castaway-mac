@@ -18,5 +18,15 @@ jobs:
         run: |
           xcodebuild build -project ios/JohnnyCastaway.xcodeproj -scheme JohnnyCastaway \
             -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO -quiet
-      - name: Build .saver bundle
-        run: ./Scripts/build-saver.sh
+      - name: Build the app and .saver bundle
+        run: |
+          ./Scripts/build-app.sh
+          ./Scripts/build-saver.sh
+      - name: Both run on Apple silicon and Intel, from macOS 12
+        run: |
+          for f in "dist.noindex/Johnny Castaway.app/Contents/MacOS/Johnny Castaway" \
+                   dist.noindex/JohnnyCastaway.saver/Contents/MacOS/JohnnyCastaway; do
+            lipo "$f" -verify_arch arm64 x86_64
+            vtool -show-build "$f" | grep -E "minos|sdk"
+            [[ $(vtool -show-build "$f" | grep -c "minos 12.0") == 2 ]]
+          done
