@@ -3,108 +3,201 @@
 //
 //  Finds and imports the user-supplied RESOURCE.MAP / RESOURCE.001
 //  (plus optional soundN.wav) into the app's Application Support.
-//  Validation is the same as the Mac AssetLocator: stage, then parse
-//  with ResourceLibrary before swapping into place, so a wrong or
-//  corrupt file never replaces a working install. The README's MD5s are
-//  NOT checked on iOS (they were only ever logged; dropping them keeps
-//  CryptoKit out of the app, see the export-compliance answer).
+//  As on the Mac, files are staged and checked with
+//  ResourceLibrary.playable before they are swapped into place, so a
+//  wrong or corrupt file never replaces a working install. The README's
+//  MD5s are not checked: localized releases have their own files.
 //  GPL-3.0-or-later; see LICENSE.
 //
 
 import Foundation
 import JohnnyEngine
 
-public enum IOSAssets {
+/// A checked install: the folder and its parsed contents.
+public struct InstalledAssets: Sendable {
+    public let directory: URL
+    public let library: ResourceLibrary
+}
+
+/// Picks files up in one go or one at a time. Selecting several files in
+/// the Files picker is easy to miss, so a lone RESOURCE.MAP is kept until
+/// its partner arrives.
+public final class AssetImporter: @unchecked Sendable {
 
     public static let requiredFiles = ["RESOURCE.MAP", "RESOURCE.001"]
 
-    public static var installDirectory: URL {
-        (FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory)
-            .appendingPathComponent("JohnnyCastaway")
+    public enum Outcome: Sendable {
+        case installed(InstalledAssets)
+        /// Kept what was picked; these are still to come.
+        case needs([String])
     }
-
-    #if DEBUG
-    /// Developer convenience (Debug builds only): <Documents>/ is also
-    /// searched and promoted to Application Support on first sight.
-    static var documentsDirectory: URL? {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-    }
-    #endif
-
-    public static func containsAssets(_ url: URL) -> Bool {
-        requiredFiles.allSatisfy {
-            FileManager.default.fileExists(atPath: url.appendingPathComponent($0).path)
-        }
-    }
-
-    /// The directory holding a usable install, or nil (show the import screen).
-    public static func find() -> URL? {
-        if containsAssets(installDirectory),
-           (try? ResourceLibrary(directory: installDirectory)) != nil {
-            return installDirectory
-        }
-        #if DEBUG
-        if let docs = documentsDirectory, containsAssets(docs),
-           (try? importFiles(from: requiredFiles.map { docs.appendingPathComponent($0) }
-                + soundURLs(in: docs))) != nil {
-            return installDirectory
-        }
-        #endif
-        return nil
-    }
-
-    #if DEBUG
-    static func soundURLs(in dir: URL) -> [URL] {
-        (0..<25).map { dir.appendingPathComponent("sound\($0).wav") }
-            .filter { FileManager.default.fileExists(atPath: $0.path) }
-    }
-    #endif
 
     public enum ImportError: LocalizedError {
-        case missing(String)
-        case invalid(String)
+        case nothingFound
+        case unusable(String)
+        case unreadable(String)
         public var errorDescription: String? {
             switch self {
-            case .missing(let n): return "\(n) was not selected. Choose both RESOURCE.MAP and RESOURCE.001."
-            case .invalid(let m): return "These don't look like the Johnny Castaway resource files (\(m))."
+            case .nothingFound:
+                return "There's no RESOURCE.MAP or RESOURCE.001 in what you chose."
+            case .unusable(let message): return message
+            case .unreadable(let name):
+                return "\(name) couldn't be read. If it's in iCloud Drive, check that you're online and try again."
             }
         }
     }
 
-    /// Imports the picked files. Names are matched case-insensitively
-    /// (DOS-era files are often lowercase). Security-scoped access is
-    /// started/stopped here, so callers can pass picker URLs directly.
-    public static func importFiles(from urls: [URL]) throws {
-        let fm = FileManager.default
-        let staging = installDirectory.deletingLastPathComponent()
-            .appendingPathComponent(".JohnnyCastaway-import-\(UUID().uuidString)")
-        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: staging) }
+    public let installDirectory: URL
+    private let pendingDirectory: URL
+    private let fm = FileManager.default
 
-        for url in urls {
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            let lower = url.lastPathComponent.lowercased()
-            let name: String
-            if lower == "resource.map" { name = "RESOURCE.MAP" }
-            else if lower == "resource.001" { name = "RESOURCE.001" }
-            else if lower.hasPrefix("sound"), lower.hasSuffix(".wav") { name = lower }
-            else { continue }
-            let dest = staging.appendingPathComponent(name)
+    public init(installDirectory: URL, pendingDirectory: URL) {
+        self.installDirectory = installDirectory
+        self.pendingDirectory = pendingDirectory
+    }
+
+    public convenience init() {
+        let support = FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        self.init(
+            installDirectory: support.appendingPathComponent("JohnnyCastaway"),
+            pendingDirectory: FileManager.default.temporaryDirectory
+                .appendingPathComponent("JohnnyCastaway-pending"))
+    }
+
+    /// The current install, or nil when there is none that can play.
+    public func load() -> InstalledAssets? {
+        (try? ResourceLibrary.playable(directory: installDirectory))
+            .map { InstalledAssets(directory: installDirectory, library: $0) }
+    }
+
+    /// Required files already picked in an unfinished import.
+    public var pendingFiles: [String] {
+        Self.requiredFiles.filter {
+            fm.fileExists(atPath: pendingDirectory.appendingPathComponent($0).path)
+        }
+    }
+
+    public func discardPending() { try? fm.removeItem(at: pendingDirectory) }
+
+    /// Imports files and/or folders. Blocking (iCloud files may have to
+    /// download first), so call it off the main thread. Security-scoped
+    /// access is handled here; pass picker URLs directly.
+    public func add(_ urls: [URL]) throws -> Outcome {
+        let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
+        defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
+
+        let found = urls.flatMap { gameFiles(in: $0) }
+        guard !found.isEmpty else { throw ImportError.nothingFound }
+
+        try fm.createDirectory(at: pendingDirectory, withIntermediateDirectories: true)
+        for (name, url) in found {
+            try copy(url, to: pendingDirectory.appendingPathComponent(name))
+        }
+
+        // Start from the current install, so sounds can be added later and
+        // survive a re-import.
+        let parent = installDirectory.deletingLastPathComponent()
+        try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+        let staging = parent.appendingPathComponent(".JohnnyCastaway-import-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: staging) }
+        if fm.fileExists(atPath: installDirectory.path) {
+            try fm.copyItem(at: installDirectory, to: staging)
+        } else {
+            try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        }
+        for item in try fm.contentsOfDirectory(at: pendingDirectory, includingPropertiesForKeys: nil) {
+            let dest = staging.appendingPathComponent(item.lastPathComponent)
             try? fm.removeItem(at: dest)
-            try fm.copyItem(at: url, to: dest)
+            try fm.copyItem(at: item, to: dest)
         }
-        for name in requiredFiles
-        where !fm.fileExists(atPath: staging.appendingPathComponent(name).path) {
-            throw ImportError.missing(name)
+
+        let missing = Self.requiredFiles.filter {
+            !fm.fileExists(atPath: staging.appendingPathComponent($0).path)
         }
-        do { _ = try ResourceLibrary(directory: staging) }
-        catch { throw ImportError.invalid(String(describing: error)) }
+        if !missing.isEmpty { return .needs(missing) }
+
+        let library: ResourceLibrary
+        do {
+            library = try ResourceLibrary.playable(directory: staging)
+        } catch {
+            discardPending()
+            throw ImportError.unusable(EngineError.importMessage(for: error))
+        }
 
         if fm.fileExists(atPath: installDirectory.path) {
-            try fm.removeItem(at: installDirectory)
+            _ = try fm.replaceItemAt(installDirectory, withItemAt: staging)
+        } else {
+            try fm.moveItem(at: staging, to: installDirectory)
         }
-        try fm.moveItem(at: staging, to: installDirectory)
+        discardPending()
+        return .installed(InstalledAssets(directory: installDirectory, library: library))
+    }
+
+    // MARK: - Finding files
+
+    /// The canonical name for a game file, or nil. Device storage is
+    /// case-sensitive and DOS-era copies are often lowercase.
+    static func canonicalName(_ fileName: String) -> String? {
+        let upper = fileName.uppercased()
+        if requiredFiles.contains(upper) { return upper }
+        guard upper.hasPrefix("SOUND"), upper.hasSuffix(".WAV"),
+              let n = Int(upper.dropFirst(5).dropLast(4)), (0..<25).contains(n) else { return nil }
+        return "sound\(n).wav"
+    }
+
+    /// Game files at `url`: itself, or in the folder and up to two levels
+    /// below. The first match for a name wins, nearest folder first.
+    private func gameFiles(in url: URL) -> [(name: String, url: URL)] {
+        var isDirectory: ObjCBool = false
+        guard fm.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            return Self.canonicalName(url.lastPathComponent).map { [($0, url)] } ?? []
+        }
+        var found: [String: URL] = [:]
+        var level = [url]
+        for _ in 0...2 {
+            var next: [URL] = []
+            for dir in level {
+                let items = (try? fm.contentsOfDirectory(
+                    at: dir, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+                for item in items.sorted(by: { $0.path < $1.path }) {
+                    let real = Self.withoutCloudPlaceholder(item)
+                    if let name = Self.canonicalName(real.lastPathComponent) {
+                        if found[name] == nil { found[name] = real }
+                    } else if !item.lastPathComponent.hasPrefix("."),
+                              (try? item.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+                        next.append(item)
+                    }
+                }
+            }
+            // One folder with both files is the game; don't mix in others.
+            if Self.requiredFiles.allSatisfy({ found[$0] != nil }) { break }
+            level = next
+        }
+        return found.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
+    }
+
+    /// Files not downloaded yet can appear as ".NAME.icloud".
+    static func withoutCloudPlaceholder(_ url: URL) -> URL {
+        let name = url.lastPathComponent
+        guard name.hasPrefix("."), name.hasSuffix(".icloud") else { return url }
+        return url.deletingLastPathComponent()
+            .appendingPathComponent(String(name.dropFirst().dropLast(7)))
+    }
+
+    /// Coordinated, so a file still in iCloud is downloaded first.
+    private func copy(_ source: URL, to dest: URL) throws {
+        var coordinationError: NSError?
+        var result: Result<Void, Error> = .failure(ImportError.unreadable(source.lastPathComponent))
+        NSFileCoordinator().coordinate(
+            readingItemAt: source, options: .withoutChanges, error: &coordinationError
+        ) { url in
+            result = Result {
+                try? fm.removeItem(at: dest)
+                try fm.copyItem(at: url, to: dest)
+            }
+        }
+        do { try result.get() } catch { throw ImportError.unreadable(source.lastPathComponent) }
     }
 }

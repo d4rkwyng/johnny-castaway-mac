@@ -4,14 +4,15 @@
 //
 
 import Foundation
+import Fixtures
 import Testing
 @testable import JohnnyEngineAppKit
 
 @Suite struct AssetImportTests {
 
-    /// A parseable RESOURCE.MAP with no entries, pointing at RESOURCE.001.
-    static let validMap: [UInt8] =
-        [0, 1, 5, 7, 1, 0] + Array("RESOURCE.001".utf8) + [0] + [0, 0]
+    static let validMap = SyntheticGame().map
+    /// Complete game data ending in `marker`.
+    static func data(_ marker: UInt8) -> [UInt8] { SyntheticGame(marker: marker).data }
 
     let root: URL
 
@@ -38,13 +39,13 @@ import Testing
 
     @Test func freshInstall() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        let src = try makeSource("good", map: Self.validMap, data: [0xAA], sound: true)
+        let src = try makeSource("good", map: Self.validMap, data: Self.data(0xAA), sound: true)
         let dest = root.appendingPathComponent("installed")
 
         try AssetLocator.install(from: src, into: dest)
 
         #expect(AssetLocator.containsAssets(dest))
-        #expect(try contents(dest.appendingPathComponent("RESOURCE.001")) == [0xAA])
+        #expect(try contents(dest.appendingPathComponent("RESOURCE.001")) == Self.data(0xAA))
         #expect(FileManager.default.fileExists(atPath: dest.appendingPathComponent("sound0.wav").path))
     }
 
@@ -52,11 +53,11 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let dest = root.appendingPathComponent("installed")
         try AssetLocator.install(
-            from: try makeSource("v1", map: Self.validMap, data: [0x01], sound: true), into: dest)
+            from: try makeSource("v1", map: Self.validMap, data: Self.data(0x01), sound: true), into: dest)
         try AssetLocator.install(
-            from: try makeSource("v2", map: Self.validMap, data: [0x02]), into: dest)
+            from: try makeSource("v2", map: Self.validMap, data: Self.data(0x02)), into: dest)
 
-        #expect(try contents(dest.appendingPathComponent("RESOURCE.001")) == [0x02])
+        #expect(try contents(dest.appendingPathComponent("RESOURCE.001")) == Self.data(0x02))
         // Whole directory swapped: the old sound file is gone too.
         #expect(!FileManager.default.fileExists(atPath: dest.appendingPathComponent("sound0.wav").path))
         // No staging directories left behind.
@@ -69,7 +70,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let dest = root.appendingPathComponent("installed")
         try AssetLocator.install(
-            from: try makeSource("good", map: Self.validMap, data: [0xAA]), into: dest)
+            from: try makeSource("good", map: Self.validMap, data: Self.data(0xAA)), into: dest)
 
         // Truncated map: fails to parse.
         let bad = try makeSource("bad", map: [0, 1, 2], data: [0xBB])
@@ -78,7 +79,7 @@ import Testing
         }
 
         #expect(try contents(dest.appendingPathComponent("RESOURCE.MAP")) == Self.validMap)
-        #expect(try contents(dest.appendingPathComponent("RESOURCE.001")) == [0xAA])
+        #expect(try contents(dest.appendingPathComponent("RESOURCE.001")) == Self.data(0xAA))
         let leftovers = try FileManager.default.contentsOfDirectory(atPath: root.path)
             .filter { $0.hasPrefix(".") }
         #expect(leftovers.isEmpty)
@@ -88,7 +89,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let dest = root.appendingPathComponent("installed")
         try AssetLocator.install(
-            from: try makeSource("good", map: Self.validMap, data: [0xAA]), into: dest)
+            from: try makeSource("good", map: Self.validMap, data: Self.data(0xAA)), into: dest)
 
         let incomplete = root.appendingPathComponent("incomplete")
         try FileManager.default.createDirectory(at: incomplete, withIntermediateDirectories: true)
@@ -97,6 +98,27 @@ import Testing
         #expect(throws: (any Error).self) {
             try AssetLocator.install(from: incomplete, into: dest)
         }
-        #expect(try contents(dest.appendingPathComponent("RESOURCE.001")) == [0xAA])
+        #expect(try contents(dest.appendingPathComponent("RESOURCE.001")) == Self.data(0xAA))
+    }
+
+    @Test func parseableButEmptyImportIsRefused() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bad = try makeSource("empty", map: SyntheticGame.empty.map, data: SyntheticGame.empty.data)
+        let dest = root.appendingPathComponent("installed")
+        #expect(throws: (any Error).self) { try AssetLocator.install(from: bad, into: dest) }
+        #expect(!FileManager.default.fileExists(atPath: dest.path))
+    }
+
+    @Test func importSourceLooksAroundThePick() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let game = try makeSource("disk/sierra", map: Self.validMap, data: Self.data(1))
+        func found(_ url: URL) -> String? {
+            AssetLocator.importSource(for: url)?.resolvingSymlinksInPath().path
+        }
+        let expected = game.resolvingSymlinksInPath().path
+        #expect(found(game) == expected)
+        #expect(found(game.appendingPathComponent("RESOURCE.MAP")) == expected)
+        #expect(found(root) == expected)
+        #expect(found(root.appendingPathComponent("nowhere")) == nil)
     }
 }

@@ -162,6 +162,43 @@ public struct ResourceLibrary: Sendable {
         return r
     }
 
+    // MARK: - Playability check
+
+    /// Parses `directory` and checks that it really holds Johnny Castaway.
+    /// Hosts should load through this: other Sierra games also ship a
+    /// RESOURCE.MAP/RESOURCE.001, and a set that parses but lacks the
+    /// palette or a scene would stop the engine later.
+    public static func playable(directory: URL) throws -> ResourceLibrary {
+        let library = try ResourceLibrary(directory: directory)
+        try library.validateForPlayback()
+        return library
+    }
+
+    /// Throws unless everything the story loop loads unconditionally is there.
+    public func validateForPlayback() throws {
+        func need(_ present: Bool, _ name: @autoclosure () -> String) throws {
+            if !present { throw EngineError.notJohnnyCastaway(missing: name()) }
+        }
+        try need(!palResources.isEmpty, "palette")
+        for name in ["INTRO.SCR", "NIGHT.SCR", "OCEAN00.SCR", "OCEAN01.SCR", "OCEAN02.SCR"] {
+            try need(scrResources.contains { $0.name == name }, name)
+        }
+        for name in ["BACKGRND.BMP", "JOHNWALK.BMP"] {
+            try need(bmpResources.contains { $0.name == name }, name)
+        }
+        for name in Set(storyScenes.map(\.adsName)).sorted() {
+            guard let ads = adsResources.first(where: { $0.name == name }) else {
+                throw EngineError.notJohnnyCastaway(missing: name)
+            }
+            // The interpreters read 16-bit words.
+            try need(!ads.data.isEmpty && ads.data.count % 2 == 0, "\(name) script")
+            for res in ads.res {
+                try need(Int(res.id) < maxTtmSlots, "\(res.name) slot")
+                try need(ttmResources.contains { $0.name == res.name }, res.name)
+            }
+        }
+    }
+
     // MARK: - RESOURCE.MAP
 
     struct MapContents {

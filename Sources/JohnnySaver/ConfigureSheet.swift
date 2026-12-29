@@ -114,20 +114,20 @@ final class ConfigureSheet: NSObject {
         panel.prompt = "Import"
 
         panel.beginSheetModal(for: window) { [weak self] response in
-            guard let self, response == .OK, let url = panel.url else { return }
+            guard let self, response == .OK, let picked = panel.url else { return }
+            let url = AssetLocator.importSource(for: picked) ?? picked
             // Set the result message last: calling refreshStatus() after
             // it would immediately overwrite the outcome.
             do {
-                // importAssets parses the staged files before installing.
+                // importAssets checks the staged files before installing.
                 try AssetLocator.importAssets(from: url)
-                _ = try ResourceLibrary(directory: AssetLocator.saverContainerDirectory)
                 self.statusLabel.textColor = .secondaryLabelColor
                 self.statusLabel.stringValue = "Imported successfully — Johnny is ready."
             } catch {
                 self.statusLabel.textColor = .systemRed
                 let kept = AssetLocator.find() != nil
                     ? " The previously imported files were kept." : ""
-                self.statusLabel.stringValue = "Import failed: \(error).\(kept)"
+                self.statusLabel.stringValue = EngineError.importMessage(for: error) + kept
             }
         }
     }

@@ -41,6 +41,39 @@ public enum AssetLocator {
         }
     }
 
+    /// The folder to import from, given a folder or file the user picked:
+    /// the folder itself, the folder around a picked file, or a subfolder
+    /// up to two levels down (people often pick the folder above).
+    public static func importSource(for url: URL) -> URL? {
+        let fm = FileManager.default
+        var isDirectory: ObjCBool = false
+        guard fm.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return nil }
+        var level = [isDirectory.boolValue ? url : url.deletingLastPathComponent()]
+        if containsAssets(level[0]) { return level[0] }
+        guard isDirectory.boolValue else { return nil }
+        for _ in 0..<2 {
+            level = level.flatMap { dir in
+                ((try? fm.contentsOfDirectory(
+                    at: dir, includingPropertiesForKeys: [.isDirectoryKey],
+                    options: [.skipsHiddenFiles, .skipsPackageDescendants])) ?? [])
+                    .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+                    .sorted { $0.path < $1.path }
+            }
+            if let found = level.first(where: containsAssets) { return found }
+        }
+        return nil
+    }
+
+    /// Whether the screensaver is installed for this user or for everyone.
+    public static var isSaverInstalled: Bool {
+        [FileManager.SearchPathDomainMask.userDomainMask, .localDomainMask].contains { domain in
+            FileManager.default.urls(for: .libraryDirectory, in: domain).contains {
+                FileManager.default.fileExists(
+                    atPath: $0.appendingPathComponent("Screen Savers/JohnnyCastaway.saver").path)
+            }
+        }
+    }
+
     /// First directory containing both resource files, or nil.
     ///
     /// Our own Application Support is checked before the saver's
@@ -73,16 +106,21 @@ public enum AssetLocator {
     /// Each destination is staged and parsed before anything is
     /// replaced, so a failed import (missing or unparseable files)
     /// leaves the previous install untouched.
-    public static func importAssets(from source: URL) throws {
+    ///
+    /// Returns whether the screensaver got its copy too (macOS may refuse
+    /// access to another app's data).
+    @discardableResult
+    public static func importAssets(from source: URL) throws -> Bool {
         try install(from: source, into: processAppSupportDirectory)
         let shared = saverContainerDirectory
         if shared.standardizedFileURL != processAppSupportDirectory.standardizedFileURL {
-            try? install(from: source, into: shared)
+            do { try install(from: source, into: shared) } catch { return false }
         }
+        return true
     }
 
     /// Stages the asset files from `source` into a temporary sibling of
-    /// `dest`, validates them by parsing with `ResourceLibrary`, then
+    /// `dest`, validates them with `ResourceLibrary.playable`, then
     /// swaps the staged directory into place atomically. On any failure
     /// the staging directory is removed and `dest` is left as it was.
     ///
@@ -104,7 +142,7 @@ public enum AssetLocator {
         defer { try? fm.removeItem(at: staging) }
 
         try copyAssets(from: source, to: staging)
-        _ = try ResourceLibrary(directory: staging)
+        _ = try ResourceLibrary.playable(directory: staging)
 
         if fm.fileExists(atPath: dest.path) {
             // Atomically exchange the two directories; the old install

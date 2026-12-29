@@ -1,0 +1,177 @@
+//
+//  Johnny Castaway for iOS/iPadOS — UI tests.
+//
+//  Run with Scripts/ios-ui-tests.sh, which puts the game files where the
+//  tests expect them. Tests that need the original files skip without.
+//  GPL-3.0-or-later; see LICENSE.
+//
+
+import XCTest
+
+final class JohnnyUITests: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUp() {
+        continueAfterFailure = false
+        app.launchEnvironment["JC_RESET"] = "1"
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    private func snap(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    private func launchPlaying() throws {
+        guard let dir = ProcessInfo.processInfo.environment["JC_ASSET_DIR"] else {
+            throw XCTSkip("JC_ASSET_DIR not set")
+        }
+        app.launchEnvironment["JC_ASSET_DIR"] = dir
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 20)
+            || app.otherElements.firstMatch.exists)
+        XCTAssertFalse(app.buttons["choose"].exists)
+    }
+
+    private func showControls() {
+        if !app.buttons["More"].exists || !app.buttons["More"].isHittable {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        }
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 5))
+    }
+
+    // MARK: - Welcome
+
+    func testWelcomeAndHelp() {
+        app.launch()
+        XCTAssertTrue(app.buttons["choose"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["RESOURCE.MAP, needed"].exists)
+        snap("welcome-portrait")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        snap("welcome-landscape")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+        app.buttons["How do I get the files?"].tap()
+        XCTAssertTrue(app.buttons["Open the Guide"].waitForExistence(timeout: 5))
+        sleep(1)
+        snap("help")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["choose"].waitForExistence(timeout: 5))
+    }
+
+    func testWelcomeWithLargestText() {
+        app.launchArguments += [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        XCTAssertTrue(app.buttons["choose"].waitForExistence(timeout: 20))
+        snap("welcome-largest-text")
+        for _ in 0..<6 where !app.buttons["How do I get the files?"].isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["How do I get the files?"].isHittable)
+        snap("welcome-largest-text-end")
+    }
+
+    // MARK: - Files picker
+
+    /// Goes to On My iPhone/iPad > JohnnyTest in the system picker.
+    private func openPickerFolder() throws {
+        guard ProcessInfo.processInfo.environment["JC_PICKER_FILES"] != nil else {
+            throw XCTSkip("JC_PICKER_FILES not set")
+        }
+        XCTAssertTrue(app.buttons["choose"].waitForExistence(timeout: 20))
+        app.buttons["choose"].tap()
+        sleep(3)
+        snap("picker-first")
+        let folder = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'JohnnyTest'")).firstMatch
+        if !folder.waitForExistence(timeout: 3) {
+            // In the tab bar on most phones, in the side strip on iPhone Duo.
+            let browse = app.buttons["Browse"].firstMatch
+            if browse.exists { browse.tap(); sleep(1) }
+            let local = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label BEGINSWITH 'On My i'")).firstMatch
+            if local.waitForExistence(timeout: 5), local.isHittable { local.tap() }
+        }
+        XCTAssertTrue(folder.waitForExistence(timeout: 10), app.debugDescription)
+        folder.tap()
+        sleep(2)
+        snap("picker-folder")
+    }
+
+    private func pickFile(_ prefix: String) {
+        let cell = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 10), app.debugDescription)
+        cell.tap()
+    }
+
+    func testPickFolder() throws {
+        app.launch()
+        try openPickerFolder()
+        let open = app.buttons["Open"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 5) && open.isEnabled, app.debugDescription)
+        open.tap()
+        XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 20), app.debugDescription)
+        sleep(2)
+        snap("playing-after-folder-import")
+    }
+
+    func testPickFilesOneAtATime() throws {
+        app.launch()
+        try openPickerFolder()
+        pickFile("RESOURCE.MAP")
+        let open = app.buttons["Open"].firstMatch
+        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        XCTAssertTrue(app.staticTexts["Now choose RESOURCE.001."].waitForExistence(timeout: 10), app.debugDescription)
+        snap("one-file-added")
+        // The picker should reopen in the same folder.
+        app.buttons["choose"].tap()
+        pickFile("RESOURCE.001")
+        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 20), app.debugDescription)
+    }
+
+    // MARK: - Player
+
+    func testPlayerControls() throws {
+        try launchPlaying()
+        sleep(8)
+        snap("player-portrait")
+        showControls()
+        app.buttons["Pause"].tap()
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 3))
+        sleep(6)
+        XCTAssertTrue(app.buttons["Play"].isHittable, "controls must stay up while paused")
+
+        // Leaving and returning must not end the user's pause.
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        app.activate()
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5))
+
+        app.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["Start Story Over"].waitForExistence(timeout: 5))
+        snap("menu")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Skip to Next Day'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        snap("player-landscape")
+        showControls()
+        app.buttons["More"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pretend'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Christmas"].waitForExistence(timeout: 5))
+        app.buttons["Christmas"].tap()
+        sleep(6)
+        snap("christmas")
+        showControls()
+        app.buttons["More"].tap()
+        app.buttons["Game Files…"].tap()
+        XCTAssertTrue(app.buttons["choose"].waitForExistence(timeout: 5))
+        sleep(1)
+        snap("change-files")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["choose"].waitForNonExistence(timeout: 5))
+    }
+}

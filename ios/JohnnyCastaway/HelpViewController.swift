@@ -1,0 +1,80 @@
+//
+//  Johnny Castaway for iOS/iPadOS — where the game files come from.
+//  GPL-3.0-or-later; see LICENSE.
+//
+
+import UIKit
+
+final class HelpViewController: UIViewController {
+    static let guideURL = URL(string:
+        "https://github.com/d4rkwyng/johnny-castaway-mac#you-must-supply-the-original-game-files")!
+
+    private let sections: [(String, String)] = [
+        ("If you use Johnny on your Mac",
+         "In the Mac app, choose File > Show Game Files in Finder. AirDrop RESOURCE.MAP and "
+            + "RESOURCE.001 to this device, or copy them to iCloud Drive."),
+        ("If you have the original screensaver",
+         "RESOURCE.MAP and RESOURCE.001 are in its folder on the disk or old PC. If you only have "
+            + "an installer, the guide shows how to take the files out on a computer."),
+        ("Then, on this device",
+         "Tap Choose Files or Folder and pick both files, or the folder they are in. "
+            + "You can also pick them one at a time."),
+        ("Sound is optional",
+         "The original files hold no sound. If you have sound0.wav to sound24.wav, keep them in the "
+            + "same folder and choose the folder."),
+    ]
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        overrideUserInterfaceStyle = .dark
+        title = "Getting the Files"
+        view.backgroundColor = .systemBackground
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            systemItem: .done, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
+
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 6
+        for (heading, body) in sections {
+            let h = UILabel()
+            h.text = heading
+            h.font = .preferredFont(forTextStyle: .headline)
+            h.accessibilityTraits.insert(.header)
+            let b = UILabel()
+            b.text = body
+            b.font = .preferredFont(forTextStyle: .body)
+            b.textColor = .secondaryLabel
+            for l in [h, b] {
+                l.numberOfLines = 0
+                l.adjustsFontForContentSizeCategory = true
+                stack.addArrangedSubview(l)
+            }
+            stack.setCustomSpacing(22, after: b)
+        }
+        var link = UIButton.Configuration.tinted()
+        link.title = "Open the Guide"
+        link.image = UIImage(systemName: "safari")
+        link.imagePadding = 8
+        link.buttonSize = .large
+        stack.addArrangedSubview(UIButton(configuration: link, primaryAction: UIAction { _ in
+            UIApplication.shared.open(Self.guideURL)
+        }))
+
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(scroll)
+        scroll.addSubview(stack)
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: view.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 20),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -24),
+            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 24),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -24),
+            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -48),
+        ])
+    }
+}

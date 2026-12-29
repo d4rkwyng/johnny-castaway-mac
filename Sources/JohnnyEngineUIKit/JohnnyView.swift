@@ -19,7 +19,11 @@ public final class JohnnyView: UIView, FramePresenter {
     private var generation = 0
     private var introPlayed = false
     private var sound: IOSWavPlayer?
-    public private(set) var soundEnabled = true
+    private var assets: InstalledAssets?
+    private let storyStore = UserDefaultsStoryStore(defaults: .standard)
+
+    /// Called on the main thread if the engine stops by itself.
+    public var onFailure: ((Error) -> Void)?
 
     public override init(frame: CGRect) {
         super.init(frame: frame)
@@ -31,34 +35,81 @@ public final class JohnnyView: UIView, FramePresenter {
 
     public required init?(coder: NSCoder) { fatalError("not supported") }
 
-    /// Starts (or restarts) the story from `assetDir`. Throws if the
-    /// resource files can't be parsed.
-    public func start(assetDir: URL, soundEnabled: Bool = true) throws {
-        stop()
-        let library = try ResourceLibrary(directory: assetDir)
-        let clock = RealTimeClock()
-        self.clock = clock
-        self.soundEnabled = soundEnabled
-        let player = soundEnabled ? IOSWavPlayer(directory: assetDir) : nil
-        sound = player
+    // MARK: - Settings
 
+    public var isPaused = false {
+        didSet {
+            clock?.setPaused(isPaused)
+            if isPaused { sound?.silence() }
+        }
+    }
+
+    public var isMuted = false {
+        didSet { sound?.setMuted(isMuted) }
+    }
+
+    /// Plays as if "now" were this much later: shows holidays and night
+    /// scenes without touching the saved story day.
+    public var dateOffset: TimeInterval? {
+        didSet { if dateOffset != oldValue { restart() } }
+    }
+
+    public var hasSounds: Bool { (sound?.loadedSampleCount ?? 0) > 0 }
+    public var storyDay: Int { max(storyStore.currentDay, 1) }
+    public var isRunning: Bool { thread != nil }
+
+    public func skipToNextDay() {
+        storyStore.skipToNextDay()
+        restart()
+    }
+
+    public func restartStory() {
+        storyStore.restartStory()
+        restart()
+    }
+
+    // MARK: - Engine
+
+    public func start(_ assets: InstalledAssets) {
+        self.assets = assets
+        sound = IOSWavPlayer(directory: assets.directory)
+        sound?.setMuted(isMuted)
+        restart()
+    }
+
+    private func restart() {
+        guard let assets else { return }
+        stop()
+        let clock = RealTimeClock()
+        clock.setPaused(isPaused)
+        self.clock = clock
+
+        let store: StoryStateStore
+        let dateProvider: @Sendable () -> Date
+        if let offset = dateOffset {
+            store = storyStore.previewCopy(on: Date().addingTimeInterval(offset))
+            dateProvider = { Date().addingTimeInterval(offset) }
+        } else {
+            store = storyStore
+            dateProvider = { Date() }
+        }
         let engine = Engine(
-            library: library, clock: clock, presenter: self, sound: player,
-            rng: SeededRandom(),
-            storyStore: UserDefaultsStoryStore(defaults: .standard))
+            library: assets.library, clock: clock, presenter: self, sound: sound,
+            rng: SeededRandom(), storyStore: store, dateProvider: dateProvider)
 
         let skipIntro = introPlayed
         introPlayed = true
-        generation += 1
         let gen = generation
         let t = Thread { [weak self] in
+            var failure: Error?
             do { try engine.storyPlay(skipIntro: skipIntro) }
             catch is EngineCancelled {}
-            catch { NSLog("JohnnyCastaway: engine stopped: %@", String(describing: error)) }
+            catch { failure = error }
             DispatchQueue.main.async {
                 guard let self, self.generation == gen else { return }
                 self.clock = nil
                 self.thread = nil
+                if let failure { self.onFailure?(failure) }
             }
         }
         t.name = "JohnnyEngine"
@@ -72,12 +123,8 @@ public final class JohnnyView: UIView, FramePresenter {
         clock = nil
         thread = nil
         generation += 1
+        sound?.silence()
     }
-
-    /// Pause/resume without tearing the engine down (app backgrounding).
-    public func setPaused(_ paused: Bool) { clock?.setPaused(paused) }
-
-    public var isRunning: Bool { thread != nil }
 
     public func present(_ frame: [Pixel]) {
         let image = IOSFrameImage.make(frame)

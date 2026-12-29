@@ -1,5 +1,5 @@
 //
-//  Johnny Castaway for iOS/iPadOS — app entry (prototype).
+//  Johnny Castaway for iOS/iPadOS — app entry.
 //  GPL-3.0-or-later; see LICENSE.
 //
 

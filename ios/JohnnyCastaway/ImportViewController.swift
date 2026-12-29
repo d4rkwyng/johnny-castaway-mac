@@ -1,5 +1,6 @@
 //
-//  Johnny Castaway for iOS/iPadOS — first-run import screen.
+//  Johnny Castaway for iOS/iPadOS — first-run welcome and file import.
+//  Also shown as a sheet from the player to change the game files.
 //  GPL-3.0-or-later; see LICENSE.
 //
 
@@ -8,84 +9,247 @@ import UniformTypeIdentifiers
 import JohnnyEngineUIKit
 
 final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
-    private let onImported: () -> Void
-    private let status = UILabel()
+    private let importer: AssetImporter
+    private let isWelcome: Bool
+    private let onImported: (InstalledAssets) -> Void
 
-    init(onImported: @escaping () -> Void) {
+    private let status = UILabel()
+    private var fileRows: [String: UILabel] = [:]
+    private var chooseButton: UIButton!
+    /// Where the last file came from; the other one is most likely there too.
+    private var lastFolder: URL?
+    private let icon = UIImageView(image: UIImage(named: "WelcomeIcon"))
+    private let rows = UIStackView()
+    private let stack = UIStackView()
+    private var iconSize: NSLayoutConstraint!
+
+    init(importer: AssetImporter, isWelcome: Bool, onImported: @escaping (InstalledAssets) -> Void) {
+        self.importer = importer
+        self.isWelcome = isWelcome
         self.onImported = onImported
         super.init(nibName: nil, bundle: nil)
+        overrideUserInterfaceStyle = .dark
+        title = "Game Files"
     }
     required init?(coder: NSCoder) { fatalError("not supported") }
+
+    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
+        if !isWelcome {
+            navigationItem.leftBarButtonItem = UIBarButtonItem(
+                systemItem: .cancel, primaryAction: UIAction { [weak self] _ in
+                    self?.importer.discardPending()
+                    self?.dismiss(animated: true)
+                })
+        }
+        buildUI()
+        updateRows()
+        fitHeight()
+        registerForTraitChanges([UITraitVerticalSizeClass.self]) { (self: Self, _) in self.fitHeight() }
+    }
 
-        let title = UILabel()
-        title.text = "Johnny Castaway"
-        title.font = .systemFont(ofSize: 34, weight: .bold)
-        title.textColor = .white
-        title.textAlignment = .center
+    // MARK: - Layout
 
-        let body = UILabel()
-        body.text = """
-        This app needs the original 1992 Sierra/Dynamix screensaver \
-        files, which are not included and which you must supply yourself: \
-        RESOURCE.MAP and RESOURCE.001. Optionally also the soundN.wav files.
+    /// Tightens the page on a phone in landscape, so the button shows
+    /// without scrolling.
+    private func fitHeight() {
+        let short = traitCollection.verticalSizeClass == .compact
+        iconSize.constant = short ? 52 : 96
+        icon.layer.cornerRadius = iconSize.constant * 0.23
+        stack.spacing = short ? 12 : 18
+    }
 
-        Select both files in the Files picker. They are copied into this \
-        app only and never leave your device.
-        """
-        body.numberOfLines = 0
-        body.font = .preferredFont(forTextStyle: .body)
-        body.textColor = UIColor(white: 0.85, alpha: 1)
-        body.textAlignment = .center
+    private func label(_ text: String, _ style: UIFont.TextStyle, _ color: UIColor,
+                       bold: Bool = false) -> UILabel {
+        let label = UILabel()
+        label.text = text
+        var font = UIFont.preferredFont(forTextStyle: style)
+        if bold, let d = font.fontDescriptor.withSymbolicTraits(.traitBold) {
+            font = UIFont(descriptor: d, size: 0)
+        }
+        label.font = font
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = color
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        return label
+    }
 
-        var cfg = UIButton.Configuration.filled()
-        cfg.title = "Import Files…"
-        cfg.cornerStyle = .large
-        let button = UIButton(configuration: cfg, primaryAction: UIAction { [weak self] _ in
+    private func buildUI() {
+        icon.contentMode = .scaleAspectFit
+        icon.layer.cornerCurve = .continuous
+        icon.clipsToBounds = true
+        iconSize = icon.widthAnchor.constraint(equalToConstant: 96)
+        iconSize.isActive = true
+        icon.heightAnchor.constraint(equalTo: icon.widthAnchor).isActive = true
+
+        let heading = label(
+            isWelcome ? "Welcome to Johnny Castaway" : "Change the game files",
+            .title1, .white, bold: true)
+        heading.accessibilityTraits.insert(.header)
+        let body = label(
+            isWelcome
+                ? "Johnny needs two files from the original 1992 screensaver. "
+                    + "They're still copyrighted, so they aren't included."
+                : "Choose a new RESOURCE.MAP and RESOURCE.001, or add the sound files.",
+            .body, .secondaryLabel)
+
+        for name in AssetImporter.requiredFiles {
+            let row = label("", .body, .white)
+            row.textAlignment = .natural
+            // A file name can't wrap, and larger than this it is cut off.
+            row.maximumContentSizeCategory = .accessibilityMedium
+            fileRows[name] = row
+            rows.addArrangedSubview(row)
+        }
+        rows.axis = .vertical
+        rows.spacing = 10
+        rows.isLayoutMarginsRelativeArrangement = true
+        rows.directionalLayoutMargins = .init(top: 14, leading: 18, bottom: 14, trailing: 18)
+        rows.backgroundColor = UIColor(white: 0.13, alpha: 1)
+        rows.layer.cornerRadius = 14
+        rows.layer.cornerCurve = .continuous
+
+        var choose = UIButton.Configuration.filled()
+        choose.title = "Choose Files or Folder"
+        choose.buttonSize = .large
+        choose.cornerStyle = .large
+        choose.imagePadding = 8
+        chooseButton = UIButton(configuration: choose, primaryAction: UIAction { [weak self] _ in
             self?.pick()
+        })
+        chooseButton.accessibilityIdentifier = "choose"
+
+        var help = UIButton.Configuration.plain()
+        help.title = "How do I get the files?"
+        let helpButton = UIButton(configuration: help, primaryAction: UIAction { [weak self] _ in
+            let nav = UINavigationController(rootViewController: HelpViewController())
+            nav.modalPresentationStyle = .formSheet
+            nav.overrideUserInterfaceStyle = .dark
+            self?.present(nav, animated: true)
         })
 
         status.numberOfLines = 0
-        status.font = .preferredFont(forTextStyle: .footnote)
-        status.textColor = .systemRed
+        status.font = .preferredFont(forTextStyle: .callout)
+        status.adjustsFontForContentSizeCategory = true
         status.textAlignment = .center
+        status.isHidden = true
+        status.accessibilityIdentifier = "status"
 
-        let stack = UIStackView(arrangedSubviews: [title, body, button, status])
+        let privacy = label(
+            "The files are copied into this app and stay on this device.",
+            .footnote, .secondaryLabel)
+
+        for v in [icon, heading, body, rows, status, chooseButton!, helpButton, privacy] {
+            stack.addArrangedSubview(v)
+        }
         stack.axis = .vertical
-        stack.spacing = 20
-        stack.alignment = .fill
+        stack.alignment = .center
+        stack.setCustomSpacing(8, after: heading)
+        stack.setCustomSpacing(8, after: chooseButton)
         stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
 
-        let g = view.safeAreaLayoutGuide
-        let widthCap = stack.widthAnchor.constraint(lessThanOrEqualToConstant: 520)
-        let fill = stack.widthAnchor.constraint(equalTo: g.widthAnchor, constant: -48)
+        // Scrolls when it doesn't fit: phones in landscape, large text.
+        let scroll = UIScrollView()
+        scroll.alwaysBounceVertical = false
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(scroll)
+        let content = UIView()
+        content.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(content)
+        content.addSubview(stack)
+
+        let fill = stack.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -48)
         fill.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: g.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: g.centerYAnchor),
-            widthCap, fill,
+            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            content.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            content.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            content.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            content.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            content.heightAnchor.constraint(greaterThanOrEqualTo: scroll.frameLayoutGuide.heightAnchor),
+            stack.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+            stack.topAnchor.constraint(greaterThanOrEqualTo: content.topAnchor, constant: 24),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor, constant: -24),
+            stack.widthAnchor.constraint(lessThanOrEqualToConstant: 440),
+            stack.widthAnchor.constraint(lessThanOrEqualTo: content.widthAnchor, constant: -48),
+            fill,
+            rows.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            chooseButton.widthAnchor.constraint(equalTo: stack.widthAnchor),
         ])
     }
 
+    /// Ticks off files as they arrive.
+    private func updateRows() {
+        let have = Set(importer.pendingFiles)
+        // Johnny already has his files here, so nothing is "needed" yet.
+        rows.isHidden = !isWelcome && have.isEmpty
+        for (name, row) in fileRows {
+            let done = have.contains(name)
+            let symbol = NSTextAttachment()
+            symbol.image = UIImage(
+                systemName: done ? "checkmark.circle.fill" : "circle",
+                withConfiguration: UIImage.SymbolConfiguration(textStyle: .body))?
+                .withTintColor(done ? .systemGreen : .secondaryLabel)
+            let text = NSMutableAttributedString(attachment: symbol)
+            text.append(NSAttributedString(string: "  \(name)"))
+            row.attributedText = text
+            row.accessibilityLabel = "\(name), \(done ? "added" : "needed")"
+        }
+    }
+
+    private func setStatus(_ text: String?, isError: Bool = false) {
+        status.text = text
+        status.textColor = isError ? .systemOrange : .white
+        status.isHidden = text == nil
+        if let text { UIAccessibility.post(notification: .announcement, argument: text) }
+    }
+
+    private func setBusy(_ busy: Bool) {
+        chooseButton.isEnabled = !busy
+        chooseButton.configuration?.showsActivityIndicator = busy
+        chooseButton.configuration?.title = busy ? "Importing…" : "Choose Files or Folder"
+    }
+
+    // MARK: - Import
+
     private func pick() {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true)
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder, .data])
         picker.allowsMultipleSelection = true
+        picker.directoryURL = lastFolder
         picker.delegate = self
         present(picker, animated: true)
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        do {
-            try IOSAssets.importFiles(from: urls)
-            onImported()
-        } catch {
-            status.text = error.localizedDescription
+        lastFolder = urls.first?.deletingLastPathComponent()
+        setBusy(true)
+        setStatus(nil)
+        let importer = self.importer
+        Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                Result { try importer.add(urls) }
+            }.value
+            guard let self else { return }
+            self.setBusy(false)
+            self.updateRows()
+            switch result {
+            case .success(.installed(let assets)):
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                self.onImported(assets)
+            case .success(.needs(let missing)):
+                self.setStatus("Now choose \(missing.joined(separator: " and ")).")
+            case .failure(let error):
+                self.setStatus(error.localizedDescription, isError: true)
+            }
         }
     }
-
-    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .all }
 }

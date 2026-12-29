@@ -29,26 +29,12 @@ func locateAssets() -> URL? {
     AssetLocator.find() ?? (AssetLocator.containsAssets(localAssets) ? localAssets : nil)
 }
 
-/// The folder to import from, given dropped/selected URLs: the folder
-/// itself, or the parent of a dropped RESOURCE.MAP/RESOURCE.001.
-func assetSourceDirectory(from urls: [URL]) -> URL? {
-    for url in urls {
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
-            continue
-        }
-        let dir = isDirectory.boolValue ? url : url.deletingLastPathComponent()
-        if AssetLocator.containsAssets(dir) { return dir }
-    }
-    return nil
-}
-
 // Windowed launches (Finder double-click, `Johnny story`, --fullscreen) show
 // an import window on first run; CLI subcommands keep the terse failure.
 let isWindowedLaunch = arguments.allSatisfy { $0.hasPrefix("-") || $0 == "story" }
 
 let assetDir = locateAssets()
-let library: ResourceLibrary? = assetDir.flatMap { try? ResourceLibrary(directory: $0) }
+let library: ResourceLibrary? = assetDir.flatMap { try? ResourceLibrary.playable(directory: $0) }
 if library == nil, !isWindowedLaunch {
     fail("could not find RESOURCE.MAP/RESOURCE.001 (set JC_ASSET_DIR or put them in ./Assets)")
 }
@@ -129,6 +115,8 @@ final class SetupDropView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.backgroundColor = NSColor.black.cgColor
+        // Always on black, so light mode's dark text would disappear.
+        appearance = NSAppearance(named: .darkAqua)
         registerForDraggedTypes([.fileURL])
 
         let icon = NSImageView(image: NSApp.applicationIconImage ?? NSImage())
@@ -245,6 +233,7 @@ final class HelpOverlay: NSVisualEffectView {
     init() {
         super.init(frame: .zero)
         material = .hudWindow
+        appearance = NSAppearance(named: .vibrantDark)
         blendingMode = .withinWindow
         state = .active
         wantsLayer = true
@@ -290,6 +279,8 @@ final class HelpOverlay: NSVisualEffectView {
             stack.bottomAnchor.constraint(equalTo: bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            // A leading-aligned stack doesn't hold its right inset.
+            grid.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -22),
         ])
     }
 
@@ -356,7 +347,7 @@ final class DateOverrideAccessory: NSView {
 
 // MARK: - App
 
-final class DemoAppDelegate: NSObject, NSApplicationDelegate {
+final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     let mode: DemoMode
     // Nil until the first-run import succeeds (windowed launches only).
     var library: ResourceLibrary?
@@ -421,23 +412,25 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate {
     func showSetupUI() {
         let setup = SetupDropView(frame: frameView.bounds)
         setup.autoresizingMask = [.width, .height]
-        setup.onURLsDropped = { [weak self] urls in
-            guard let self else { return }
-            if let dir = assetSourceDirectory(from: urls) {
-                self.importAssets(from: dir)
-            } else {
-                self.showImportError(
-                    "That doesn't contain RESOURCE.MAP and RESOURCE.001 — "
-                    + "drop the folder holding both files (or the files themselves).")
-            }
-        }
+        setup.onURLsDropped = { [weak self] urls in self?.importAssets(picked: urls) }
         setup.onBrowse = { [weak self] in self?.browseForAssets() }
         frameView.addSubview(setup)
         setupView = setup
         window.title = "Welcome to Johnny Castaway"
     }
 
-    func browseForAssets() {
+    func importAssets(picked urls: [URL]) {
+        if let dir = urls.lazy.compactMap(AssetLocator.importSource(for:)).first {
+            importAssets(from: dir)
+        } else {
+            showImportError(
+                "There's no RESOURCE.MAP and RESOURCE.001 in there. "
+                + "Choose the folder that holds both files.")
+        }
+    }
+
+    @objc func browseForAssets() {
+        guard window.attachedSheet == nil else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -446,28 +439,71 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate {
         panel.prompt = "Import"
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .OK, let url = panel.url else { return }
-            self.importAssets(from: url)
+            // Let the panel finish closing: an alert can't attach before that.
+            DispatchQueue.main.async { self.importAssets(picked: [url]) }
         }
     }
 
     func importAssets(from source: URL) {
+        let isFirstImport = library == nil
+        let saverReady: Bool
         do {
-            try AssetLocator.importAssets(from: source)
+            saverReady = try AssetLocator.importAssets(from: source)
             guard let dir = locateAssets() else {
                 throw EngineError.fileNotFound("RESOURCE.MAP")
             }
-            library = try ResourceLibrary(directory: dir)
+            library = try ResourceLibrary.playable(directory: dir)
             soundPlayer = WavSamplePlayer(directory: dir)
         } catch {
-            showImportError(
-                "Those files couldn't be imported — make sure they are the "
-                + "original RESOURCE.MAP and RESOURCE.001.\n(\(error))")
+            showImportError(EngineError.importMessage(for: error))
             return
         }
         setupView?.removeFromSuperview()
         setupView = nil
-        startEngine(skipIntro: false)
+        if isFirstImport {
+            window.makeFirstResponder(frameView)
+            startEngine(skipIntro: false)
+        } else {
+            restartEngine()
+        }
         updateTitle()
+        if isFirstImport, AssetLocator.isSaverInstalled { offerScreenSaver(ready: saverReady) }
+    }
+
+    /// The app is playing now; point at the step people miss, which is
+    /// choosing the screensaver in System Settings.
+    func offerScreenSaver(ready: Bool) {
+        let alert = NSAlert()
+        if ready {
+            alert.messageText = "Johnny is ready"
+            alert.informativeText =
+                "The screensaver is set up too. To use it, choose Johnny Castaway in "
+                + "\(AppLinks.screenSaverPlace).\n\nPress H in this window to see the keys."
+        } else {
+            alert.messageText = "The screensaver still needs the files"
+            alert.informativeText =
+                "The app is ready, but macOS didn't allow a copy for the screensaver. "
+                + "In \(AppLinks.screenSaverPlace), choose Johnny Castaway, click "
+                + "Options… and import the same folder there."
+        }
+        alert.addButton(withTitle: "Open System Settings")
+        alert.addButton(withTitle: "Not Now")
+        alert.beginSheetModal(for: window) { response in
+            if response == .alertFirstButtonReturn {
+                NSWorkspace.shared.open(AppLinks.screenSaverSettings)
+            }
+        }
+    }
+
+    /// For copying the files to an iPhone or iPad.
+    @objc func showGameFiles() {
+        guard let dir = locateAssets() else { return }
+        NSWorkspace.shared.activateFileViewerSelecting(
+            AssetLocator.requiredFiles.map { dir.appendingPathComponent($0) })
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action != #selector(showGameFiles) || library != nil
     }
 
     func showImportError(_ message: String) {
@@ -503,8 +539,13 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func handleKey(_ event: NSEvent) -> NSEvent? {
-        // Don't swallow keys headed for an alert (e.g. Return, T).
-        if NSApp.modalWindow != nil { return event }
+        // Don't swallow keys headed for an alert or sheet: in the import
+        // panel, Esc must cancel it and typing must not quit the app.
+        if NSApp.modalWindow != nil || window.attachedSheet != nil || event.window !== window {
+            return event
+        }
+        // Leave ⌘H, ⌘M and friends to the menus.
+        if !event.modifierFlags.isDisjoint(with: [.command, .control, .option]) { return event }
         // During first-run import only window-level keys make sense.
         if library == nil {
             switch event.charactersIgnoringModifiers?.lowercased() {
@@ -594,12 +635,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate {
     func skipToNextDay() {
         guard case .story = mode else { return }
 
-        var day = max(storyStore.currentDay, 1) + 1
-        if day > 11 { day = 1 }
-        storyStore.currentDay = day
-        // Pin today's date so the date-change check doesn't double-advance.
-        storyStore.lastDate = Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1
-
+        storyStore.skipToNextDay()
         restartEngine()
         updateTitle()
     }
@@ -648,11 +684,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate {
         let store: StoryStateStore
         let dateProvider: @Sendable () -> Date
         if let offset = dateOverrideOffset {
-            let memory = InMemoryStoryStore()
-            memory.currentDay = max(storyStore.currentDay, 1)
-            memory.lastDate = Calendar.current.ordinality(
-                of: .day, in: .year, for: Date().addingTimeInterval(offset)) ?? 1
-            store = memory
+            store = storyStore.previewCopy(on: Date().addingTimeInterval(offset))
             dateProvider = { Date().addingTimeInterval(offset) }
         } else {
             store = storyStore
@@ -760,8 +792,34 @@ func buildMainMenu() -> NSMenu {
         action: #selector(DemoAppDelegate.showAbout), keyEquivalent: ""))
     appMenu.addItem(.separator())
     appMenu.addItem(NSMenuItem(
+        title: "Hide Johnny Castaway",
+        action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
+    appMenu.addItem(.separator())
+    appMenu.addItem(NSMenuItem(
         title: "Quit Johnny Castaway",
         action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+
+    let fileItem = NSMenuItem()
+    main.addItem(fileItem)
+    let fileMenu = NSMenu(title: "File")
+    fileItem.submenu = fileMenu
+    fileMenu.addItem(NSMenuItem(
+        title: "Import Game Files…",
+        action: #selector(DemoAppDelegate.browseForAssets), keyEquivalent: "o"))
+    fileMenu.addItem(NSMenuItem(
+        title: "Show Game Files in Finder",
+        action: #selector(DemoAppDelegate.showGameFiles), keyEquivalent: ""))
+    fileMenu.addItem(.separator())
+    fileMenu.addItem(NSMenuItem(
+        title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+
+    let windowItem = NSMenuItem()
+    main.addItem(windowItem)
+    let windowMenu = NSMenu(title: "Window")
+    windowItem.submenu = windowMenu
+    windowMenu.addItem(NSMenuItem(
+        title: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"))
+    NSApp.windowsMenu = windowMenu
 
     let helpItem = NSMenuItem()
     main.addItem(helpItem)
@@ -779,6 +837,17 @@ func buildMainMenu() -> NSMenu {
 
 enum AppLinks {
     static let repo = URL(string: "https://github.com/d4rkwyng/johnny-castaway-mac")!
+    /// macOS 26 moved screensavers into the Wallpaper pane.
+    static var screenSaverSettings: URL {
+        if #available(macOS 26, *) {
+            return URL(string: "x-apple.systempreferences:com.apple.Wallpaper-Settings.extension")!
+        }
+        return URL(string: "x-apple.systempreferences:com.apple.ScreenSaver-Settings.extension")!
+    }
+    static var screenSaverPlace: String {
+        if #available(macOS 26, *) { return "System Settings > Wallpaper > Screen Saver" }
+        return "System Settings > Screen Saver"
+    }
     static let newIssue = URL(string: "https://github.com/d4rkwyng/johnny-castaway-mac/issues/new")!
 }
 

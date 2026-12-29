@@ -7,6 +7,7 @@
 //  GPL-3.0-or-later; see LICENSE.
 //
 //  usage: swift Scripts/make-icon.swift <output.icns> [--preview <png>]
+//         swift Scripts/make-icon.swift --ios <Assets.xcassets>
 //
 
 import CoreGraphics
@@ -103,26 +104,31 @@ func squirclePath(in rect: CGRect, cornerBox k: CGFloat) -> CGPath {
 }
 
 /// Draws the full icon into a 1024x1024 coordinate space.
-func drawIcon(_ ctx: CGContext, pixels: Int) {
+/// `fullBleed` fills the square: iOS rounds the corners itself.
+func drawIcon(_ ctx: CGContext, pixels: Int, fullBleed: Bool = false) {
     let s = CGFloat(pixels) / 1024
     ctx.scaleBy(x: s, y: s)
 
     // Geometry measured off a known-good icon on macOS 26.
-    let plate = CGRect(x: 97, y: 97, width: 830, height: 830)
+    let plate = fullBleed
+        ? CGRect(x: 0, y: 0, width: 1024, height: 1024)
+        : CGRect(x: 97, y: 97, width: 830, height: 830)
     let squircle = squirclePath(in: plate, cornerBox: 261)
 
-    // Apple's template puts a soft drop shadow under the plate, and
-    // Tahoe's legacy-icon check appears to expect it.
-    ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -6), blur: 14,
-                  color: rgb(0x000000, 0.30))
-    ctx.addPath(squircle)
-    ctx.setFillColor(rgb(0xFFFFFF))
-    ctx.fillPath()
-    ctx.restoreGState()
+    if !fullBleed {
+        // Apple's template puts a soft drop shadow under the plate, and
+        // Tahoe's legacy-icon check appears to expect it.
+        ctx.saveGState()
+        ctx.setShadow(offset: CGSize(width: 0, height: -6), blur: 14,
+                      color: rgb(0x000000, 0.30))
+        ctx.addPath(squircle)
+        ctx.setFillColor(rgb(0xFFFFFF))
+        ctx.fillPath()
+        ctx.restoreGState()
 
-    ctx.addPath(squircle)
-    ctx.clip()
+        ctx.addPath(squircle)
+        ctx.clip()
+    }
 
     let horizon: CGFloat = 430
 
@@ -187,14 +193,14 @@ func drawIcon(_ ctx: CGContext, pixels: Int) {
     fillCircle(ctx, center: CGPoint(x: 480, y: 746), radius: 21, color: rgb(0x5E371F))
 }
 
-func renderPNG(pixels: Int, to url: URL) throws {
+func renderPNG(pixels: Int, to url: URL, fullBleed: Bool = false) throws {
     let space = CGColorSpace(name: CGColorSpace.sRGB)!
     guard let ctx = CGContext(
         data: nil, width: pixels, height: pixels, bitsPerComponent: 8,
         bytesPerRow: 0, space: space,
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        bitmapInfo: (fullBleed ? CGImageAlphaInfo.noneSkipLast : .premultipliedLast).rawValue)
     else { throw NSError(domain: "make-icon", code: 1) }
-    drawIcon(ctx, pixels: pixels)
+    drawIcon(ctx, pixels: pixels, fullBleed: fullBleed)
     guard let image = ctx.makeImage(),
           let dest = CGImageDestinationCreateWithURL(
             url as CFURL, UTType.png.identifier as CFString, 1, nil)
@@ -212,6 +218,15 @@ guard args.count >= 2 else {
     FileHandle.standardError.write(
         "usage: make-icon.swift <output.icns> [--preview <png>]\n".data(using: .utf8)!)
     exit(2)
+}
+if args[1] == "--ios", args.count >= 3 {
+    let catalog = URL(fileURLWithPath: args[2])
+    try renderPNG(pixels: 1024, to: catalog.appendingPathComponent(
+        "AppIcon.appiconset/AppIcon-1024.png"), fullBleed: true)
+    try renderPNG(pixels: 288, to: catalog.appendingPathComponent(
+        "WelcomeIcon.imageset/WelcomeIcon.png"), fullBleed: true)
+    print("wrote the iOS icons in \(catalog.path)")
+    exit(0)
 }
 let icnsURL = URL(fileURLWithPath: args[1])
 

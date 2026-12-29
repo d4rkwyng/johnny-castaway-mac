@@ -60,17 +60,26 @@ let package = Package(
             dependencies: ["JohnnyEngine", "JohnnyEngineAppKit"]
         ),
 
+        // Synthetic resource files shared by the tests (no original bytes).
+        .target(name: "Fixtures", path: "Tests/Fixtures"),
+
         // CI-safe unit tests using synthetic fixtures (no copyrighted bytes).
         .testTarget(
             name: "JohnnyEngineTests",
-            dependencies: ["JohnnyEngine"]
+            dependencies: ["JohnnyEngine", "Fixtures"]
+        ),
+
+        // The iOS importer, on the Mac.
+        .testTarget(
+            name: "JohnnyEngineUIKitTests",
+            dependencies: ["JohnnyEngineUIKit", "Fixtures"]
         ),
 
         // Asset import staging/validation, on synthetic files in a
         // temporary directory.
         .testTarget(
             name: "JohnnyEngineAppKitTests",
-            dependencies: ["JohnnyEngineAppKit", "JohnnyEngine"]
+            dependencies: ["JohnnyEngineAppKit", "JohnnyEngine", "Fixtures"]
         ),
 
         // Tests that require the original game files; skipped unless

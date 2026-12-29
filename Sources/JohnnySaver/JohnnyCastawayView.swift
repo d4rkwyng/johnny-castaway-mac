@@ -174,7 +174,7 @@ public final class JohnnyCastawayView: ScreenSaverView, FramePresenter {
 
     private func startEngine() {
         guard let assetDir = AssetLocator.find(),
-              let library = try? ResourceLibrary(directory: assetDir) else {
+              let library = try? ResourceLibrary.playable(directory: assetDir) else {
             showMissingAssetsMessage()
             return
         }
@@ -249,7 +249,7 @@ public final class JohnnyCastawayView: ScreenSaverView, FramePresenter {
         // A cheap static card — never spin up a full engine inside
         // System Settings, where instances leak.
         if let assetDir = AssetLocator.find(),
-           let library = try? ResourceLibrary(directory: assetDir),
+           let library = try? ResourceLibrary.playable(directory: assetDir),
            let scr = try? library.scr("ISLETEMP.SCR") {
             let layerImage = PixelDecoder.decodeScreen(scr, palette: Palette(library.palResources[0]))
             present(layerImage.pixels)

@@ -161,6 +161,35 @@ public protocol StoryStateStore: AnyObject {
     var lastDate: Int { get set }
 }
 
+extension StoryStateStore {
+    /// Moves the story on by one day (11 wraps to 1) and pins today's date
+    /// so the date-change check doesn't advance it a second time.
+    public func skipToNextDay(today: Date = Date()) {
+        let next = max(currentDay, 1) + 1
+        currentDay = next > 11 ? 1 : next
+        lastDate = Self.dayOfYear(today)
+    }
+
+    /// Starts the story over on day 1.
+    public func restartStory(today: Date = Date()) {
+        currentDay = 1
+        lastDate = Self.dayOfYear(today)
+    }
+
+    static func dayOfYear(_ date: Date) -> Int {
+        Calendar.current.ordinality(of: .day, in: .year, for: date) ?? 1
+    }
+
+    /// A throwaway copy for playing on a pretend date without touching the
+    /// real story day.
+    public func previewCopy(on date: Date) -> StoryStateStore {
+        let copy = InMemoryStoryStore()
+        copy.currentDay = max(currentDay, 1)
+        copy.lastDate = Self.dayOfYear(date)
+        return copy
+    }
+}
+
 public final class InMemoryStoryStore: StoryStateStore {
     public var currentDay = 1
     public var lastDate = -1
