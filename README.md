@@ -55,3 +55,8 @@ Without the variable, tests that need the game files are skipped.
 
 `castaway-tool` checks a pair of game files, times the scenes and writes
 pictures to look at. Run `swift run castaway-tool` for its options.
+
+## License
+
+[MIT](LICENSE). It covers this code only. The game files belong to Sierra and
+aren't part of this repository.
