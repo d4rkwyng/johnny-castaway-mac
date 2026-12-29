@@ -92,7 +92,7 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         icon.heightAnchor.constraint(equalTo: icon.widthAnchor).isActive = true
 
         let heading = label(
-            isWelcome ? "Welcome to Johnny Castaway" : "Change the game files",
+            isWelcome ? "Welcome to Castaway" : "Change the game files",
             .title1, .white, bold: true)
         heading.accessibilityTraits.insert(.header)
         let body = label(
