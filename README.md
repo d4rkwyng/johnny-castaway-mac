@@ -47,9 +47,10 @@ installs **both** the app and the screensaver. Launch **Johnny Castaway**
 from Applications once — on first run it asks for your
 RESOURCE.MAP/RESOURCE.001 ([see below](#you-must-supply-the-original-game-files)):
 drag the folder (or the files) onto the window, or click **Choose Folder…**.
-That single import provisions the screensaver too. Then open
-**System Settings → Screen Saver**, click **Show All** under "Other", and
-select **Johnny Castaway**.
+That single import provisions the screensaver too. Then select
+**Johnny Castaway** in **System Settings → Screen Saver** (macOS 14 and 15,
+**Show All** under "Other") or **System Settings → Wallpaper → Screen Saver**
+(macOS 26 and later).
 
 Screensaver only:
 
@@ -86,6 +87,10 @@ Johnny does his thing in a window. Press **H** for the key reference:
 | F | toggle fullscreen |
 | Q / Esc | quit |
 
+**File → Import Game Files…** replaces the files later, and **File → Show
+Game Files in Finder** finds them, for example to copy them to an iPhone or
+iPad.
+
 Other modes:
 
 ```sh
@@ -94,6 +99,19 @@ swift run -c release JohnnyDemo list           # list scenes
 swift run -c release JohnnyDemo ads FISHING.ADS 1 --island
 swift run -c release JohnnyDemo ttm MJJOG.TTM
 ```
+
+## iPhone and iPad
+
+`ios/JohnnyCastaway.xcodeproj` builds an app for iOS and iPadOS 17 or later.
+It isn't released yet: open the project in Xcode, choose your team under
+Signing & Capabilities, and run it on your device.
+
+On first run it asks for the same two files. Choose them, or the folder they
+are in, from the Files app. AirDrop and iCloud Drive both work for getting
+them there. Tap the picture for the controls: pause, sound, next story day,
+holidays and night, and changing the game files.
+
+`Scripts/ios-ui-tests.sh "iPhone 17" Assets` runs the UI tests in a simulator.
 
 ## You must supply the original game files
 

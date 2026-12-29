@@ -14,5 +14,9 @@ jobs:
         run: swift build
       - name: Test (synthetic fixtures only — no copyrighted assets on CI)
         run: swift test
+      - name: Build the iOS app
+        run: |
+          xcodebuild build -project ios/JohnnyCastaway.xcodeproj -scheme JohnnyCastaway \
+            -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO -quiet
       - name: Build .saver bundle
         run: ./Scripts/build-saver.sh
