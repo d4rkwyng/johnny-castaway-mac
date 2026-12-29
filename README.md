@@ -40,6 +40,11 @@ builds and runs from source, but isn't released yet.
 
 ## Install
 
+**v0.2.6 and earlier need Apple silicon and macOS 14 or later.** Intel,
+macOS 12 and 13, zip files and the **Choose Files…** button come with the next
+release; v0.2.6 has **Choose Folder…** instead. To get them now, build from
+source.
+
 Recent Homebrew versions, seen on 7.0.12, refuse the tap until it is trusted.
 
 ```sh
