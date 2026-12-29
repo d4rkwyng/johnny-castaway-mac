@@ -4,6 +4,7 @@ Assets/
 # Build products
 .build/
 dist/
+dist.noindex/
 *.saver
 
 # macOS noise

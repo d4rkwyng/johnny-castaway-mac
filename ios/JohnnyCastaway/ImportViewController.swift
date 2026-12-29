@@ -11,6 +11,7 @@ import JohnnyEngineUIKit
 final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
     private let importer: AssetImporter
     private let isWelcome: Bool
+    private let notice: String?
     private let onImported: (InstalledAssets) -> Void
 
     private let status = UILabel()
@@ -23,9 +24,12 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
     private let stack = UIStackView()
     private var iconSize: NSLayoutConstraint!
 
-    init(importer: AssetImporter, isWelcome: Bool, onImported: @escaping (InstalledAssets) -> Void) {
+    /// `notice` explains why the files are asked for again.
+    init(importer: AssetImporter, isWelcome: Bool, notice: String? = nil,
+         onImported: @escaping (InstalledAssets) -> Void) {
         self.importer = importer
         self.isWelcome = isWelcome
+        self.notice = notice
         self.onImported = onImported
         super.init(nibName: nil, bundle: nil)
         overrideUserInterfaceStyle = .dark
@@ -47,6 +51,7 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         }
         buildUI()
         updateRows()
+        if let notice { setStatus(notice, isError: true) }
         fitHeight()
         registerForTraitChanges([UITraitVerticalSizeClass.self]) { (self: Self, _) in self.fitHeight() }
     }
@@ -92,8 +97,8 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         heading.accessibilityTraits.insert(.header)
         let body = label(
             isWelcome
-                ? "Johnny needs two files from the original 1992 screensaver. "
-                    + "They're still copyrighted, so they aren't included."
+                ? "Johnny needs two files from the original 1992 screensaver, "
+                    + "RESOURCE.MAP and RESOURCE.001. Choose them, their folder or a zip."
                 : "Choose a new RESOURCE.MAP and RESOURCE.001, or add the sound files.",
             .body, .secondaryLabel)
 
@@ -114,7 +119,7 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         rows.layer.cornerCurve = .continuous
 
         var choose = UIButton.Configuration.filled()
-        choose.title = "Choose Files or Folder"
+        choose.title = Self.chooseTitle
         choose.buttonSize = .large
         choose.cornerStyle = .large
         choose.imagePadding = 8
@@ -139,11 +144,7 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         status.isHidden = true
         status.accessibilityIdentifier = "status"
 
-        let privacy = label(
-            "The files are copied into this app and stay on this device.",
-            .footnote, .secondaryLabel)
-
-        for v in [icon, heading, body, rows, status, chooseButton!, helpButton, privacy] {
+        for v in [icon, heading, body, rows, status, chooseButton!, helpButton] {
             stack.addArrangedSubview(v)
         }
         stack.axis = .vertical
@@ -187,11 +188,10 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         ])
     }
 
-    /// Ticks off files as they arrive.
+    /// Shows which file is still to come, once only one has been chosen.
     private func updateRows() {
         let have = Set(importer.pendingFiles)
-        // Johnny already has his files here, so nothing is "needed" yet.
-        rows.isHidden = !isWelcome && have.isEmpty
+        rows.isHidden = have.isEmpty
         for (name, row) in fileRows {
             let done = have.contains(name)
             let symbol = NSTextAttachment()
@@ -215,11 +215,15 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
 
     private func setBusy(_ busy: Bool) {
         chooseButton.isEnabled = !busy
+        // Cancelling half-way would still swap the files a moment later.
+        navigationItem.leftBarButtonItem?.isEnabled = !busy
         chooseButton.configuration?.showsActivityIndicator = busy
-        chooseButton.configuration?.title = busy ? "Importing…" : "Choose Files or Folder"
+        chooseButton.configuration?.title = busy ? "Importing…" : Self.chooseTitle
     }
 
     // MARK: - Import
+
+    private static let chooseTitle = "Choose Files"
 
     private func pick() {
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder, .data])

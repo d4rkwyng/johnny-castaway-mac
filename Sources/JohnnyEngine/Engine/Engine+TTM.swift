@@ -83,7 +83,13 @@ extension Engine {
         grDy = ttmDy
 
         let slot: TtmSlot = thread.slot
-        guard let data = slot.data else { return }
+        // A damaged file can name a script it never loads, or end on a tag
+        // that a repeat jumps back to. End the scene, or it never would.
+        guard let data = slot.data, thread.ip < data.count else {
+            thread.isRunning = 2
+            thread.sceneIterations = 0
+            return
+        }
         var offset = thread.ip
         var continueLoop = true
 

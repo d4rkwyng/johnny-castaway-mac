@@ -18,7 +18,7 @@ import JohnnyEngine
 
 public enum AssetLocator {
 
-    public static let requiredFiles = ["RESOURCE.MAP", "RESOURCE.001"]
+    public static let requiredFiles = GameFiles.required
 
     /// The legacyScreenSaver sandbox container path (the saver runs
     /// inside it; other processes can write into it directly).
@@ -41,27 +41,37 @@ public enum AssetLocator {
         }
     }
 
-    /// The folder to import from, given a folder or file the user picked:
-    /// the folder itself, the folder around a picked file, or a subfolder
-    /// up to two levels down (people often pick the folder above).
-    public static func importSource(for url: URL) -> URL? {
+    /// Imports whatever someone picked or dropped: the files, a folder
+    /// around them, or a zip. Returns whether the screensaver got its copy
+    /// too, like `importAssets(from:)`.
+    @discardableResult
+    public static func importAssets(picked urls: [URL]) throws -> Bool {
+        let staging = try gather(urls)
+        defer { try? FileManager.default.removeItem(at: staging) }
+        return try importAssets(from: staging)
+    }
+
+    /// Collects the picked game files into a temporary folder.
+    static func gather(_ urls: [URL]) throws -> URL {
         let fm = FileManager.default
-        var isDirectory: ObjCBool = false
-        guard fm.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return nil }
-        var level = [isDirectory.boolValue ? url : url.deletingLastPathComponent()]
-        if containsAssets(level[0]) { return level[0] }
-        guard isDirectory.boolValue else { return nil }
-        for _ in 0..<2 {
-            level = level.flatMap { dir in
-                ((try? fm.contentsOfDirectory(
-                    at: dir, includingPropertiesForKeys: [.isDirectoryKey],
-                    options: [.skipsHiddenFiles, .skipsPackageDescendants])) ?? [])
-                    .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
-                    .sorted { $0.path < $1.path }
+        let staging = fm.temporaryDirectory.appendingPathComponent("JohnnyCastaway-\(UUID().uuidString)")
+        do {
+            var found = Set(try GameFiles.collect(from: urls, into: staging))
+            // Only one of the two was picked: the other is usually next to it.
+            for url in urls where !found.isSuperset(of: requiredFiles) {
+                let folder = url.deletingLastPathComponent()
+                guard fm.fileExists(atPath: url.path), containsAssets(folder) else { continue }
+                found.formUnion(try GameFiles.collect(from: [folder], into: staging))
             }
-            if let found = level.first(where: containsAssets) { return found }
+            if let missing = requiredFiles.first(where: { !found.contains($0) }) {
+                throw found.isDisjoint(with: requiredFiles)
+                    ? GameFileError.nothingFound : GameFileError.missing(missing)
+            }
+            return staging
+        } catch {
+            try? fm.removeItem(at: staging)
+            throw error
         }
-        return nil
     }
 
     /// Whether the screensaver is installed for this user or for everyone.

@@ -1,18 +1,27 @@
 #!/bin/zsh
 # Builds Johnny Castaway.app from the SwiftPM JohnnyDemo executable.
-# Output: dist/Johnny Castaway.app
+# Output: dist.noindex/Johnny Castaway.app
 # Usage: Scripts/build-app.sh [--install]   (--install copies to /Applications)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-swift build -c release --product JohnnyDemo
-BUILD_DIR=$(swift build -c release --show-bin-path)
+# One build for Apple silicon and one for Intel, joined below. Newer Swift
+# versions build both in the same folder, so each result is copied aside.
+PARTS=$(mktemp -d)
+trap 'rm -rf "$PARTS"' EXIT
+for arch in arm64 x86_64; do
+    swift build -c release --arch $arch --product JohnnyDemo
+    cp "$(swift build -c release --arch $arch --show-bin-path)/JohnnyDemo" "$PARTS/$arch"
+done
 
-APP="dist/Johnny Castaway.app"
-rm -rf "$APP"
+# The .noindex suffix keeps Spotlight from listing this build as a second
+# Johnny Castaway next to the installed app. Builds used to go to dist/, so
+# a copy left there is removed too.
+APP="dist.noindex/Johnny Castaway.app"
+rm -rf "$APP" "dist/Johnny Castaway.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-cp "$BUILD_DIR/JohnnyDemo" "$APP/Contents/MacOS/Johnny Castaway"
+lipo -create "$PARTS"/* -output "$APP/Contents/MacOS/Johnny Castaway"
 swift Scripts/make-icon.swift "$APP/Contents/Resources/AppIcon.icns"
 
 # Version from the latest tag (v0.2.0 -> 0.2.0). CFBundleVersion is set to the
@@ -40,7 +49,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleVersion</key>
     <string>$VERSION</string>
     <key>LSMinimumSystemVersion</key>
-    <string>14.0</string>
+    <string>12.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>

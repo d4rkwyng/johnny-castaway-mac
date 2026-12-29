@@ -259,7 +259,7 @@ public final class JohnnyCastawayView: ScreenSaverView, FramePresenter {
     }
 
     private func showMissingAssetsMessage() {
-        let text = "Johnny Castaway\n\nResource files not imported.\nOpen Options… to import\nRESOURCE.MAP / RESOURCE.001."
+        let text = "Johnny Castaway\n\nJohnny needs his game files.\nOpen the Johnny Castaway app,\nor click Options… here."
         let size = NSSize(width: 640, height: 480)
         let image = NSImage(size: size, flipped: false) { rect in
             NSColor.black.setFill()

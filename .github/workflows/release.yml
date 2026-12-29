@@ -39,7 +39,7 @@ jobs:
         env:
           CODESIGN_ID: ${{ vars.CODESIGN_ID }}
         run: |
-          for bundle in "dist/JohnnyCastaway.saver" "dist/Johnny Castaway.app"; do
+          for bundle in "dist.noindex/JohnnyCastaway.saver" "dist.noindex/Johnny Castaway.app"; do
             codesign --force --deep --options runtime --sign "$CODESIGN_ID" "$bundle"
             ditto -c -k --keepParent "$bundle" /tmp/notarize.zip
             xcrun notarytool submit /tmp/notarize.zip \
@@ -52,24 +52,25 @@ jobs:
 
       - name: Zip artifacts
         run: |
-          ditto -c -k --keepParent dist/JohnnyCastaway.saver dist/JohnnyCastaway-saver-${{ github.ref_name }}.zip
-          ditto -c -k --keepParent "dist/Johnny Castaway.app" dist/JohnnyCastaway-app-${{ github.ref_name }}.zip
+          ditto -c -k --keepParent dist.noindex/JohnnyCastaway.saver dist.noindex/JohnnyCastaway-saver-${{ github.ref_name }}.zip
+          ditto -c -k --keepParent "dist.noindex/Johnny Castaway.app" dist.noindex/JohnnyCastaway-app-${{ github.ref_name }}.zip
           # Combined zip (app + saver) — what the main Homebrew cask installs.
-          mkdir dist/combined
-          ditto dist/JohnnyCastaway.saver dist/combined/JohnnyCastaway.saver
-          ditto "dist/Johnny Castaway.app" "dist/combined/Johnny Castaway.app"
-          ditto -c -k dist/combined dist/JohnnyCastaway-${{ github.ref_name }}.zip
+          mkdir dist.noindex/combined
+          ditto dist.noindex/JohnnyCastaway.saver dist.noindex/combined/JohnnyCastaway.saver
+          ditto "dist.noindex/Johnny Castaway.app" "dist.noindex/combined/Johnny Castaway.app"
+          ditto -c -k dist.noindex/combined dist.noindex/JohnnyCastaway-${{ github.ref_name }}.zip
 
       - name: Create release
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            dist/JohnnyCastaway-${{ github.ref_name }}.zip
-            dist/JohnnyCastaway-saver-${{ github.ref_name }}.zip
-            dist/JohnnyCastaway-app-${{ github.ref_name }}.zip
+            dist.noindex/JohnnyCastaway-${{ github.ref_name }}.zip
+            dist.noindex/JohnnyCastaway-saver-${{ github.ref_name }}.zip
+            dist.noindex/JohnnyCastaway-app-${{ github.ref_name }}.zip
           body: |
             **JohnnyCastaway.saver** (screensaver) and **Johnny Castaway.app**
-            (windowed player with debug keys — press H) for macOS 14+.
+            (windowed player with debug keys — press H) for macOS 12+, on Apple
+            silicon and Intel.
             `JohnnyCastaway-${{ github.ref_name }}.zip` contains both.
 
             Easiest install (app + screensaver, then launch the app once to
