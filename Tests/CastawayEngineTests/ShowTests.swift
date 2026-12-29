@@ -57,6 +57,8 @@ final class ShowTests: XCTestCase {
                     player.show(on: &stage, time: time, dice: &dice, sounds: &sounds)
                     time.moveOn()
                 }
+                // The rules can be through after one update, with him standing.
+                stoodPlainly = stoodPlainly || player.isStandingPlainly
                 XCTAssertLessThan(time.updates, 10_000, "\(wait.id), seed \(seed)")
                 XCTAssert(stoodPlainly || wait.facing == nil, "\(wait.id), seed \(seed)")
             }

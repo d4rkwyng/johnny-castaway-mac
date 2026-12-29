@@ -69,6 +69,9 @@ public final class Show {
 
     private var stage = Stage()
     private var plan: SessionPlan?
+    /// Stands in for `progress` while a chapter is forced, so that scenes still
+    /// don't repeat and the real story isn't touched.
+    private var forcedProgress = StoryProgress()
     private var act: Act?
     private var queue: [Item] = []
     private var facing: Facing?
@@ -171,7 +174,10 @@ public final class Show {
             act = nil
             player.applyRules(time: time, dice: &dice)
             let isEnough = wait.facing != nil && now >= canStopFrom && player.isStandingPlainly
-            let isOver = player.isOver || isEnough || now - began > Self.longestScene
+            // The rules can be through at once and leave him standing. That
+            // still makes a wait.
+            let hasEnded = player.isOver && (now >= canStopFrom || !player.isStandingPlainly)
+            let isOver = hasEnded || isEnough || now - began > Self.longestScene
             act = .wait(player, wait, canStopFrom: canStopFrom, began: began)
             return !isOver
         case .walk(let poses, let shown):
@@ -285,10 +291,15 @@ public final class Show {
         }
         let isNight = settings.light.isNight(minuteOfDay: (date.hour ?? 0) * 60 + (date.minute ?? 0))
 
-        let plan = SessionPlanner(settings: settings, progress: progress, isNight: isNight, holiday: holiday)
+        let isForced = settings.forcedChapter != nil
+        let plan = SessionPlanner(
+            settings: settings, progress: isForced ? forcedProgress : progress, isNight: isNight, holiday: holiday)
             .plan(dice: &dice)
         self.plan = plan
-        if settings.forcedScene == nil { progress.note(plan.scenes.filter { !$0.is(.chapter) }.map(\.id)) }
+        if settings.forcedScene == nil {
+            let shown = plan.scenes.filter { !$0.is(.chapter) }.map(\.id)
+            if isForced { forcedProgress.note(shown) } else { progress.note(shown) }
+        }
 
         stage.set(Scenery(files: files, setting: plan.setting, dice: &dice))
         lastStrokes = []
