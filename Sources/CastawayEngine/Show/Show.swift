@@ -43,7 +43,7 @@ public final class Show {
         case intro(until: Int)
         case scene(ScenePlayer, Scene, began: Int, idleSince: Int?)
         case wait(ScenePlayer, Place.Wait, canStopFrom: Int, began: Int)
-        case walk([Pose], index: Int, poseBegan: Int)
+        case walk([Pose], index: Int, poseBegan: Int?)
         case hold(until: Int)
         case fadeOut(from: Int, until: Int)
     }
@@ -174,13 +174,8 @@ public final class Show {
             let isOver = player.isOver || isEnough || now - began > Self.longestScene
             act = .wait(player, wait, canStopFrom: canStopFrom, began: began)
             return !isOver
-        case .walk(let poses, let index, let began):
-            guard index < poses.count else { return false }
-            if time.tick - began >= poses[index].ticks {
-                act = .walk(poses, index: index + 1, poseBegan: time.tick)
-                return index + 1 < poses.count
-            }
-            return true
+        case .walk(let poses, let index, _):
+            return index < poses.count
         }
     }
 
@@ -194,8 +189,12 @@ public final class Show {
             act = nil
             player.show(on: &stage, time: time, dice: &dice, sounds: &sounds)
             act = .wait(player, wait, canStopFrom: canStopFrom, began: began)
-        case .walk(let poses, let index, _):
+        case .walk(let poses, let index, let poseBegan):
             if let sheet = files.sprites(Walker.sheetName) { Walker.draw(poses[index], sheet: sheet, on: &stage) }
+            let began = poseBegan ?? time.tick
+            act = time.isUp(poses[index].ticks, since: began)
+                ? .walk(poses, index: index + 1, poseBegan: nil)
+                : .walk(poses, index: index, poseBegan: began)
         case .hold, .fadeOut, .intro, nil:
             break
         }
@@ -254,7 +253,7 @@ public final class Show {
         case .walk(let route):
             let walk = Walker.walk(along: route, facing: facing, dice: &dice)
             facing = walk.facing
-            act = .walk(walk.poses, index: 0, poseBegan: time.tick)
+            act = .walk(walk.poses, index: 0, poseBegan: nil)
         case .hold(let seconds):
             act = .hold(until: now + Timebase.updates(seconds: seconds))
         case .fadeOut:

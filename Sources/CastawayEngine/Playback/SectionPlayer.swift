@@ -131,11 +131,11 @@ struct SectionPlayer {
 
     // MARK: Moving on
 
-    /// Moves to the next frame if this one won't be needed at the next update.
+    /// Moves to the next frame if this one has been on for long enough.
     /// Returns true when the section has played out.
     mutating func moveOn(time: Timebase) -> Bool {
-        if case .until(let tick) = remaining, time.nextTick >= tick { return true }
-        guard time.nextTick - frameBegan >= pen.frameTicks else { return false }
+        if case .until(let tick) = remaining, time.tick >= tick { return true }
+        guard time.isUp(pen.frameTicks, since: frameBegan) else { return false }
         isNewFrame = true
         switch reel.frames[frame].follow {
         case .nextFrame: frame += 1
