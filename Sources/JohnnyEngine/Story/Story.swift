@@ -127,7 +127,7 @@ extension Engine {
     }
 
     func storyUpdateCurrentDay() {
-        let calendar = Calendar.current
+        let calendar = Calendar.story
         let today = calendar.ordinality(of: .day, in: .year, for: dateProvider()) ?? 1
         var day = storyStore.currentDay
         var hasChanged = false
@@ -151,7 +151,7 @@ extension Engine {
     }
 
     func storyCalculateIslandFromDateAndTime() {
-        let calendar = Calendar.current
+        let calendar = Calendar.story
         let now = dateProvider()
 
         // Night for one hour out of every eight, like the original.

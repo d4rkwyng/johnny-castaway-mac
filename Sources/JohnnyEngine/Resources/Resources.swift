@@ -162,6 +162,45 @@ public struct ResourceLibrary: Sendable {
         return r
     }
 
+    // MARK: - Playability check
+
+    /// Parses `directory` and checks that it really holds Johnny Castaway.
+    /// Hosts should load through this: other Sierra games also ship a
+    /// RESOURCE.MAP/RESOURCE.001, and a set that parses but lacks the
+    /// palette or a scene would stop the engine later.
+    public static func playable(directory: URL) throws -> ResourceLibrary {
+        let library = try ResourceLibrary(directory: directory)
+        try library.validateForPlayback()
+        return library
+    }
+
+    /// Throws unless everything the story loop loads unconditionally is there.
+    public func validateForPlayback() throws {
+        func need(_ present: Bool, _ name: @autoclosure () -> String) throws {
+            if !present { throw EngineError.notJohnnyCastaway(missing: name()) }
+        }
+        try need(!palResources.isEmpty, "palette")
+        for name in ["INTRO.SCR", "NIGHT.SCR", "OCEAN00.SCR", "OCEAN01.SCR", "OCEAN02.SCR"] {
+            try need(scrResources.contains { $0.name == name }, name)
+        }
+        for name in ["BACKGRND.BMP", "JOHNWALK.BMP"] {
+            try need(bmpResources.contains { $0.name == name }, name)
+        }
+        for name in Set(storyScenes.map(\.adsName)).sorted() {
+            guard let ads = adsResources.first(where: { $0.name == name }) else {
+                throw EngineError.notJohnnyCastaway(missing: name)
+            }
+            try need(ScriptCheck.isPlayableAds(ads.data), "\(name) script")
+            for res in ads.res {
+                try need(Int(res.id) < maxTtmSlots, "\(res.name) slot")
+                guard let ttm = ttmResources.first(where: { $0.name == res.name }) else {
+                    throw EngineError.notJohnnyCastaway(missing: res.name)
+                }
+                try need(ScriptCheck.isPlayableTtm(ttm.data), "\(res.name) script")
+            }
+        }
+    }
+
     // MARK: - RESOURCE.MAP
 
     struct MapContents {
@@ -185,6 +224,9 @@ public struct ResourceLibrary: Sendable {
     }
 
     // MARK: - Typed resource parsers
+
+    /// Several times the 640×480 screen.
+    private static let maxPixels = 1 << 21
 
     /// Reads the common "<TAG:> u32(size) u8(method) u32(outSize) payload"
     /// compressed-block pattern. The stored size includes the 5 bytes of
@@ -245,6 +287,10 @@ public struct ResourceLibrary: Sendable {
         let numImages = Int(try r.u16())
         let widths = try r.u16Block(numImages)
         let heights = try r.u16Block(numImages)
+        // Sizes come from the file: a damaged one could ask for gigabytes.
+        guard zip(widths, heights).allSatisfy({ Int($0) * Int($1) <= maxPixels }) else {
+            throw EngineError.badData("oversized image in \(name)")
+        }
 
         let data = try compressedBlock(&r, tag: "BIN:", context: "BMP resource")
 
@@ -282,6 +328,10 @@ public struct ResourceLibrary: Sendable {
         _ = try r.u32()  // dimSize
         let width = try r.u16()
         let height = try r.u16()
+
+        guard Int(width) * Int(height) <= maxPixels else {
+            throw EngineError.badData("oversized screen \(name)")
+        }
 
         let data = try compressedBlock(&r, tag: "BIN:", context: "SCR resource")
 

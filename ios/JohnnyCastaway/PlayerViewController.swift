@@ -1,0 +1,367 @@
+//
+//  Johnny Castaway for iOS/iPadOS — full-screen player.
+//  Letterboxed 640x480 in any orientation or window size. The screen
+//  stays awake while Johnny plays; the engine pauses when the app leaves
+//  the foreground. A tap shows the controls.
+//  GPL-3.0-or-later; see LICENSE.
+//
+
+import UIKit
+import JohnnyEngineUIKit
+
+final class PlayerViewController: UIViewController {
+    private let importer: AssetImporter
+    private var assets: InstalledAssets
+    private let johnny = JohnnyView()
+
+    private let bar = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
+    private let hint = UILabel()
+    private var pauseButton: UIButton!
+    private var soundButton: UIButton!
+    private let menuButton = MenuButton(type: .system)
+    private var hideTimer: Timer?
+
+    private var userPaused = false
+    private var isActive = true
+    private var preview = Preview.none
+
+    /// Pretend dates, like the T key on the Mac.
+    private enum Preview: CaseIterable {
+        case none, night, halloween, stPatrick, christmas, newYear
+
+        var title: String {
+            switch self {
+            case .none: return "Today"
+            case .night: return "Night"
+            case .halloween: return "Halloween"
+            case .stPatrick: return "St. Patrick's Day"
+            case .christmas: return "Christmas"
+            case .newYear: return "New Year's Eve"
+            }
+        }
+
+        var offset: TimeInterval? {
+            let calendar = Calendar(identifier: .gregorian)
+            let year = calendar.component(.year, from: Date())
+            func at(_ month: Int, _ day: Int) -> Date? {
+                calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))
+            }
+            let date: Date?
+            switch self {
+            case .none: date = nil
+            case .night: date = calendar.date(bySettingHour: 23, minute: 30, second: 0, of: Date())
+            case .halloween: date = at(10, 31)
+            case .stPatrick: date = at(3, 17)
+            case .christmas: date = at(12, 24)
+            case .newYear: date = at(12, 31)
+            }
+            return date?.timeIntervalSinceNow
+        }
+    }
+
+    init(assets: InstalledAssets, importer: AssetImporter) {
+        self.assets = assets
+        self.importer = importer
+        super.init(nibName: nil, bundle: nil)
+    }
+    required init?(coder: NSCoder) { fatalError("not supported") }
+
+    override func loadView() { view = johnny }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        overrideUserInterfaceStyle = .dark
+        johnny.isMuted = UserDefaults.standard.bool(forKey: "soundOff")
+        johnny.onFailure = { [weak self] _ in self?.showFailure() }
+
+        buildControls()
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+        tap.delegate = self
+        view.addGestureRecognizer(tap)
+
+        let nc = NotificationCenter.default
+        nc.addObserver(self, selector: #selector(resign),
+                       name: UIApplication.willResignActiveNotification, object: nil)
+        nc.addObserver(self, selector: #selector(becomeActive),
+                       name: UIApplication.didBecomeActiveNotification, object: nil)
+        nc.addObserver(self, selector: #selector(voiceOverChanged),
+                       name: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil)
+
+        isActive = UIApplication.shared.applicationState != .background
+        johnny.start(assets)
+        refresh()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if UIAccessibility.isVoiceOverRunning {
+            setControls(visible: true)
+        } else if !UserDefaults.standard.bool(forKey: "controlsHintSeen") {
+            UIView.animate(withDuration: 0.4, delay: 1) { self.hint.alpha = 1 }
+            // Not in front of Johnny for good; it returns next time.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+                UIView.animate(withDuration: 0.4) { self?.hint.alpha = 0 }
+            }
+        }
+        #if DEBUG
+        // Simulator screenshots: simctl has no way to rotate.
+        if ProcessInfo.processInfo.arguments.contains("-jcLandscape"), let scene = view.window?.windowScene {
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
+        }
+        #endif
+    }
+
+    deinit {
+        hideTimer?.invalidate()
+        johnny.stop()
+    }
+
+    // MARK: - Playing state
+
+    private func refresh() {
+        johnny.isPaused = userPaused || !isActive
+        UIApplication.shared.isIdleTimerDisabled = isActive && !userPaused
+
+        pauseButton.configuration?.image = UIImage(systemName: userPaused ? "play.fill" : "pause.fill")
+        pauseButton.accessibilityLabel = userPaused ? "Play" : "Pause"
+        soundButton.configuration?.image = UIImage(
+            systemName: johnny.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+        soundButton.accessibilityLabel = johnny.isMuted ? "Turn sound on" : "Turn sound off"
+        soundButton.isHidden = !johnny.hasSounds
+    }
+
+    @objc private func resign() { isActive = false; refresh() }
+    @objc private func becomeActive() { isActive = true; refresh() }
+    @objc private func voiceOverChanged() { setControls(visible: UIAccessibility.isVoiceOverRunning) }
+
+    // MARK: - Controls
+
+    private func buildControls() {
+        func setUp(_ b: UIButton, _ symbol: String, _ label: String) {
+            var config = UIButton.Configuration.plain()
+            config.image = UIImage(systemName: symbol)
+            config.preferredSymbolConfigurationForImage = .init(pointSize: 20, weight: .medium)
+            config.baseForegroundColor = .white
+            b.configuration = config
+            b.accessibilityLabel = label
+            b.widthAnchor.constraint(equalToConstant: 60).isActive = true
+            b.heightAnchor.constraint(equalToConstant: 52).isActive = true
+        }
+        pauseButton = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in
+            guard let self else { return }
+            // Nothing is playing after a failure; Play tries again.
+            if self.userPaused || self.johnny.isRunning { self.userPaused.toggle() }
+            self.refresh()
+            if !self.userPaused, !self.johnny.isRunning { self.johnny.start(self.assets) }
+            self.scheduleHide()
+        })
+        setUp(pauseButton, "pause.fill", "Pause")
+        soundButton = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in
+            guard let self else { return }
+            self.johnny.isMuted.toggle()
+            UserDefaults.standard.set(self.johnny.isMuted, forKey: "soundOff")
+            self.refresh()
+            self.scheduleHide()
+        })
+        setUp(soundButton, "speaker.wave.2.fill", "Turn sound off")
+        setUp(menuButton, "ellipsis.circle", "More")
+        // Don't let the bar vanish from under an open menu, nor stay for
+        // good when the menu is closed without a choice.
+        menuButton.onOpen = { [weak self] in self?.hideTimer?.invalidate() }
+        menuButton.onClose = { [weak self] in
+            if self?.bar.isHidden == false { self?.scheduleHide() }
+        }
+        menuButton.showsMenuAsPrimaryAction = true
+        menuButton.preferredMenuElementOrder = .fixed
+        // Built each time it opens, so the day and tick marks are current.
+        menuButton.menu = UIMenu(children: [
+            UIDeferredMenuElement.uncached { [weak self] done in done(self?.menuItems() ?? []) },
+        ])
+
+        let stack = UIStackView(arrangedSubviews: [pauseButton, soundButton, menuButton])
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        bar.contentView.addSubview(stack)
+        bar.layer.cornerRadius = 26
+        bar.layer.cornerCurve = .continuous
+        bar.clipsToBounds = true
+        bar.alpha = 0
+        bar.isHidden = true
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(bar)
+
+        hint.text = "Tap for controls"
+        hint.font = .preferredFont(forTextStyle: .callout)
+        hint.adjustsFontForContentSizeCategory = true
+        hint.textColor = .white
+        hint.shadowColor = .black
+        hint.shadowOffset = CGSize(width: 0, height: 1)
+        hint.alpha = 0
+        hint.isAccessibilityElement = false
+        hint.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(hint)
+
+        let safe = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: bar.contentView.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bar.contentView.bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: bar.contentView.leadingAnchor, constant: 8),
+            stack.trailingAnchor.constraint(equalTo: bar.contentView.trailingAnchor, constant: -8),
+            bar.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            bar.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -16),
+            hint.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            hint.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -24),
+        ])
+    }
+
+    private func menuItems() -> [UIMenuElement] {
+        let nextDay = UIAction(
+            title: "Skip to Next Day", subtitle: "Day \(johnny.storyDay) of 11",
+            image: UIImage(systemName: "forward.end")
+        ) { [weak self] _ in self?.replay { $0.skipToNextDay() } }
+        let startOver = UIAction(
+            title: "Start Story Over", image: UIImage(systemName: "arrow.counterclockwise")
+        ) { [weak self] _ in self?.replay { $0.restartStory() } }
+        let dates = UIMenu(
+            title: "Pretend It's…", image: UIImage(systemName: "calendar"),
+            children: Preview.allCases.map { option in
+                UIAction(title: option.title, state: option == preview ? .on : .off) { [weak self] _ in
+                    self?.preview = option
+                    self?.replay { $0.dateOffset = option.offset }
+                }
+            })
+        let files = UIAction(
+            title: "Game Files…", image: UIImage(systemName: "folder")
+        ) { [weak self] _ in self?.changeFiles() }
+        let about = UIAction(
+            title: "About", image: UIImage(systemName: "info.circle")
+        ) { [weak self] _ in self?.showAbout() }
+        return [
+            UIMenu(options: .displayInline, children: [nextDay, startOver, dates]),
+            UIMenu(options: .displayInline, children: [files, about]),
+        ]
+    }
+
+    /// Runs a change that restarts the scene, which also ends a pause:
+    /// otherwise nothing would seem to happen.
+    private func replay(_ change: (JohnnyView) -> Void) {
+        userPaused = false
+        refresh()
+        change(johnny)
+        scheduleHide()
+    }
+
+    @objc private func tapped() {
+        UserDefaults.standard.set(true, forKey: "controlsHintSeen")
+        UIView.animate(withDuration: 0.2) { self.hint.alpha = 0 }
+        setControls(visible: bar.isHidden)
+    }
+
+    private func setControls(visible: Bool) {
+        if visible { bar.isHidden = false }
+        UIView.animate(withDuration: 0.2, delay: 0, options: .beginFromCurrentState) {
+            self.bar.alpha = visible ? 1 : 0
+        } completion: { finished in
+            if finished { self.bar.isHidden = !visible }
+        }
+        if visible { scheduleHide() } else { hideTimer?.invalidate() }
+    }
+
+    private func scheduleHide() {
+        hideTimer?.invalidate()
+        guard !userPaused, !UIAccessibility.isVoiceOverRunning else { return }
+        hideTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
+            self?.setControls(visible: false)
+        }
+    }
+
+    // MARK: - Sheets
+
+    private func changeFiles() {
+        setControls(visible: false)
+        let screen = ImportViewController(importer: importer, isWelcome: false) { [weak self] assets in
+            guard let self else { return }
+            self.dismiss(animated: true)
+            self.assets = assets
+            self.replay { $0.start(assets) }
+            self.refresh()
+        }
+        let nav = UINavigationController(rootViewController: screen)
+        nav.modalPresentationStyle = .formSheet
+        nav.isModalInPresentation = true
+        present(nav, animated: true)
+    }
+
+    private func showAbout() {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        let alert = UIAlertController(
+            title: "Johnny Castaway \(version)",
+            message: """
+            A native recreation of Screen Antics: Johnny Castaway \
+            (© 1992 Sierra On-Line / Dynamix, not affiliated).
+
+            Engine ported from Jérémie Guillaume's jc_reborn. GPL-3.0.
+
+            Made by d4rkwyng
+            """,
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Source Code", style: .default) { _ in
+            UIApplication.shared.open(URL(string: "https://github.com/d4rkwyng/johnny-castaway-mac")!)
+        })
+        alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+        present(alert, animated: true)
+    }
+
+    private func showFailure() {
+        let alert = UIAlertController(
+            title: "Johnny got stuck",
+            message: "Something in the game files couldn't be played. Try again, or import the files again.",
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Try Again", style: .default) { [weak self] _ in
+            guard let self else { return }
+            self.replay { $0.start(self.assets) }
+        })
+        alert.addAction(UIAlertAction(title: "Import Files", style: .default) { [weak self] _ in
+            self?.changeFiles()
+        })
+        presentOnTop(alert)
+    }
+
+    /// On top of whatever is open, so the message is never lost.
+    private func presentOnTop(_ alert: UIViewController) {
+        var top: UIViewController = self
+        while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
+        top.present(alert, animated: true)
+    }
+
+    override var prefersStatusBarHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+}
+
+/// Reports when its menu opens and closes.
+private final class MenuButton: UIButton {
+    var onOpen: (() -> Void)?
+    var onClose: (() -> Void)?
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: UIContextMenuInteractionAnimating?
+    ) {
+        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
+        onOpen?()
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration,
+        animator: UIContextMenuInteractionAnimating?
+    ) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        onClose?()
+    }
+}
+
+extension PlayerViewController: UIGestureRecognizerDelegate {
+    /// Taps on the control bar belong to its buttons.
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        !(touch.view?.isDescendant(of: bar) ?? false)
+    }
+}

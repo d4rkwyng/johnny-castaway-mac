@@ -33,7 +33,11 @@ public final class RealTimeClock: Clock {
     private var paused = false
     private var stepRequested = false
     private var _speedMultiplier: Double = 1.0
-    private var lastTick = Date()
+    /// Monotonic seconds. Wall-clock time would freeze the animation when
+    /// the system clock is set back (the next deadline lands in the future).
+    private var lastTick = RealTimeClock.now()
+
+    private static func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     public init() {}
 
@@ -64,7 +68,8 @@ public final class RealTimeClock: Clock {
     /// When paused, lets the engine advance one frame.
     public func step() {
         lock.lock()
-        stepRequested = true
+        // Otherwise the request would wait and spoil the next pause.
+        if paused { stepRequested = true }
         lock.broadcast()
         lock.unlock()
     }
@@ -73,8 +78,7 @@ public final class RealTimeClock: Clock {
         lock.lock()
         defer { lock.unlock() }
 
-        let interval = Double(ticks) * 0.020 / _speedMultiplier
-        var deadline = lastTick.addingTimeInterval(interval)
+        var start = lastTick
 
         while true {
             if cancelled { throw EngineCancelled() }
@@ -84,14 +88,16 @@ public final class RealTimeClock: Clock {
                     break
                 }
                 lock.wait(until: Date().addingTimeInterval(0.1))
-                deadline = Date()  // don't fast-forward after unpause
+                start = -.infinity  // show the next frame right after unpausing
                 continue
             }
-            if Date() >= deadline { break }
-            lock.wait(until: min(deadline, Date().addingTimeInterval(0.1)))
+            // Recomputed every pass so a speed change applies to this wait.
+            let remaining = start + Double(ticks) * 0.020 / _speedMultiplier - Self.now()
+            if remaining <= 0 { break }
+            lock.wait(until: Date().addingTimeInterval(min(remaining, 0.1)))
         }
 
-        lastTick = Date()
+        lastTick = Self.now()
     }
 }
 

@@ -17,12 +17,19 @@ import Foundation
 /// resource container. Faithful port of uncompress.c.
 public enum Decompressor {
 
+    /// The largest original payload is a 640×480 4bpp screen (153,600 bytes).
+    /// Sizes come from the file, so never reserve gigabytes on its word.
+    private static let maxReserve = 1 << 20
+
     public static func decompress(
         method: UInt8,
         reader: inout ByteReader,
         inSize: Int,
         outSize: Int
     ) throws -> [UInt8] {
+        guard inSize >= 0 else {
+            throw EngineError.badData("negative compressed size \(inSize)")
+        }
         switch method {
         case 1:
             return try rle(&reader, inSize: inSize, outSize: outSize)
@@ -37,7 +44,7 @@ public enum Decompressor {
 
     static func rle(_ reader: inout ByteReader, inSize: Int, outSize: Int) throws -> [UInt8] {
         var out = [UInt8]()
-        out.reserveCapacity(outSize)
+        out.reserveCapacity(min(outSize, maxReserve))
         var inOffset = 0
 
         while out.count < outSize {
@@ -112,7 +119,7 @@ public enum Decompressor {
         var bitpos = 0
 
         var out = [UInt8]()
-        out.reserveCapacity(outSize)
+        out.reserveCapacity(min(outSize, maxReserve))
 
         current = try getByte()
         var oldcode = try getBits(nBits)

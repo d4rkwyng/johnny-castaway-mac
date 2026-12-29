@@ -29,6 +29,10 @@ struct ResourceLibraryAssetTests {
         #expect(library.ttmResources.count == 41)
     }
 
+    @Test func originalFilesPassThePlaybackCheck() throws {
+        _ = try ResourceLibrary.playable(directory: URL(fileURLWithPath: assetDir!))
+    }
+
     @Test func knownResourcesExist() throws {
         let library = try ResourceLibrary(directory: URL(fileURLWithPath: assetDir!))
 
