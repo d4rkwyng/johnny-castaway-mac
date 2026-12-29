@@ -98,4 +98,19 @@ final class StoryTests: XCTestCase {
             for scene in possible { XCTAssert(seen.contains(scene.id), "\(scene.id) never comes up") }
         }
     }
+
+    func testTheRaftStandsUntilHeLeavesOnIt() {
+        func raft(_ scene: String, _ part: Int) -> Int? {
+            var settings = ShowSettings()
+            settings.forcedScene = SceneID(scene, part)
+            var dice = Dice(seed: 1)
+            return SessionPlanner(settings: settings, progress: StoryProgress(), isNight: false, holiday: nil)
+                .plan(dice: &dice).setting.raftStage
+        }
+        // He stands on it when they break up, and that scene doesn't draw one.
+        XCTAssertEqual(raft("MARY", 4), 5)
+        XCTAssertNil(raft("MARY", 5))
+        XCTAssertNil(raft("JOHNNY", 2))
+        XCTAssertEqual(raft("FISHING", 1), 1)
+    }
 }

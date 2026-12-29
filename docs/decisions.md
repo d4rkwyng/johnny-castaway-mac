@@ -38,3 +38,7 @@ from the new date instead of waiting for the old one to come round again.
 **Random numbers are our own.** Swift doesn't promise the same results from
 version to version, and tests need the same show for the same seed. The sea has
 its own series, so it doesn't influence what scenes do.
+
+**The raft in the break-up scene.** The description says to hide the standing
+raft in MARY 4. The scene's own script never draws a whole raft, only planks and
+tools, and Johnny would stand on the water. So the raft stays.

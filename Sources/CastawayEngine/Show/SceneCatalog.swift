@@ -113,7 +113,7 @@ enum SceneCatalog {
         Scene("MARY", 1, "The Date", from: .e, to: .a, shift: 0...0, [.closes, .touchesWater, .chapter]),
         Scene("MARY", 3, "Johnny Asks For Date", from: .f, shift: 0...0, [.closes, .touchesWater, .daylight, .chapter]),
         Scene("MARY", 2, "Johnny Glimpses Mary", from: .e, shift: 0...0, [.closes, .touchesWater, .chapter]),
-        Scene("MARY", 4, "John & Mary Break Up", from: .e, shift: -130...4, [.closes, .ownRaft, .touchesWater, .chapter]),
+        Scene("MARY", 4, "John & Mary Break Up", from: .e, shift: -130...4, [.closes, .touchesWater, .chapter]),
         Scene("MARY", 5, "Johnny Leaves", shift: -272 ... -272, [.closes, .drawnLeft, .ownRaft, .touchesWater, .chapter]),
         Scene("JOHNNY", 1, "The End", [.closes, .fullScreen, .chapter]),
         Scene("JOHNNY", 2, "John's 1st Message", from: .e, to: .f, shift: 0...0, [.touchesWater, .chapter]),

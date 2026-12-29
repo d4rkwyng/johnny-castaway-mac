@@ -16,7 +16,7 @@ let usage = """
           --chapter 4        this chapter of the story
           --seed 1           which run
           --from 0 --every 1 --count 12   when to take pictures, in seconds
-          --night  --low-tide
+          --night  --low-tide  --holiday christmas
           --sheet 4          one picture with all of them, 4 next to each other
     """
 
@@ -84,6 +84,12 @@ case "pictures":
     settings.forcedChapter = option("--chapter").flatMap(Int.init)
     if arguments.contains("--night") { settings.light = .alwaysNight }
     if arguments.contains("--low-tide") { settings.tide = .low }
+    if let name = option("--holiday") {
+        guard let holiday = Holiday(rawValue: name) else {
+            fail("Holidays: " + Holiday.allCases.map(\.rawValue).joined(separator: ", "))
+        }
+        settings.decoration = .always(holiday)
+    }
     let show = Show(
         files: files, seed: option("--seed").flatMap(UInt64.init) ?? 1, settings: settings, clock: plainClock())
 

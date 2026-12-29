@@ -20,9 +20,12 @@ struct SessionPlanner {
     func plan(dice: inout Dice) -> SessionPlan {
         if let id = settings.forcedScene, let scene = SceneCatalog.scene(id) {
             let night = isNight || scene.is(.night)
+            // A chapter by itself still gets the raft of its own day.
+            let ownChapter = Story.chapters.firstIndex(of: id).map { $0 + 1 }
             return SessionPlan(
                 scenes: [scene],
-                setting: setting(for: [scene], isNight: night, storyChapter: storyChapter, dice: &dice),
+                setting: setting(
+                    for: [scene], isNight: night, storyChapter: ownChapter ?? storyChapter, dice: &dice),
                 chapter: nil)
         }
 
