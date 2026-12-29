@@ -90,6 +90,12 @@ import Testing
 
 @Suite struct RealTimeClockTests {
 
+    /// On a thread of its own: with few cores, the waiting tests take every
+    /// thread of the shared pool and a queued block would never run.
+    private func after(_ seconds: TimeInterval, _ body: @escaping @Sendable () -> Void) {
+        Thread { Thread.sleep(forTimeInterval: seconds); body() }.start()
+    }
+
     @Test func waitsAboutTheRightTime() throws {
         let clock = RealTimeClock()
         try clock.waitTicks(0)
@@ -101,7 +107,7 @@ import Testing
     /// Speeding up has to cut short a wait that is already running.
     @Test func speedChangeAppliesToTheCurrentWait() throws {
         let clock = RealTimeClock()
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) { clock.speedMultiplier = 1000 }
+        after(0.1) { clock.speedMultiplier = 1000 }
         let start = ProcessInfo.processInfo.systemUptime
         try clock.waitTicks(3000)  // a minute at normal speed
         #expect(ProcessInfo.processInfo.systemUptime - start < 20)
@@ -112,14 +118,14 @@ import Testing
         let clock = RealTimeClock()
         clock.step()
         clock.setPaused(true)
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.05) { clock.cancel() }
+        after(0.05) { clock.cancel() }
         #expect(throws: EngineCancelled.self) { try clock.waitTicks(1) }
     }
 
     @Test func cancelEndsAPausedWait() {
         let clock = RealTimeClock()
         clock.setPaused(true)
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.05) { clock.cancel() }
+        after(0.05) { clock.cancel() }
         #expect(throws: EngineCancelled.self) { try clock.waitTicks(1) }
     }
 }
