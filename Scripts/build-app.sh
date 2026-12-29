@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Builds Johnny Castaway.app from the SwiftPM JohnnyDemo executable.
-# Output: dist/Johnny Castaway.app
+# Output: dist.noindex/Johnny Castaway.app
 # Usage: Scripts/build-app.sh [--install]   (--install copies to /Applications)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -8,8 +8,11 @@ cd "$(dirname "$0")/.."
 swift build -c release --product JohnnyDemo
 BUILD_DIR=$(swift build -c release --show-bin-path)
 
-APP="dist/Johnny Castaway.app"
-rm -rf "$APP"
+# The .noindex suffix keeps Spotlight from listing this build as a second
+# Johnny Castaway next to the installed app. Builds used to go to dist/, so
+# a copy left there is removed too.
+APP="dist.noindex/Johnny Castaway.app"
+rm -rf "$APP" "dist/Johnny Castaway.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 cp "$BUILD_DIR/JohnnyDemo" "$APP/Contents/MacOS/Johnny Castaway"
