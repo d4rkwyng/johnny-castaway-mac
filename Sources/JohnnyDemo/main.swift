@@ -103,15 +103,15 @@ final class FrameView: NSView, FramePresenter {
 
 // MARK: - First-run import (drop target)
 
-/// First-run welcome, shown until resource files are imported: drop the
-/// folder (or the files) anywhere in the window, or click Choose Folder…
+/// First-run welcome, shown until the game files are imported: drop them,
+/// their folder or a zip anywhere in the window, or click Choose Files…
 final class SetupDropView: NSView {
     var onURLsDropped: (([URL]) -> Void)?
     var onBrowse: (() -> Void)?
 
     private let dropZone = NSView()
 
-    override init(frame: NSRect) {
+    init(frame: NSRect, notice: String?) {
         super.init(frame: frame)
         wantsLayer = true
         layer?.backgroundColor = NSColor.black.cgColor
@@ -129,55 +129,50 @@ final class SetupDropView: NSView {
         title.textColor = .white
         title.alignment = .center
 
-        let body = NSTextField(wrappingLabelWithString: """
-        Johnny plays the artwork from the original 1992 screensaver, which \
-        is still copyrighted and isn't bundled. One import sets up both the \
-        app and the screensaver.
-        """)
+        let body = NSTextField(wrappingLabelWithString:
+            "Johnny needs two files from the original 1992 screensaver, "
+            + "RESOURCE.MAP and RESOURCE.001.")
         body.font = .systemFont(ofSize: 13)
         body.textColor = NSColor(white: 0.8, alpha: 1)
         body.alignment = .center
         body.preferredMaxLayoutWidth = 430
 
-        let dropHint = NSTextField(labelWithString:
-            "Drop the folder with RESOURCE.MAP and RESOURCE.001 here")
+        // Why the files are asked for again, when an install went bad.
+        let noticeLabel = NSTextField(wrappingLabelWithString: notice ?? "")
+        noticeLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        noticeLabel.textColor = .systemOrange
+        noticeLabel.alignment = .center
+        noticeLabel.preferredMaxLayoutWidth = 430
+        noticeLabel.isHidden = notice == nil
+
+        let dropHint = NSTextField(labelWithString: "Drop the files, their folder or a zip here")
         dropHint.font = .systemFont(ofSize: 14, weight: .medium)
         dropHint.textColor = NSColor(white: 0.9, alpha: 1)
         dropHint.alignment = .center
-
-        let dropSub = NSTextField(labelWithString:
-            "(sound0–24.wav come along too, if they're next to them)")
-        dropSub.font = .systemFont(ofSize: 11)
-        dropSub.textColor = .secondaryLabelColor
-        dropSub.alignment = .center
 
         dropZone.wantsLayer = true
         dropZone.layer?.cornerRadius = 12
         dropZone.layer?.borderWidth = 1.5
         dropZone.layer?.borderColor = NSColor(white: 0.45, alpha: 1).cgColor
 
-        let dropStack = NSStackView(views: [dropHint, dropSub])
-        dropStack.orientation = .vertical
-        dropStack.alignment = .centerX
-        dropStack.spacing = 4
-        dropStack.translatesAutoresizingMaskIntoConstraints = false
-        dropZone.addSubview(dropStack)
+        dropHint.translatesAutoresizingMaskIntoConstraints = false
+        dropZone.addSubview(dropHint)
         dropZone.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            dropStack.centerXAnchor.constraint(equalTo: dropZone.centerXAnchor),
-            dropStack.centerYAnchor.constraint(equalTo: dropZone.centerYAnchor),
+            dropHint.centerXAnchor.constraint(equalTo: dropZone.centerXAnchor),
+            dropHint.centerYAnchor.constraint(equalTo: dropZone.centerYAnchor),
             dropZone.widthAnchor.constraint(equalToConstant: 460),
             dropZone.heightAnchor.constraint(equalToConstant: 88),
         ])
 
-        let browse = NSButton(title: "Choose Folder…", target: self, action: #selector(browse(_:)))
+        let browse = NSButton(title: "Choose Files…", target: self, action: #selector(browse(_:)))
         browse.keyEquivalent = "\r"
         let help = NSButton(title: "How to Get the Files", target: self, action: #selector(openHelp(_:)))
         let buttons = NSStackView(views: [browse, help])
         buttons.orientation = .horizontal
         buttons.spacing = 12
 
-        let stack = NSStackView(views: [icon, title, body, dropZone, buttons])
+        let stack = NSStackView(views: [icon, title, body, noticeLabel, dropZone, buttons])
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = 16
@@ -410,7 +405,10 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     // MARK: First-run import
 
     func showSetupUI() {
-        let setup = SetupDropView(frame: frameView.bounds)
+        // Files that are there but don't load: say why we ask again.
+        let setup = SetupDropView(
+            frame: frameView.bounds,
+            notice: locateAssets() == nil ? nil : EngineError.damagedInstallMessage)
         setup.autoresizingMask = [.width, .height]
         setup.onURLsDropped = { [weak self] urls in self?.importAssets(picked: urls) }
         setup.onBrowse = { [weak self] in self?.browseForAssets() }
@@ -420,35 +418,10 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     }
 
     func importAssets(picked urls: [URL]) {
-        if let dir = urls.lazy.compactMap(AssetLocator.importSource(for:)).first {
-            importAssets(from: dir)
-        } else {
-            showImportError(
-                "There's no RESOURCE.MAP and RESOURCE.001 in there. "
-                + "Choose the folder that holds both files.")
-        }
-    }
-
-    @objc func browseForAssets() {
-        guard window.attachedSheet == nil else { return }
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.message = "Select the folder containing RESOURCE.MAP and RESOURCE.001"
-        panel.prompt = "Import"
-        panel.beginSheetModal(for: window) { [weak self] response in
-            guard let self, response == .OK, let url = panel.url else { return }
-            // Let the panel finish closing: an alert can't attach before that.
-            DispatchQueue.main.async { self.importAssets(picked: [url]) }
-        }
-    }
-
-    func importAssets(from source: URL) {
         let isFirstImport = library == nil
         let saverReady: Bool
         do {
-            saverReady = try AssetLocator.importAssets(from: source)
+            saverReady = try AssetLocator.importAssets(picked: urls)
             guard let dir = locateAssets() else {
                 throw EngineError.fileNotFound("RESOURCE.MAP")
             }
@@ -468,6 +441,22 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         }
         updateTitle()
         if isFirstImport, AssetLocator.isSaverInstalled { offerScreenSaver(ready: saverReady) }
+    }
+
+    @objc func browseForAssets() {
+        guard window.attachedSheet == nil else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = true
+        panel.message = "Choose RESOURCE.MAP and RESOURCE.001, their folder or a zip"
+        panel.prompt = "Import"
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard let self, response == .OK else { return }
+            let urls = panel.urls
+            // Let the panel finish closing: an alert can't attach before that.
+            DispatchQueue.main.async { self.importAssets(picked: urls) }
+        }
     }
 
     /// The app is playing now; point at the step people miss, which is
@@ -509,9 +498,30 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     func showImportError(_ message: String) {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Import failed"
-        alert.informativeText = message
+        alert.messageText = "Johnny can't use that"
+        alert.informativeText = library == nil
+            ? message : message + "\n\nThe files you already had are still in place."
         alert.beginSheetModal(for: window)
+    }
+
+    /// The app used to quit without a word when a scene couldn't be played.
+    func showPlaybackError() {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Johnny got stuck"
+        alert.informativeText = "Something in the game files couldn't be played. "
+            + "Try again, or import the files again."
+        alert.addButton(withTitle: "Try Again")
+        alert.addButton(withTitle: "Import Game Files…")
+        alert.addButton(withTitle: "Quit")
+        alert.beginSheetModal(for: window) { [weak self] response in
+            switch response {
+            case .alertFirstButtonReturn: self?.restartEngine()
+            // Let the alert finish closing: the panel can't attach before that.
+            case .alertSecondButtonReturn: DispatchQueue.main.async { self?.browseForAssets() }
+            default: NSApp.terminate(nil)
+            }
+        }
     }
 
     static let overrideFormatter: DateFormatter = {
@@ -699,6 +709,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         engineGeneration += 1
         let generation = engineGeneration
         let thread = Thread { [weak self] in
+            var failed = false
             do {
                 switch mode {
                 case .ttm(let name):
@@ -721,10 +732,13 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
                 // shutdown or restart
             } catch {
                 print("engine error: \(error)")
+                failed = true
             }
             DispatchQueue.main.async {
-                guard let self else { return }
-                if self.engineGeneration == generation {
+                guard let self, self.engineGeneration == generation else { return }
+                if failed, case .story = mode {
+                    self.showPlaybackError()
+                } else {
                     NSApp.terminate(nil)
                 }
             }

@@ -17,8 +17,10 @@ final class HelpViewController: UIViewController {
          "RESOURCE.MAP and RESOURCE.001 are in its folder on the disk or old PC. If you only have "
             + "an installer, the guide shows how to take the files out on a computer."),
         ("Then, on this device",
-         "Tap Choose Files or Folder and pick both files, or the folder they are in. "
-            + "You can also pick them one at a time."),
+         "Tap Choose Files and pick both files, the folder they are in, or a zip of it. "
+            + "You can also pick them one at a time. They are copied into this app and stay on this device."),
+        ("Why aren't they included?",
+         "The artwork is still copyrighted, so everyone brings their own copy."),
         ("Sound is optional",
          "The original files hold no sound. If you have sound0.wav to sound24.wav, keep them in the "
             + "same folder and choose the folder."),

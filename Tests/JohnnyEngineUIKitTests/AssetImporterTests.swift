@@ -5,6 +5,7 @@
 
 import Fixtures
 import Foundation
+import JohnnyEngine
 import Testing
 @testable import JohnnyEngineUIKit
 
@@ -82,7 +83,7 @@ import Testing
                              ("junk", SyntheticGame(map: [1, 2, 3], data: [4])),
                              ("partial", SyntheticGame(omitting: ["STAND.ADS"]))] {
             try game.write(to: folder(name))
-            #expect(throws: AssetImporter.ImportError.self) { _ = try importer.add([folder(name)]) }
+            #expect(throws: AssetImporter.UnusableFiles.self) { _ = try importer.add([folder(name)]) }
             #expect(importer.pendingFiles.isEmpty)
         }
         #expect(installed("RESOURCE.001")?.last == 5)
@@ -107,25 +108,20 @@ import Testing
         #expect(installed("RESOURCE.001")?.last == 7)
     }
 
-    @Test func zipFileIsExplained() throws {
-        try Data([1]).write(to: folder("johnny.ZIP"))
-        do {
-            _ = try importer.add([folder("johnny.ZIP")])
-            Issue.record("accepted a zip")
-        } catch {
-            #expect(error.localizedDescription.contains("zip"))
-        }
+    @Test func damagedInstallIsExplained() throws {
+        #expect(importer.damagedInstallMessage == nil)
+        try SyntheticGame().write(to: folder("game"))
+        _ = try importer.add([folder("game")])
+        #expect(importer.damagedInstallMessage == nil)
+        try Data([1]).write(to: importer.installDirectory.appendingPathComponent("RESOURCE.001"))
+        #expect(importer.damagedInstallMessage != nil)
+        #expect(isInstalled(try importer.add([folder("game")])))
+        #expect(importer.damagedInstallMessage == nil)
     }
 
     @Test func unrelatedPickIsExplained() throws {
         try Data([1]).write(to: folder("holiday.jpg"))
-        #expect(throws: AssetImporter.ImportError.self) { _ = try importer.add([folder("holiday.jpg")]) }
+        #expect(throws: GameFileError.nothingFound) { _ = try importer.add([folder("holiday.jpg")]) }
         #expect(importer.pendingFiles.isEmpty)
-    }
-
-    @Test func cloudPlaceholderNames() {
-        let url = AssetImporter.withoutCloudPlaceholder(folder(".RESOURCE.MAP.icloud"))
-        #expect(url.lastPathComponent == "RESOURCE.MAP")
-        #expect(AssetImporter.withoutCloudPlaceholder(folder(".hidden")).lastPathComponent == ".hidden")
     }
 }

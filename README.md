@@ -46,7 +46,8 @@ brew install --cask d4rkwyng/tap/johnny-castaway
 installs **both** the app and the screensaver. Launch **Johnny Castaway**
 from Applications once — on first run it asks for your
 RESOURCE.MAP/RESOURCE.001 ([see below](#you-must-supply-the-original-game-files)):
-drag the folder (or the files) onto the window, or click **Choose Folder…**.
+drag the files, their folder or a zip onto the window, or click
+**Choose Files…**.
 That single import provisions the screensaver too. Then select
 **Johnny Castaway** in **System Settings → Screen Saver** (macOS 14 and 15,
 **Show All** under "Other") or **System Settings → Wallpaper → Screen Saver**
@@ -106,8 +107,8 @@ swift run -c release JohnnyDemo ttm MJJOG.TTM
 It isn't released yet: open the project in Xcode, choose your team under
 Signing & Capabilities, and run it on your device.
 
-On first run it asks for the same two files. Choose them, or the folder they
-are in, from the Files app. AirDrop and iCloud Drive both work for getting
+On first run it asks for the same two files. Choose them, the folder they
+are in, or a zip, from the Files app. AirDrop and iCloud Drive both work for getting
 them there. Tap the picture for the controls: pause, sound, next story day,
 holidays and night, and changing the game files.
 
@@ -138,7 +139,7 @@ cp payload/.rsrc/1043/RCDATA/SCREENANTICSDATAFILE RESOURCE.001
 ```
 
 For development, drop them into `Assets/` at the repo root (gitignored).
-The app imports them on first launch (drag & drop or Choose Folder…);
+The app imports them on first launch (drag & drop or Choose Files…);
 the screensaver alone can import them through its **Options…** sheet.
 
 ### Sound

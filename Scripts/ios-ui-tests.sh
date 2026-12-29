@@ -28,6 +28,9 @@ if [[ -n $ASSETS ]]; then
     if [[ -n $GROUP ]]; then
         mkdir -p "$GROUP/File Provider Storage/JohnnyTest"
         cp "$ASSETS"/RESOURCE.{MAP,001} "$GROUP/File Provider Storage/JohnnyTest/"
+        rm -f "$GROUP/File Provider Storage/JohnnyTest/johnny.zip"
+        zip -qj "$GROUP/File Provider Storage/JohnnyTest/johnny.zip" "$ASSETS"/RESOURCE.{MAP,001}
+        echo "not a game file" > "$GROUP/File Provider Storage/JohnnyTest/holiday.txt"
         export TEST_RUNNER_JC_PICKER_FILES=1
     else
         echo "warning: no Files storage found; the picker tests will skip" >&2

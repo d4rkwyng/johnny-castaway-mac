@@ -62,7 +62,7 @@ final class ConfigureSheet: NSObject {
         soundCheckbox.state = settings.soundEnabled ? .on : .off
 
         let importButton = NSButton(
-            title: "Import Resource Files…", target: self, action: #selector(importAssets(_:)))
+            title: "Import Game Files…", target: self, action: #selector(importAssets(_:)))
         let resetButton = NSButton(
             title: "Reset Story to Day 1", target: self, action: #selector(resetStory(_:)))
         let doneButton = NSButton(title: "Done", target: self, action: #selector(close(_:)))
@@ -92,12 +92,16 @@ final class ConfigureSheet: NSObject {
 
     private func refreshStatus() {
         statusLabel.textColor = .secondaryLabelColor
-        if AssetLocator.find() != nil {
-            statusLabel.stringValue = "Resource files imported — Johnny is ready."
+        guard let folder = AssetLocator.find() else {
+            statusLabel.stringValue = "Johnny needs RESOURCE.MAP and RESOURCE.001 from the original "
+                + "screensaver. Choose them, their folder or a zip."
+            return
+        }
+        if (try? ResourceLibrary.playable(directory: folder)) != nil {
+            statusLabel.stringValue = "The game files are here. Johnny is ready."
         } else {
-            statusLabel.stringValue =
-                "Resource files not imported yet. Click “Import Resource Files…” "
-                + "and select the folder containing RESOURCE.MAP and RESOURCE.001."
+            statusLabel.textColor = .systemRed
+            statusLabel.stringValue = EngineError.damagedInstallMessage
         }
     }
 
@@ -108,25 +112,23 @@ final class ConfigureSheet: NSObject {
     @objc private func importAssets(_ sender: NSButton) {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.message = "Select the folder containing RESOURCE.MAP and RESOURCE.001"
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = true
+        panel.message = "Choose RESOURCE.MAP and RESOURCE.001, their folder or a zip"
         panel.prompt = "Import"
 
         panel.beginSheetModal(for: window) { [weak self] response in
-            guard let self, response == .OK, let picked = panel.url else { return }
-            let url = AssetLocator.importSource(for: picked) ?? picked
+            guard let self, response == .OK else { return }
             // Set the result message last: calling refreshStatus() after
             // it would immediately overwrite the outcome.
             do {
-                // importAssets checks the staged files before installing.
-                try AssetLocator.importAssets(from: url)
+                // The files are checked before anything is replaced.
+                try AssetLocator.importAssets(picked: panel.urls)
                 self.statusLabel.textColor = .secondaryLabelColor
-                self.statusLabel.stringValue = "Imported successfully — Johnny is ready."
+                self.statusLabel.stringValue = "Imported. Johnny is ready."
             } catch {
                 self.statusLabel.textColor = .systemRed
-                let kept = AssetLocator.find() != nil
-                    ? " The previously imported files were kept." : ""
+                let kept = AssetLocator.find() != nil ? " The files you had are still in place." : ""
                 self.statusLabel.stringValue = EngineError.importMessage(for: error) + kept
             }
         }
