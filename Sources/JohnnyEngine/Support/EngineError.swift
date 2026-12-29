@@ -24,10 +24,17 @@ extension EngineError {
             return "These files aren't from Johnny Castaway, or they are damaged. "
                 + "Other Sierra games use the same file names, so check that "
                 + "yours come from the Johnny Castaway screensaver."
+        case let error as CocoaError where error.code == .fileWriteOutOfSpace:
+            return GameFileError.noSpace.localizedDescription
         default:
             return error.localizedDescription
         }
     }
+
+    /// Shown when an earlier import no longer loads, so being asked for the
+    /// files again doesn't come out of nowhere.
+    public static let damagedInstallMessage =
+        "The game files from last time are damaged. Please choose them again."
 }
 
 public enum EngineError: Error, CustomStringConvertible {

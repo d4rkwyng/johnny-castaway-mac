@@ -51,6 +51,20 @@ import Testing
             ads: [1, 0, 0x05, 0x20, 1, 0, 1, 0, 1, 0, 0, 0, 0xFF, 0xFF]))
     }
 
+    /// The scene repeats from a tag at the very end of its script, or its
+    /// script slot was never loaded: a crash and a freeze.
+    @Test(arguments: [1, 2]) func sceneWithNothingToPlayEnds(slot: UInt8) throws {
+        let game = SyntheticGame(
+            ttm: [0xF0, 0x0F, 0x11, 0x11, 1, 0],
+            ads: [1, 0, 0x05, 0x20, slot, 0, 1, 0, 3, 0, 0, 0, 0xFF, 0xFF])
+        let library = try ResourceLibrary(mapData: game.map, resourceData: game.data)
+        try library.validateForPlayback()
+        let engine = Engine(library: library, clock: ImmediateClock(tickLimit: 1000), presenter: nil)
+        engine.adsInit()
+        engine.adsNoIsland()
+        try engine.adsPlay("MARY.ADS", 1)
+    }
+
     /// Tag 1 calls itself, and a random block weighs nothing.
     @Test func endlessOrEmptyScriptsDoNotTrap() throws {
         let game = SyntheticGame(ads: [

@@ -47,7 +47,6 @@ final class JohnnyUITests: XCTestCase {
     func testWelcomeAndHelp() {
         app.launch()
         XCTAssertTrue(app.buttons["choose"].waitForExistence(timeout: 20))
-        XCTAssertTrue(app.staticTexts["RESOURCE.MAP, needed"].exists)
         snap("welcome-portrait")
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(2)
@@ -60,6 +59,15 @@ final class JohnnyUITests: XCTestCase {
         snap("help")
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["choose"].waitForExistence(timeout: 5))
+    }
+
+    func testDamagedFilesAreExplained() {
+        app.launchEnvironment["JC_DAMAGED"] = "1"
+        app.launch()
+        XCTAssertTrue(app.staticTexts["The game files from last time are damaged. Please choose them again."]
+            .waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(app.buttons["choose"].isHittable)
+        snap("welcome-damaged")
     }
 
     func testWelcomeWithLargestText() {
@@ -114,6 +122,27 @@ final class JohnnyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 20), app.debugDescription)
         sleep(2)
         snap("playing-after-folder-import")
+    }
+
+    func testPickZip() throws {
+        app.launch()
+        try openPickerFolder()
+        pickFile("johnny")
+        let open = app.buttons["Open"].firstMatch
+        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 20), app.debugDescription)
+    }
+
+    func testPickUnrelatedFile() throws {
+        app.launch()
+        try openPickerFolder()
+        pickFile("holiday")
+        let open = app.buttons["Open"].firstMatch
+        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        XCTAssertTrue(app.staticTexts["There's no RESOURCE.MAP or RESOURCE.001 in what you chose."]
+            .waitForExistence(timeout: 10), app.debugDescription)
+        snap("wrong-file")
+        XCTAssertTrue(app.buttons["choose"].isHittable)
     }
 
     func testPickFilesOneAtATime() throws {

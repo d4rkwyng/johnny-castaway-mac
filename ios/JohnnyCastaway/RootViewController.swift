@@ -16,13 +16,19 @@ final class RootViewController: UIViewController {
         // Reading the game files takes a moment; don't hold up the launch.
         let importer = self.importer
         Task { [weak self] in
-            let assets = await Task.detached(priority: .userInitiated) { () -> InstalledAssets? in
+            let (assets, notice) = await Task.detached(priority: .userInitiated) {
+                () -> (InstalledAssets?, String?) in
                 #if DEBUG
                 Self.importFromLaunchEnvironment(importer)
                 #endif
-                return importer.load()
+                let assets = importer.load()
+                return (assets, assets == nil ? importer.damagedInstallMessage : nil)
             }.value
-            if let assets { self?.play(assets) } else { self?.showWelcome() }
+            if let assets {
+                self?.play(assets)
+            } else {
+                self?.showWelcome(notice: notice)
+            }
         }
     }
 
@@ -30,8 +36,8 @@ final class RootViewController: UIViewController {
         show(PlayerViewController(assets: assets, importer: importer))
     }
 
-    private func showWelcome() {
-        show(ImportViewController(importer: importer, isWelcome: true) { [weak self] assets in
+    private func showWelcome(notice: String?) {
+        show(ImportViewController(importer: importer, isWelcome: true, notice: notice) { [weak self] assets in
             self?.play(assets)
         })
     }
@@ -61,7 +67,7 @@ final class RootViewController: UIViewController {
 
     #if DEBUG
     /// Simulator testing: JC_ASSET_DIR imports from a folder on the Mac,
-    /// JC_RESET starts from a clean install.
+    /// JC_RESET starts from a clean install, JC_DAMAGED from a broken one.
     nonisolated private static func importFromLaunchEnvironment(_ importer: AssetImporter) {
         let env = ProcessInfo.processInfo.environment
         if env["JC_RESET"] != nil {
@@ -69,6 +75,13 @@ final class RootViewController: UIViewController {
             importer.discardPending()
             for key in ["storyCurrentDay", "storyLastDate", "soundOff", "controlsHintSeen"] {
                 UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+        if env["JC_DAMAGED"] != nil {
+            try? FileManager.default.createDirectory(
+                at: importer.installDirectory, withIntermediateDirectories: true)
+            for name in AssetImporter.requiredFiles {
+                try? Data([0]).write(to: importer.installDirectory.appendingPathComponent(name))
             }
         }
         if let dir = env["JC_ASSET_DIR"] {

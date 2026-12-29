@@ -5,6 +5,7 @@
 
 import Foundation
 import Fixtures
+import JohnnyEngine
 import Testing
 @testable import JohnnyEngineAppKit
 
@@ -109,16 +110,27 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: dest.path))
     }
 
-    @Test func importSourceLooksAroundThePick() throws {
+    /// The folder, one above it, both files, or either file alone.
+    @Test func gatherLooksAroundThePick() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        let game = try makeSource("disk/sierra", map: Self.validMap, data: Self.data(1))
-        func found(_ url: URL) -> String? {
-            AssetLocator.importSource(for: url)?.resolvingSymlinksInPath().path
+        let game = try makeSource("disk/sierra", map: Self.validMap, data: Self.data(1), sound: true)
+        let map = game.appendingPathComponent("RESOURCE.MAP")
+        let data = game.appendingPathComponent("RESOURCE.001")
+        for pick in [[game], [root], [map, data], [map], [data]] {
+            let staging = try AssetLocator.gather(pick)
+            defer { try? FileManager.default.removeItem(at: staging) }
+            #expect(try contents(staging.appendingPathComponent("RESOURCE.MAP")) == Self.validMap)
+            #expect(try contents(staging.appendingPathComponent("RESOURCE.001")) == Self.data(1))
         }
-        let expected = game.resolvingSymlinksInPath().path
-        #expect(found(game) == expected)
-        #expect(found(game.appendingPathComponent("RESOURCE.MAP")) == expected)
-        #expect(found(root) == expected)
-        #expect(found(root.appendingPathComponent("nowhere")) == nil)
+    }
+
+    @Test func incompletePicksAreExplained() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let game = try makeSource("half", map: Self.validMap, data: [], sound: true)
+        try FileManager.default.removeItem(at: game.appendingPathComponent("RESOURCE.001"))
+        #expect(throws: GameFileError.missing("RESOURCE.001")) { try AssetLocator.gather([game]) }
+        try FileManager.default.removeItem(at: game.appendingPathComponent("RESOURCE.MAP"))
+        #expect(throws: GameFileError.nothingFound) { try AssetLocator.gather([game]) }
+        #expect(throws: GameFileError.nothingFound) { try AssetLocator.gather([root.appendingPathComponent("nowhere")]) }
     }
 }

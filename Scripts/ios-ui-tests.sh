@@ -17,20 +17,25 @@ xcrun simctl bootstatus "$UDID" >/dev/null
 if [[ -n $ASSETS ]]; then
     ASSETS=$(cd "$ASSETS" && pwd)
     export TEST_RUNNER_JC_ASSET_DIR=$ASSETS
-    # The Files app's local storage only exists once Files has run.
-    xcrun simctl launch "$UDID" com.apple.DocumentsApp >/dev/null || true
-    for _ in {1..20}; do
+    # The Files app's local storage only exists once Files has run, and a
+    # simulator that has just started can refuse to open it.
+    for _ in {1..60}; do
+        xcrun simctl launch "$UDID" com.apple.DocumentsApp >/dev/null 2>&1 || true
         GROUP=$(xcrun simctl get_app_container "$UDID" com.apple.DocumentsApp groups 2>/dev/null \
             | awk '$1 == "group.com.apple.FileProvider.LocalStorage" {print $2}' || true)
         [[ -n $GROUP ]] && break
-        sleep 1
+        sleep 2
     done
     if [[ -n $GROUP ]]; then
         mkdir -p "$GROUP/File Provider Storage/JohnnyTest"
         cp "$ASSETS"/RESOURCE.{MAP,001} "$GROUP/File Provider Storage/JohnnyTest/"
+        rm -f "$GROUP/File Provider Storage/JohnnyTest/johnny.zip"
+        zip -qj "$GROUP/File Provider Storage/JohnnyTest/johnny.zip" "$ASSETS"/RESOURCE.{MAP,001}
+        echo "not a game file" > "$GROUP/File Provider Storage/JohnnyTest/holiday.txt"
         export TEST_RUNNER_JC_PICKER_FILES=1
     else
-        echo "warning: no Files storage found; the picker tests will skip" >&2
+        echo "error: no Files storage found, so the picker tests can't run" >&2
+        exit 1
     fi
     xcrun simctl terminate "$UDID" com.apple.DocumentsApp >/dev/null 2>&1 || true
 fi
