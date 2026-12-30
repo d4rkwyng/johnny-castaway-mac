@@ -254,7 +254,8 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
     private func pick() {
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder, .data])
         picker.allowsMultipleSelection = true
-        picker.directoryURL = lastFolder
+        // iOS 18 goes back there by itself, and with this ends up a level higher.
+        if #available(iOS 26, *) { picker.directoryURL = lastFolder }
         picker.delegate = self
         present(picker, animated: true)
     }

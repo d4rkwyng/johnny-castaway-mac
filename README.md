@@ -163,7 +163,7 @@ graphics chip that supports Metal, which every Mac that runs macOS 12 has.
 
 ## iPhone and iPad
 
-`ios/JohnnyCastaway.xcodeproj` builds Castaway, an app for iOS and iPadOS 17 or later.
+`ios/JohnnyCastaway.xcodeproj` builds Castaway, an app for iOS and iPadOS 18 or later.
 It isn't released yet: open the project in Xcode, choose your team under
 Signing & Capabilities, and run it on your device.
 
