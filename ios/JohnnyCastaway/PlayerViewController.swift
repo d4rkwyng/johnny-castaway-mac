@@ -35,6 +35,9 @@ final class PlayerViewController: UIViewController {
     private var soundButton: UIButton!
     private let menuButton = MenuButton(type: .system)
     private var hideTimer: Timer?
+    /// Changes at once, while the bar takes a moment to fade: a tap in that
+    /// moment has to bring it back.
+    private var controlsShown = false
 
     private var userPaused = false
     private var isActive = true
@@ -133,7 +136,7 @@ final class PlayerViewController: UIViewController {
         if assets.isSample {
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
                 self?.invitationIsNew = false
-                self?.updateInvitation(controls: self?.bar.isHidden == false)
+                self?.updateInvitation(controls: self?.controlsShown == true)
             }
         }
         if Self.controlsStay {
@@ -246,7 +249,7 @@ final class PlayerViewController: UIViewController {
         // good when the menu is closed without a choice.
         menuButton.onOpen = { [weak self] in self?.hideTimer?.invalidate() }
         menuButton.onClose = { [weak self] in
-            if self?.bar.isHidden == false { self?.scheduleHide() }
+            if self?.controlsShown == true { self?.scheduleHide() }
         }
         menuButton.showsMenuAsPrimaryAction = true
         menuButton.preferredMenuElementOrder = .fixed
@@ -362,7 +365,7 @@ final class PlayerViewController: UIViewController {
         let hides = room < 130
         if invitationText.isHidden != hides {
             invitationText.isHidden = hides
-            updateInvitation(controls: !bar.isHidden)
+            updateInvitation(controls: controlsShown)
         }
     }
 
@@ -424,7 +427,7 @@ final class PlayerViewController: UIViewController {
     @objc private func tapped() {
         UserDefaults.standard.set(true, forKey: "controlsHintSeen")
         UIView.animate(withDuration: 0.2) { self.hint.alpha = 0 }
-        setControls(visible: bar.isHidden)
+        setControls(visible: !controlsShown)
     }
 
     /// VoiceOver and Switch Control can't tap the picture to bring the
@@ -438,6 +441,7 @@ final class PlayerViewController: UIViewController {
 
     private func setControls(visible wanted: Bool) {
         let visible = wanted || Self.controlsStay
+        controlsShown = visible
         if visible {
             // The story may have moved on since.
             refresh()
@@ -448,7 +452,7 @@ final class PlayerViewController: UIViewController {
             self.bar.alpha = visible ? 1 : 0
             self.dayPill.alpha = visible ? 1 : 0
         } completion: { finished in
-            guard finished else { return }
+            guard finished, self.controlsShown == visible else { return }
             self.bar.isHidden = !visible
             self.dayPill.isHidden = !visible || self.assets.isSample
         }
