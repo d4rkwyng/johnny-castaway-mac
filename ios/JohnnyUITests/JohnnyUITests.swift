@@ -202,6 +202,17 @@ final class JohnnyUITests: XCTestCase {
         cell.tap()
     }
 
+    /// Opens the picker once more, in the folder used last.
+    private func reopenPickerFolder() {
+        app.buttons["choose"].tap()
+        if #available(iOS 26, *) { return }
+        // There it opens the folder, and a moment later goes up a level.
+        sleep(5)
+        let folder = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'JohnnyTest'")).firstMatch
+        if folder.exists { folder.tap() }
+        sleep(2)
+    }
+
     func testPickFolder() throws {
         app.launch()
         try openPickerFolder()
@@ -260,7 +271,7 @@ final class JohnnyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Now choose RESOURCE.001."].waitForExistence(timeout: 10), app.debugDescription)
         snap("one-file-added")
         // The picker should reopen in the same folder.
-        app.buttons["choose"].tap()
+        reopenPickerFolder()
         pickFile("RESOURCE.001")
         if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
         waitForShow()
@@ -347,7 +358,7 @@ final class JohnnyUITests: XCTestCase {
         let message = app.staticTexts["There are no sounds in what you chose."]
         XCTAssertTrue(message.waitForExistence(timeout: 10), app.debugDescription)
         snap("no-sound-in-pick")
-        app.buttons["choose"].tap()
+        reopenPickerFolder()
         pickFile("johnny")  // the zip with only the two game files
         if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
         XCTAssertTrue(app.buttons["Importing…"].waitForNonExistence(timeout: 10))
@@ -355,7 +366,7 @@ final class JohnnyUITests: XCTestCase {
 
         guard ProcessInfo.processInfo.environment["JC_ASSET_DIR"].map({
             FileManager.default.fileExists(atPath: $0 + "/johnnycastaway.exe") }) == true else { return }
-        app.buttons["choose"].tap()
+        reopenPickerFolder()
         pickFile("Setup")
         if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
         XCTAssertTrue(app.buttons["choose"].waitForNonExistence(timeout: 30), app.debugDescription)
@@ -437,6 +448,8 @@ final class JohnnyUITests: XCTestCase {
     }
 
     func testPretendingAnyDate() throws {
+        // On a slow machine they could hide just before a tap.
+        app.launchEnvironment["JC_CONTROLS_STAY"] = "1"
         try launchPlaying()
         func openCalendar() {
             showControls()
