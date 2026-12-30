@@ -3,7 +3,8 @@
 #
 #   Scripts/ios-testflight.sh archive [output dir]
 #       Makes an unsigned archive. Needs no Apple account. Its version is the
-#       latest Mac release's: tag the release first, then archive.
+#       latest tag's, as on the Mac. Set VERSION where there are no tags, or
+#       before the release is tagged.
 #   Scripts/ios-testflight.sh upload <Castaway.xcarchive>
 #       Signs the archive with Apple's cloud signing and uploads it. Needs an
 #       App Store Connect API key with the Admin role:
@@ -37,7 +38,7 @@ archive)
     # iPad and Mac apps always have the same one.
     VERSION=${VERSION:-$({ git describe --tags --abbrev=0 2>/dev/null || true; } | sed 's/^v//')}
     if [[ -z $VERSION ]]; then
-        echo "error: no tag to take the version from; fetch the tags first" >&2
+        echo "error: no tag to take the version from; fetch the tags, or set VERSION" >&2
         exit 1
     fi
     rm -rf "$OUT/Castaway.xcarchive"
@@ -77,7 +78,7 @@ PLIST
         -authenticationKeyIssuerID "$ASC_ISSUER_ID"
     ;;
 *)
-    sed -n '2,19p' "$SELF"
+    sed -n '2,20p' "$SELF"
     exit 2
     ;;
 esac
