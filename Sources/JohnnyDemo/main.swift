@@ -420,7 +420,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
                 guard let dir = locateAssets() else { throw ImportError.missing("RESOURCE.MAP") }
                 return (dir, try GameFiles(folder: dir), saverReady)
             }
-            DispatchQueue.main.async { [weak self] in self?.finishImport(result) }
+            DispatchQueue.main.async { self.finishImport(result) }
         }
     }
 
