@@ -21,6 +21,19 @@ It comes as a screensaver and as an app with a window, and shows the original
 You need two files from an original copy of the screensaver.
 [They aren't included.](#you-must-supply-the-original-game-files)
 
+## New in 0.4.1
+
+- **Smooth colors**, off at first, turns the artwork's dot patterns into even
+  shades. Press C in the app, or turn it on in the screensaver's **Options…**.
+- The app has a new icon.
+- It uses about half as much of the processor as 0.4.0, and none while its
+  window is hidden.
+- Importing the game files again works when they came from a locked file, and it
+  keeps the sounds you had. Sounds can also be added on their own.
+- With several displays, only one plays sound.
+- The open sea is still again, as in the original. Only the waves around the
+  island move.
+
 ## New in 0.4.0
 
 The [engine](Engine), the part that reads the original files and plays the
