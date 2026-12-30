@@ -9,6 +9,9 @@
 #         ASC_KEY_PATH    the AuthKey_<key id>.p8 file
 #         ASC_ISSUER_ID   the issuer ID shown above the keys in App Store Connect
 #         ASC_KEY_ID      only if the file has another name
+#   Scripts/ios-testflight.sh sign <Castaway.xcarchive>
+#       Like upload, but leaves the signed app in a "signed" folder next to the
+#       archive and sends nothing to TestFlight.
 #
 # Builds can only go to internal testers. Set EXTERNAL=1 to lift that.
 set -euo pipefail
@@ -35,12 +38,14 @@ archive)
         -derivedDataPath "$OUT/dd" CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$BUILD" -quiet
     echo "$OUT/Castaway.xcarchive (build $BUILD)"
     ;;
-upload)
-    ARCHIVE=${TARGET:?give the .xcarchive to upload}
+upload|sign)
+    ARCHIVE=${TARGET:?give the .xcarchive}
     : ${ASC_KEY_PATH:?set it to the AuthKey_<key id>.p8 file} ${ASC_ISSUER_ID:?set it to the issuer ID}
     KEY_ID=${ASC_KEY_ID:-${${ASC_KEY_PATH:t:r}#AuthKey_}}
     TMP=$(mktemp -d)
     trap 'rm -rf "$TMP"' EXIT
+    DEST=upload OUT=$TMP/export
+    [[ $1 == sign ]] && DEST=export OUT=${ARCHIVE:h}/signed
     INTERNAL=true
     [[ ${EXTERNAL:-} == 1 ]] && INTERNAL=false
     cat > "$TMP/options.plist" <<PLIST
@@ -49,7 +54,7 @@ upload)
 <plist version="1.0">
 <dict>
 	<key>method</key><string>app-store-connect</string>
-	<key>destination</key><string>upload</string>
+	<key>destination</key><string>$DEST</string>
 	<key>teamID</key><string>V868MD2SHX</string>
 	<key>signingStyle</key><string>automatic</string>
 	<key>manageAppVersionAndBuildNumber</key><false/>
@@ -57,13 +62,13 @@ upload)
 </dict>
 </plist>
 PLIST
-    xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$TMP/export" \
+    xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$OUT" \
         -exportOptionsPlist "$TMP/options.plist" -allowProvisioningUpdates \
         -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$KEY_ID" \
         -authenticationKeyIssuerID "$ASC_ISSUER_ID"
     ;;
 *)
-    sed -n '2,15p' "$SELF"
+    sed -n '2,18p' "$SELF"
     exit 2
     ;;
 esac
