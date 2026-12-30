@@ -18,28 +18,40 @@ final class SampleIslandTests: XCTestCase {
         XCTAssertTrue(SoundPlayer(folder: sample.directory).hasSounds)
     }
 
-    /// Every scene shows something and comes to an end by itself.
+    /// Every scene shows something and comes to an end by itself. They run side
+    /// by side, because playing them all takes minutes in a debug build.
     func testEverySceneEnds() throws {
         let files = try SampleIsland.load(from: folder).files
-        for scene in Show.allScenes {
-            var settings = ShowSettings()
-            settings.showsIntro = false
-            settings.wipes = false
-            settings.forcedScene = scene
-            let show = Show(files: files, seed: 1, settings: settings)
-            show.step()
-            let first = show.picture
-            var hasMoved = false
-            var updates = 0
-            while show.currentScene == scene, updates < 3000 {
-                show.step()
-                hasMoved = hasMoved || show.picture != first
-                updates += 1
-            }
-            XCTAssertLessThan(updates, 3000, "\(scene) doesn't end")
-            XCTAssertGreaterThan(updates, 20, "\(scene) is over at once")
-            XCTAssertTrue(hasMoved, "\(scene) stands still")
+        let scenes = Show.allScenes
+        let lock = NSLock()
+        var problems: [String] = []
+        DispatchQueue.concurrentPerform(iterations: scenes.count) { index in
+            guard let problem = Self.problem(in: scenes[index], files: files) else { return }
+            lock.lock()
+            problems.append(problem)
+            lock.unlock()
         }
+        XCTAssertEqual(problems, [])
+    }
+
+    private static func problem(in scene: SceneID, files: GameFiles) -> String? {
+        var settings = ShowSettings()
+        settings.showsIntro = false
+        settings.wipes = false
+        settings.forcedScene = scene
+        let show = Show(files: files, seed: 1, settings: settings)
+        show.step()
+        let first = show.picture
+        var hasMoved = false
+        var updates = 0
+        while show.currentScene == scene, updates < 3000 {
+            show.step()
+            hasMoved = hasMoved || show.picture != first
+            updates += 1
+        }
+        if updates >= 3000 { return "\(scene) doesn't end" }
+        if updates <= 20 { return "\(scene) is over at once" }
+        return hasMoved ? nil : "\(scene) stands still"
     }
 
     /// The real story must not move on while only the sample plays.
