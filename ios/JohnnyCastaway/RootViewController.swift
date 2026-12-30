@@ -66,6 +66,7 @@ final class RootViewController: UIViewController {
 
     #if DEBUG
     /// Simulator testing: JC_ASSET_DIR imports from a folder on the Mac,
+    /// JC_NO_SOUND then takes the sounds out again,
     /// JC_RESET starts from a clean install, JC_DAMAGED from a broken one.
     nonisolated private static func importFromLaunchEnvironment(_ importer: AssetImporter) {
         let env = ProcessInfo.processInfo.environment
@@ -85,6 +86,12 @@ final class RootViewController: UIViewController {
         }
         if let dir = env["JC_ASSET_DIR"] {
             _ = try? importer.add([URL(fileURLWithPath: dir)])
+            if env["JC_NO_SOUND"] != nil {
+                let names = (try? FileManager.default.contentsOfDirectory(atPath: importer.installDirectory.path)) ?? []
+                for name in names where name.hasPrefix("sound") {
+                    try? FileManager.default.removeItem(at: importer.installDirectory.appendingPathComponent(name))
+                }
+            }
         }
     }
     #endif

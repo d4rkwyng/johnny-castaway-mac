@@ -239,9 +239,9 @@ final class JohnnyUITests: XCTestCase {
 
     /// The original files hold no sound, so the button has to say what's missing.
     func testMissingSoundIsExplained() throws {
+        app.launchEnvironment["JC_NO_SOUND"] = "1"
         try launchPlaying()
         showControls()
-        guard app.buttons["Add sound"].exists else { throw XCTSkip("the test files come with sound") }
         app.buttons["Add sound"].tap()
         XCTAssertTrue(app.staticTexts["Add sound"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["choose"].isHittable)
@@ -252,9 +252,9 @@ final class JohnnyUITests: XCTestCase {
     /// Picking the wrong thing used to ask for RESOURCE.MAP, or to close the
     /// sheet as if it had worked.
     func testAddingSoundWithoutAnyIsExplained() throws {
+        app.launchEnvironment["JC_NO_SOUND"] = "1"
         try launchPlaying()
         showControls()
-        guard app.buttons["Add sound"].exists else { throw XCTSkip("the test files come with sound") }
         app.buttons["Add sound"].tap()
         try openPickerFolder()
         pickFile("holiday")
