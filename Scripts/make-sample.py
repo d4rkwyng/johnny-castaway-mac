@@ -909,7 +909,7 @@ def events():
             gull.wait({"down": 7, "call": 9, "preen": 22}.get(pose, 16), [stand[pose]], sound=CRY if pose == "call" else None)
         return gull
 
-    def leap(event, start, x, left=False, wide=120, high=88, y=386):
+    def leap(event, start, x, left=False, wide=120, high=88, y=366):
         way = -1 if left else 1
         for index, number in enumerate(leaps):
             share = (index + 0.5) / len(leaps)
@@ -951,10 +951,12 @@ def events():
             animal.wait(3, [tails[number]], sound=SPLASH if number == 4 else None)
         return animal
 
+    # The engine can move the island 100 dots down, so whatever swims in front of it stays above 380.
+
     # A bottle washes up. A crab comes out of the sand for a look and walks along with it.
     event = found["bottle"] = Event()
-    event.lay(0, Actor(-60, 392).go(326, 378, 2.6, floating, 3, 2.5).wait(120, floating, 5, 1.5)
-              .go(476, 376, 1.6, floating, 4, 2).wait(56, floating, 5, 1.5).go(940, 396, 2.8, floating, 3, 2.5))
+    event.lay(0, Actor(-60, 370).go(326, 364, 2.6, floating, 3, 2.5).wait(120, floating, 5, 1.5)
+              .go(476, 366, 1.6, floating, 4, 2).wait(56, floating, 5, 1.5).go(940, 370, 2.8, floating, 3, 2.5))
     crab = emerge(Actor(534, 328).gone(84))
     crab.go(388, 334, 2.2, walk).wait(24, [walk[0]]).go(348, 332, 2, walk).wait(48, wave_, 5).wait(16, [walk[0]])
     crab.go(474, 336, 1.7, walk).wait(36, wave_, 6).wait(30, [walk[0]]).go(540, 326, 2.2, walk).wait(24, wave_, 6).wait(14, [walk[0]])
@@ -962,22 +964,22 @@ def events():
 
     # A gull takes a ride on a bottle.
     event = found["ride"] = Event()
-    raft = Actor(930, 384).go(-70, 392, 2.2, floating, 4, 2)
+    raft = Actor(930, 366).go(-70, 370, 2.2, floating, 4, 2)
     event.lay(0, raft)
     gull = Actor(-60, 70).go(360, 96, 5, soar, 2, 3).go(620, 150, 5, soar, 2, 3).go(700, 230, 4.5, soar, 2, 3)
     landing = len(gull.frames) + 44
-    gull.go(930 - landing * 2.2, 372, math.hypot(230 - landing * 2.2, 142) / 44, flap, 2)
+    gull.go(930 - landing * 2.2, 355, math.hypot(230 - landing * 2.2, 125) / 44, flap, 2)
     pattern = ["ahead"] * 26 + ["back"] * 18 + ["ahead"] * 22 + ["preen"] * 24 + ["ahead"] * 12 + ["down"] * 8 + ["ahead"] * 16 + ["call"] * 10
     for index in range(210):
         share = len(gull.frames)
         gull.x, gull.left = 930 - share * 2.2, True
-        gull.y = 384 - 9 + (392 - 384) * share / len(raft.frames)
+        gull.y = 366 - 9 + (370 - 366) * share / len(raft.frames)
         pose = pattern[index % len(pattern)]
         gull.show(stand[pose], CRY if pose == "call" and pattern[index % len(pattern) - 1] != "call" else None, 2 * math.sin(share / 3.5))
     start = len(gull.frames)
     gull.go(gull.x - 40, 300, 4, flap, 1).go(-260, 60, 5.5, soar, 2, 3)
     event.lay(0, gull)
-    hop(event, start - 8, 930 - start * 2.2 - 80, 398)
+    hop(event, start - 8, 930 - start * 2.2 - 80, 372)
 
     # A gull lands on the boulder, has a look around, and meets the crab that lives there.
     event = found["gull"] = Event()
@@ -1015,22 +1017,22 @@ def events():
 
     # Dolphins: fins first, then leaps, and back again.
     event = found["dolphins"] = Event()
-    for delay, y in ((0, 384), (22, 394), (40, 388)):
+    for delay, y in ((0, 362), (22, 372), (40, 366)):
         event.lay(delay, Actor(-40, y).go(300, y, 3.4, fins, 3).gone(1))
     start = 112
     for x in (300, 480, 660):
-        leap(event, start + 6, x - 60, y=396)
+        leap(event, start + 6, x - 60, y=372)
         start = leap(event, start, x) + 16
-    for delay, y in ((0, 390), (18, 382)):
+    for delay, y in ((0, 370), (18, 362)):
         event.lay(start + 20 + delay, Actor(940, y).go(560, y, 3.6, fins, 3))
-    hop(event, start + 8, 330, 398)
-    hop(event, start + 44, 520, 404, True)
-    hop(event, start + 58, 470, 396, True)
+    hop(event, start + 8, 330, 372)
+    hop(event, start + 44, 520, 374, True)
+    hop(event, start + 58, 470, 368, True)
     start += 118
     for x in (560, 390, 220, 50):
-        leap(event, start + 9, x + 70, True, 110, 74, 396)
+        leap(event, start + 9, x + 70, True, 110, 74, 372)
         start = leap(event, start, x, True) + 18
-    event.lay(start + 10, Actor(300, 388).go(200, 390, 2, fins, 3).go(-60, 392, 3, fins, 3))
+    event.lay(start + 10, Actor(300, 368).go(200, 369, 2, fins, 3).go(-60, 370, 3, fins, 3))
 
     # A sailboat goes by far away, and a gull leaves it for a rest on the island.
     event = found["sailboat"] = Event(8)
@@ -1061,13 +1063,13 @@ def events():
     hanging.wait(96, [nuts[2]]).go(606, 342, 1.1, nuts, 5)
     event.lay(0, hanging)
     sea = event.lay(len(hanging.frames), drop(614, 352, small)) - 5
-    event.lay(sea, Actor(616, 354).wait(60, nuts, 12, 1.5).go(940, 388, 2.4, nuts, 10, 2))
+    event.lay(sea, Actor(616, 354).wait(60, nuts, 12, 1.5).go(940, 368, 2.4, nuts, 10, 2))
 
     # A turtle comes ashore for a nap.
     event = found["turtle"] = Event(8)
-    turtle_ = Actor(940, 392).go(610, 384, 2.4, paddle, 6, 1.5).go(540, 356, 1.4, paddle, 6)
+    turtle_ = Actor(940, 370).go(610, 366, 2.4, paddle, 6, 1.5).go(540, 356, 1.4, paddle, 6)
     turtle_.go(452, 332, 0.9, crawl, 7).wait(30, [crawl[0]]).go(430, 330, 0.8, crawl, 7).wait(20, [crawl[0]]).wait(90, [tucked])
-    turtle_.wait(24, [crawl[0]]).wait(14, [crawl[1]]).go(360, 350, 0.9, crawl, 7).go(300, 378, 1.4, paddle, 6).go(-70, 392, 2, paddle, 6, 1.5)
+    turtle_.wait(24, [crawl[0]]).wait(14, [crawl[1]]).go(360, 350, 0.9, crawl, 7).go(300, 366, 1.4, paddle, 6).go(-70, 370, 2, paddle, 6, 1.5)
     event.lay(0, Actor(-60, 70).go(470, 96, 4, soar, 2, 3).go(960, 40, 4, soar, 2, 3))
     asleep = 138 + 54 + 98 + 30 + 28 + 20
     event.lay(asleep - 40, bury(emerge(Actor(520, 334)).go(478, 338, 1.8, walk).wait(30, [walk[0]]).wait(24, wave_, 6).wait(14, [walk[0]]).go(540, 330, 2.4, walk)))

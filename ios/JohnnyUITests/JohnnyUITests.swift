@@ -117,8 +117,11 @@ final class JohnnyUITests: XCTestCase {
                 XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20))
                 // Tapping the picture ends the hint. The controls then hide by themselves.
                 showControls()
+                // The title has to go first.
+                sleep(20)
+                showControls()
                 snap("store-\(way)-\(name)-controls")
-                sleep(14)
+                sleep(6)
                 for number in 0..<count {
                     snap("store-\(way)-\(name)-\(number)")
                     sleep(6)
