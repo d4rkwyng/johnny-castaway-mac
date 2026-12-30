@@ -46,7 +46,7 @@ standing one goes. MARY 4 and WALKSTUF 2 draw loose boards next to it and need
 it. WALKSTUF 2 isn't chosen on days without a raft. This follows from what the
 scripts draw. Nobody has compared it with the original on screen.
 
-**How long a session is.** Two to thirteen scenes and a closing one, about five
+**How long a session is.** Three to fifteen scenes and a closing one, about five
 minutes on average. In recordings of the original, sessions lasted from about
 one to ten minutes, and two that were timed on Windows 3.1 took 5:15 and 5:28.
 The chance of a chapter is set per session. To change the length, change

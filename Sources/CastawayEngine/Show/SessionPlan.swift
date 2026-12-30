@@ -13,7 +13,7 @@ struct SessionPlanner {
     static let widestShift = -272...40
     static let lowTideShift = -120...0
     /// How many scenes come before the closing one, if enough of them fit.
-    static let openers = 2...13
+    static let openers = 3...15
 
     let settings: ShowSettings
     let progress: StoryProgress
