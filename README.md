@@ -93,7 +93,7 @@ Johnny does his thing in a window. Press **H** for the key reference:
 | M | toggle 50× max speed |
 | D | skip to the next story day (1–11) |
 | T | set date & time (preview holidays / night) |
-| C | smooth colors on / off |
+| C | change the look of the picture |
 | F | toggle fullscreen |
 | Q / Esc | quit |
 
@@ -101,10 +101,19 @@ Johnny does his thing in a window. Press **H** for the key reference:
 Game Files in Finder** finds them, for example to copy them to an iPhone or
 iPad.
 
-**Smooth colors** shows the areas that the 1992 artwork fills with a
-checkerboard of two colors as one shade in between. Outlines and lettering stay
-sharp. It is off at first. Turn it on with C or in the View menu, for the
-screensaver in its **Options…** sheet, and on iPhone and iPad in the More menu.
+There are five looks, all made from the original artwork:
+
+| Look | What it does |
+|---|---|
+| Original | the pixels of 1992, as they were drawn |
+| Smooth Colors | areas filled with a checkerboard of two colors get the one shade in between |
+| Crisp Edges | also turns stairs into slanted edges, and keeps every line as thick as it was drawn |
+| Round Edges | the same with longer, rounder curves |
+| Old Monitor | the original pixels with scan lines and the soft glow of a monitor of the time |
+
+Change it with C or in the View menu, for the screensaver in its **Options…**
+sheet, and on iPhone and iPad under Look in the ⋯ menu. The last three need a
+graphics chip that supports Metal, which every Mac that runs macOS 12 has.
 
 Other modes:
 
@@ -125,7 +134,7 @@ are in, or a zip, from the Files app. For sound, put the
 [sound files](#sound) in the same folder or zip, or add them later under
 Game Files… in the player's ⋯ menu. The app follows the device's silent mode. AirDrop and iCloud Drive both work for getting
 them there. Tap the picture for the controls: pause, fast-forward (2×, 5×, 10×), sound,
-next story day, holidays and night, smooth colors,
+next story day, holidays and night, looks,
 and changing the game files.
 
 `Scripts/ios-ui-tests.sh "iPhone 17" Assets` runs the UI tests in a simulator.
@@ -212,6 +221,10 @@ only the Command Line Tools are installed; with full Xcode, plain
   [**castaway**](https://github.com/xesf/castaway) and
   [**Johnny**](https://github.com/bailli/Johnny), which those versions also
   drew on.
+- [**MMPX**](https://casual-effects.com/research/McGuire2021PixelArt/index.html) by Morgan
+  McGuire and Mara Gagiu, the method behind Crisp Edges.
+- [**ScaleFX**](https://github.com/libretro/slang-shaders/tree/master/edge-smoothing/scalefx)
+  by Sp00kyFox, the method behind Round Edges.
 - [**Aerial**](https://github.com/JohnCoates/Aerial), for how to live with the
   quirks of macOS screensavers.
 

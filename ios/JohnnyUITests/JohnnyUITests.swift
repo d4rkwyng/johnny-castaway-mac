@@ -180,21 +180,42 @@ final class JohnnyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["More"].waitForNonExistence(timeout: 12))
     }
 
-    func testSmoothColors() throws {
+    func testLooks() throws {
         try launchPlaying()
         sleep(8)
-        snap("colors-original")
-        for (wasOn, name) in [(false, "colors-smooth"), (true, "colors-original-again")] {
+        snap("look-Original")
+        var last = "Original"
+        for look in ["Smooth Colors", "Crisp Edges", "Round Edges", "Old Monitor", "Original"] {
             showControls()
             app.buttons["More"].tap()
-            let smooth = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Smooth Colors'")).firstMatch
-            XCTAssertTrue(smooth.waitForExistence(timeout: 5), app.debugDescription)
-            XCTAssertEqual(smooth.isSelected, wasOn)
-            if wasOn { snap("colors-menu") }
-            smooth.tap()
+            let menu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Look'")).firstMatch
+            XCTAssertTrue(menu.waitForExistence(timeout: 5), app.debugDescription)
+            menu.tap()
+            func item(_ title: String) -> XCUIElement {
+                app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+            }
+            XCTAssertTrue(item(look).waitForExistence(timeout: 5), app.debugDescription)
+            XCTAssertTrue(item(last).isSelected, app.debugDescription)
+            if look == "Old Monitor" { snap("look-menu") }
+            item(look).tap()
             sleep(1)
-            snap(name)
+            snap("look-\(look)-chosen")
+            last = look
         }
+        // A new size has to be drawn again.
+        showControls()
+        app.buttons["More"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Look'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Round Edges'")).firstMatch.tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        snap("look-landscape")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        sleep(3)
+        snap("look-after-background")
+        XCUIDevice.shared.orientation = .portrait
     }
 
     /// The original files hold no sound, so the button has to say what's missing.

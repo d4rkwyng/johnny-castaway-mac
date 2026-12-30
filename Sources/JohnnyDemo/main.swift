@@ -68,10 +68,25 @@ final class FrameView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.magnificationFilter = .nearest
-        layer?.contentsGravity = .resizeAspect  // letterbox, never stretch
-        layer?.backgroundColor = NSColor.black.cgColor
         layerContentsRedrawPolicy = .never  // or AppKit may clear the picture
+        screen.colorSpace = { [weak self] in self?.window?.colorSpace?.cgColorSpace }
+    }
+
+    private(set) lazy var screen = PictureScreen(host: layer!)
+
+    override func layout() {
+        super.layout()
+        updateScreen()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        updateScreen()
+    }
+
+    private func updateScreen() {
+        screen.scale = window?.backingScaleFactor
+        screen.layoutChanged()
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -234,7 +249,7 @@ final class HelpOverlay: NSVisualEffectView {
             ("M", "toggle 50× max speed"),
             ("D", "skip to the next story day (1–11)"),
             ("T", "set date & time (holidays, night)"),
-            ("C", "smooth colors on / off"),
+            ("C", "change the look of the picture"),
             ("F", "toggle fullscreen"),
             ("Q or Esc", "quit"),
         ]
@@ -350,8 +365,6 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     /// Pretend "now" is shifted by this much (T key) — previews holidays
     /// and night scenes without touching the persisted story day.
     var dateOverrideOffset: TimeInterval?
-    /// Dithered areas as smooth colors.
-    var smoothColors = UserDefaults.standard.bool(forKey: "smoothColors")
 
     init(scene: SceneID?, gameFiles: GameFiles?) {
         self.scene = scene
@@ -361,6 +374,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     func applicationDidFinishLaunching(_ notification: Notification) {
         let contentRect = NSRect(x: 0, y: 0, width: 640, height: 480)
         frameView = FrameView(frame: contentRect)
+        frameView.screen.look = PictureLook.saved(in: .standard)
 
         window = NSWindow(
             contentRect: contentRect,
@@ -497,7 +511,9 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         switch item.action {
         case #selector(showGameFiles): return gameFiles != nil
         case #selector(browseForAssets): return !isImporting
-        case #selector(toggleSmoothColors): item.state = smoothColors ? .on : .off; return true
+        case #selector(chooseLook):
+            item.state = item.representedObject as? String == frameView.screen.look.rawValue ? .on : .off
+            return true
         default: return true
         }
     }
@@ -585,7 +601,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             promptDateOverride()
             return nil
         case "c":
-            toggleSmoothColors()
+            setLook(frameView.screen.look.next)
             return nil
         case "f":
             window.toggleFullScreen(nil)
@@ -604,10 +620,14 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         updateTitle()
     }
 
-    @objc func toggleSmoothColors() {
-        smoothColors.toggle()
-        UserDefaults.standard.set(smoothColors, forKey: "smoothColors")
-        runner?.blendsDithering = smoothColors
+    @objc func chooseLook(_ item: NSMenuItem) {
+        guard let look = (item.representedObject as? String).flatMap(PictureLook.init) else { return }
+        setLook(look)
+    }
+
+    func setLook(_ look: PictureLook) {
+        frameView.screen.look = look
+        look.save(in: .standard)
     }
 
     /// -/+ keys: walk the speed ladder one step at a time.
@@ -680,11 +700,9 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         let runner = ShowRunner(
             files: files, sound: SoundPlayer(folder: folder), story: story, scene: scene
         ) { [weak self] picture in
-            self?.frameView.layer?.contents = picture
+            self?.frameView.screen.show(picture)
         }
-        runner.colorSpace = { [weak self] in self?.frameView.window?.colorSpace?.cgColorSpace }
         runner.speed = speed
-        runner.blendsDithering = smoothColors
         runner.dateOffset = dateOverrideOffset
         runner.isHidden = isWindowHidden
         runner.onStoryChange = { [weak self] in self?.updateTitle() }
@@ -776,8 +794,13 @@ func buildMainMenu() -> NSMenu {
     main.addItem(viewItem)
     let viewMenu = NSMenu(title: "View")
     viewItem.submenu = viewMenu
-    viewMenu.addItem(NSMenuItem(
-        title: "Smooth Colors", action: #selector(DemoAppDelegate.toggleSmoothColors), keyEquivalent: ""))
+    for look in PictureLook.available {
+        let item = NSMenuItem(
+            title: look.title, action: #selector(DemoAppDelegate.chooseLook), keyEquivalent: "")
+        item.representedObject = look.rawValue
+        item.toolTip = look.summary
+        viewMenu.addItem(item)
+    }
 
     let windowItem = NSMenuItem()
     main.addItem(windowItem)
