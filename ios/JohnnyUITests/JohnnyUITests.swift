@@ -117,8 +117,11 @@ final class JohnnyUITests: XCTestCase {
                 XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20))
                 // Tapping the picture ends the hint. The controls then hide by themselves.
                 showControls()
+                // The title has to go first.
+                sleep(20)
+                showControls()
                 snap("store-\(way)-\(name)-controls")
-                sleep(14)
+                sleep(6)
                 for number in 0..<count {
                     snap("store-\(way)-\(name)-\(number)")
                     sleep(6)
@@ -202,6 +205,15 @@ final class JohnnyUITests: XCTestCase {
         cell.tap()
     }
 
+    /// Where the picker wants more than a tap on the file. Its button on iOS 18
+    /// sometimes ignores the first tap.
+    private func pressOpen() {
+        let open = app.buttons["Open"].firstMatch
+        guard open.waitForExistence(timeout: 2), open.isEnabled else { return }
+        open.tap()
+        if !open.waitForNonExistence(timeout: 4), open.isHittable { open.tap() }
+    }
+
     /// Opens the picker once more, in the folder used last.
     private func reopenPickerFolder() {
         app.buttons["choose"].tap()
@@ -228,8 +240,7 @@ final class JohnnyUITests: XCTestCase {
         app.launch()
         try openPickerFolder()
         pickFile("johnny")
-        let open = app.buttons["Open"].firstMatch
-        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        pressOpen()
         waitForShow()
     }
 
@@ -242,8 +253,7 @@ final class JohnnyUITests: XCTestCase {
         app.launch()
         try openPickerFolder()
         pickFile("Setup")
-        let open = app.buttons["Open"].firstMatch
-        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        pressOpen()
         waitForShow(timeout: 30)
         showControls()
         XCTAssertTrue(app.buttons["Turn sound off"].exists, app.debugDescription)
@@ -254,8 +264,7 @@ final class JohnnyUITests: XCTestCase {
         app.launch()
         try openPickerFolder()
         pickFile("holiday")
-        let open = app.buttons["Open"].firstMatch
-        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        pressOpen()
         XCTAssertTrue(app.staticTexts["There's no RESOURCE.MAP or RESOURCE.001 in what you chose."]
             .waitForExistence(timeout: 10), app.debugDescription)
         snap("wrong-file")
@@ -266,14 +275,13 @@ final class JohnnyUITests: XCTestCase {
         app.launch()
         try openPickerFolder()
         pickFile("RESOURCE.MAP")
-        let open = app.buttons["Open"].firstMatch
-        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        pressOpen()
         XCTAssertTrue(app.staticTexts["Now choose RESOURCE.001."].waitForExistence(timeout: 10), app.debugDescription)
         snap("one-file-added")
         // The picker should reopen in the same folder.
         reopenPickerFolder()
         pickFile("RESOURCE.001")
-        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        pressOpen()
         waitForShow()
     }
 
@@ -353,14 +361,13 @@ final class JohnnyUITests: XCTestCase {
         app.buttons["Add sound"].tap()
         try openPickerFolder()
         pickFile("holiday")
-        let open = app.buttons["Open"].firstMatch
-        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        pressOpen()
         let message = app.staticTexts["There are no sounds in what you chose."]
         XCTAssertTrue(message.waitForExistence(timeout: 10), app.debugDescription)
         snap("no-sound-in-pick")
         reopenPickerFolder()
         pickFile("johnny")  // the zip with only the two game files
-        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        pressOpen()
         XCTAssertTrue(app.buttons["Importing…"].waitForNonExistence(timeout: 10))
         XCTAssertTrue(message.waitForExistence(timeout: 10), app.debugDescription)
 
@@ -368,7 +375,7 @@ final class JohnnyUITests: XCTestCase {
             FileManager.default.fileExists(atPath: $0 + "/johnnycastaway.exe") }) == true else { return }
         reopenPickerFolder()
         pickFile("Setup")
-        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        pressOpen()
         XCTAssertTrue(app.buttons["choose"].waitForNonExistence(timeout: 30), app.debugDescription)
         showControls()
         XCTAssertTrue(app.buttons["Turn sound off"].waitForExistence(timeout: 5), app.debugDescription)
