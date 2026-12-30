@@ -5,7 +5,7 @@ final class ShowTests: XCTestCase {
     private func plainSettings(scene: SceneID? = nil) -> ShowSettings {
         var settings = ShowSettings()
         settings.showsIntro = false
-        settings.fades = false
+        settings.wipes = false
         settings.forcedScene = scene
         return settings
     }
@@ -85,7 +85,7 @@ final class ShowTests: XCTestCase {
         XCTAssertFalse(show.advance(by: 0.01).isPictureNew)
         XCTAssert(show.advance(by: 0.05).isPictureNew)
         show.advance(by: 3600)
-        // Still in the two seconds of the opening picture.
+        // Still in the seconds of the opening picture.
         let intro = show.picture
         show.advance(by: 0.06)
         XCTAssertEqual(show.picture, intro)
@@ -152,6 +152,36 @@ final class ShowTests: XCTestCase {
             print("Sessions at \(hour): \(average) minutes on average, \(minutes.min()!) to \(minutes.max()!).")
             XCTAssert((4...6.5).contains(average), "\(hour): \(average)")
         }
+    }
+
+    func testWipesGrowUntilAllIsBlack() {
+        for wipe in Wipe.allCases {
+            var before = 0
+            for step in 1...10 {
+                var stage = Stage()
+                stage.draw(.box(Canvas.area, outline: 1, fill: 1, clip: Canvas.area))
+                stage.cover(wipe, share: Double(step) / 10)
+                let covered = stage.picture.pixels.filter { $0 == Stage.black }.count
+                XCTAssertGreaterThan(covered, before, "\(wipe), step \(step)")
+                XCTAssertEqual(covered == Canvas.width * Canvas.height, step == 10, "\(wipe), step \(step)")
+                before = covered
+            }
+        }
+    }
+
+    func testItIsBlackForAMomentBetweenSessions() throws {
+        var settings = plainSettings(scene: SceneID("VISITOR", 4))
+        settings.wipes = true
+        let show = Show(files: try GameFixture.files(), seed: 1, settings: settings, clock: TestClock().clock)
+        var black: [Int] = []
+        for _ in 0..<1500 {
+            show.step()
+            let isBlack = show.picture.pixels.allSatisfy { $0 == Stage.black }
+            if isBlack, let last = black.last, last > 0 { black[black.count - 1] += 1 } else { black.append(isBlack ? 1 : 0) }
+        }
+        let lengths = black.filter { $0 > 0 }
+        XCTAssertGreaterThan(lengths.count, 2)
+        for length in lengths.dropLast() { XCTAssertEqual(length, 14) }
     }
 
     func testAnUpdateIsQuick() throws {

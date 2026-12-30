@@ -97,7 +97,8 @@ final class StoryTests: XCTestCase {
                     if !scene.is(.chapter) { XCTAssertFalse(scene.is(night ? .daylight : .night)) }
                     seen.insert(scene.id)
                 }
-                XCTAssert((plan.setting.tide == .low ? -20...35 : -20...100).contains(plan.setting.offset.y))
+                XCTAssert((-20...100).contains(plan.setting.offset.y))
+                if plan.setting.tide == .low { XCTAssertEqual(plan.setting.offset, SessionPlanner.usualPlace) }
                 progress.note(plan.scenes.map(\.id))
             }
             let possible = SceneCatalog.all.filter { !$0.is(night ? .daylight : .night) && !$0.is(.chapter) }
@@ -115,13 +116,14 @@ final class StoryTests: XCTestCase {
                     .plan(dice: &dice)
                 progress.note(plan.scenes.map(\.id))
                 if plan.setting.tide == .low { low += 1 }
-                if plan.setting.offset.x != 0 { elsewhere += 1 }
+                if plan.setting.offset != SessionPlanner.usualPlace { elsewhere += 1 }
                 counts.append(plan.scenes.count)
             }
             let average = Double(counts.reduce(0, +)) / 2000
             print("night \(night): \(low / 20)% at low tide, \(elsewhere / 20)% elsewhere, \(average) scenes.")
             XCTAssertGreaterThan(low, 100)
-            XCTAssertGreaterThan(elsewhere, 500)
+            // It was elsewhere in 38 of 84 sessions of the original.
+            XCTAssert((700...1100).contains(elsewhere))
             XCTAssertGreaterThan(average, 6)
         }
     }

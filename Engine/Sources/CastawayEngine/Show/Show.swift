@@ -44,20 +44,24 @@ public final class Show {
         case intro(until: Int)
         case scene(ScenePlayer, Scene, began: Int, idleSince: Int?)
         case wait(ScenePlayer, Place.Wait, canStopFrom: Int, began: Int)
-        case walk([Pose], updatesShown: Int)
+        case walk([Pose], shown: Int, since: Int)
         case hold(until: Int)
-        case fadeOut(from: Int, until: Int)
+        case wipe(Wipe, from: Int)
+        case black(until: Int)
     }
 
     private enum Item {
         case scene(Scene)
         case wait(Place.Wait)
         case walk([Place])
-        case hold(seconds: Double)
-        case fadeOut
+        /// One more look at the last picture.
+        case hold
+        case wipe(Wipe)
+        case black
     }
 
-    private static let fadeUpdates = 8
+    /// How long the picture stays black between sessions.
+    private static let blackUpdates = Timebase.updates(seconds: 0.75)
     /// The longest real scene takes about seven minutes.
     private static let longestScene = Timebase.updates(seconds: 15 * 60)
     private static let longestStandstill = Timebase.updates(seconds: 90)
@@ -79,8 +83,6 @@ public final class Show {
     /// The last thing shown, for the moments when a scene is still loading.
     private var lastStrokes: [Stroke] = []
     private var hasActDrawn = false
-    private var fadeInBegan: Int?
-    private var brightness = 1.0
 
     public init(
         files: GameFiles, seed: UInt64 = .random(in: .min ... .max), settings: ShowSettings = ShowSettings(),
@@ -93,7 +95,8 @@ public final class Show {
         dice = Dice(seed: seed)
         if settings.showsIntro {
             stage.replaceBackground(with: files.backdrop("INTRO.SCR"))
-            act = .intro(until: Timebase.updates(seconds: 2))
+            act = .intro(until: Timebase.updates(seconds: 3.6))
+            if settings.wipes { queue = [.wipe(.circle), .black] }
         }
     }
 
@@ -128,11 +131,7 @@ public final class Show {
     }
 
     public var picture: ShowPicture {
-        let palette = brightness >= 1 ? files.palette : files.palette.map { color in
-            func dim(_ part: UInt8) -> UInt8 { UInt8((Double(part) * max(0, brightness)).rounded()) }
-            return PaletteColor(red: dim(color.red), green: dim(color.green), blue: dim(color.blue))
-        }
-        return ShowPicture(pixels: stage.picture.pixels, palette: palette)
+        ShowPicture(pixels: stage.picture.pixels, palette: files.palette)
     }
 
     /// Drops what's on and begins a new session with the present settings.
@@ -157,7 +156,11 @@ public final class Show {
         stage.layBackground(time: time)
         showAct(sounds: &sounds)
         stage.drawDecoration()
-        updateBrightness()
+        switch act {
+        case .wipe(let wipe, let from): stage.cover(wipe, share: Double(time.updates - from + 1) / Double(wipe.updates + 1))
+        case .black: stage.cover(.sideways, share: 1)
+        default: break
+        }
     }
 
     /// Does what has to happen before drawing. Returns false if the act is over.
@@ -166,8 +169,10 @@ public final class Show {
         switch act {
         case nil:
             return false
-        case .intro(let until), .hold(let until), .fadeOut(_, let until):
+        case .intro(let until), .hold(let until), .black(let until):
             return now < until
+        case .wipe(let wipe, let from):
+            return now < from + wipe.updates
         case .scene(var player, let scene, let began, var idleSince):
             act = nil // So that the player isn't copied.
             player.applyRules(time: time, dice: &dice)
@@ -183,8 +188,10 @@ public final class Show {
             let isOver = player.isOver || isEnough || now - began > Self.longestScene
             act = .wait(player, wait, canStopFrom: canStopFrom, began: began)
             return !isOver
-        case .walk(let poses, let shown):
-            return shown / Walker.updatesPerPose < poses.count
+        case .walk(let poses, let shown, let since):
+            guard time.isUp(Walker.ticksPerPose, since: since) else { return !poses.isEmpty }
+            act = .walk(poses, shown: shown + 1, since: time.tick)
+            return shown + 1 < poses.count
         }
     }
 
@@ -198,12 +205,9 @@ public final class Show {
             act = nil
             player.show(on: &stage, time: time, dice: &dice, sounds: &sounds)
             act = .wait(player, wait, canStopFrom: canStopFrom, began: began)
-        case .walk(let poses, let shown):
-            if let sheet = files.sprites(Walker.sheetName) {
-                Walker.draw(poses[shown / Walker.updatesPerPose], sheet: sheet, on: &stage)
-            }
-            act = .walk(poses, updatesShown: shown + 1)
-        case .hold, .fadeOut, .intro, nil:
+        case .walk(let poses, let shown, _):
+            if let sheet = files.sprites(Walker.sheetName) { Walker.draw(poses[shown], sheet: sheet, on: &stage) }
+        case .hold, .wipe, .black, .intro, nil:
             break
         }
         if !stage.strokes.isEmpty {
@@ -211,16 +215,6 @@ public final class Show {
             lastStrokes = stage.strokes
         } else if !hasActDrawn {
             for stroke in lastStrokes { stage.draw(stroke) }
-        }
-    }
-
-    private func updateBrightness() {
-        brightness = 1
-        if case .fadeOut(let from, let until) = act {
-            brightness = 1 - Double(time.updates - from + 1) / Double(until - from)
-        } else if let began = fadeInBegan {
-            let share = Double(time.updates - began + 1) / Double(Self.fadeUpdates)
-            if share < 1 { brightness = share } else { fadeInBegan = nil }
         }
     }
 
@@ -261,11 +255,13 @@ public final class Show {
         case .walk(let route):
             let walk = Walker.walk(along: route, facing: facing, dice: &dice)
             facing = walk.facing
-            act = .walk(walk.poses, updatesShown: 0)
-        case .hold(let seconds):
-            act = .hold(until: now + Timebase.updates(seconds: seconds))
-        case .fadeOut:
-            act = .fadeOut(from: now, until: now + Self.fadeUpdates)
+            act = .walk(walk.poses, shown: 0, since: time.tick)
+        case .hold:
+            act = .hold(until: now + 1)
+        case .wipe(let wipe):
+            act = .wipe(wipe, from: now)
+        case .black:
+            act = .black(until: now + Self.blackUpdates)
         }
     }
 
@@ -307,7 +303,6 @@ public final class Show {
         stage.set(Scenery(files: files, setting: plan.setting, dice: &dice))
         lastStrokes = []
         facing = nil
-        fadeInBegan = settings.fades ? time.updates : nil
         queue = items(for: plan)
     }
 
@@ -325,8 +320,8 @@ public final class Show {
             items.append(.scene(scene))
             here = scene.end
         }
-        items.append(.hold(seconds: 2))
-        if settings.fades { items.append(.fadeOut) }
+        items.append(.hold)
+        if settings.wipes, let wipe = dice.pick(Wipe.allCases) { items += [.wipe(wipe), .black] }
         return items
     }
 }

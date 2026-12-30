@@ -12,7 +12,7 @@ struct Pose: Equatable, Sendable {
 struct Walker {
     static let sheetName = "JOHNWALK.BMP"
     /// How long each picture of a walk stays.
-    static let updatesPerPose = 2
+    static let ticksPerPose = 7
     /// Feet above this line are behind the tree.
     private static let treeLine = 293
 

@@ -95,5 +95,15 @@ struct Stage {
         added.copy(area, from: memory.added)
     }
 
+    /// Covers a share of the picture, from 0 to 1, with black.
+    mutating func cover(_ wipe: Wipe, share: Double) {
+        for shape in wipe.shapes(share: share) {
+            switch shape {
+            case .box(let area): picture.box(area, outline: Self.black, fill: Self.black)
+            case .oval(let area): picture.oval(area, outline: Self.black, fill: Self.black)
+            }
+        }
+    }
+
     mutating func drawDecoration() { scenery?.drawDecoration(on: &picture, onlyWhereZero: added) }
 }

@@ -109,7 +109,7 @@ final class DitheringTests: XCTestCase {
     func testOriginalArtworkGetsMoreColors() throws {
         var settings = ShowSettings()
         settings.showsIntro = false
-        settings.fades = false
+        settings.wipes = false
         let show = Show(files: try GameFixture.files(), seed: 1, settings: settings)
         show.step()
         func colors(_ bytes: [UInt8]) -> Int {

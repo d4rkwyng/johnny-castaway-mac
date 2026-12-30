@@ -24,7 +24,7 @@ BUILDING 1 as a whole takes as long as in a recording of the original on Windows
 
 **No gap between acts.** When a scene is over, the next act begins in the same
 update. While a new scene is still loading, the last picture of Johnny stays.
-The same is done during the pause after the last scene.
+After the last scene the wipe begins at once, over that picture.
 
 **All files are checked at the start.** `GameFiles` unpacks and reads everything
 once. Damaged files are found before the show begins, and nothing can fail later.
@@ -60,8 +60,7 @@ The chance of a chapter is set per session. To change the length, change
 
 **Tide and place are settled first.** With so many scenes, one would nearly
 always need high tide, and one the usual place. The scenes are therefore chosen
-to suit the tide and, two times in three, a place picked beforehand. If all that
-fit were on lately, one of them comes again.
+to suit them. If all that fit were on lately, one of them comes again.
 
 **No decoration in the session with the big ship.** VISITOR 3 passes in front of
 the island, and the decoration is drawn last. A recording at Christmas shows two
@@ -74,5 +73,31 @@ recordings of the original show neither, on Windows 3.1 and later, by day and by
 night, at high and at low tide. Only the waves around the island move, so only
 those are drawn. Sprites 18 to 29 of `BACKGRND.BMP` are left unused.
 
-**How many clouds.** Mostly one and at most five. Five daytime sessions in two
-recordings had one or two. Another recording has more in some scenes.
+**How many clouds.** In 53 sessions of the original about one in five had none
+and more than half had one. The most was about four. All three sizes were as
+common, and none was cut off by the edge of the picture.
+
+**Where the island is.** Measured by the top left of the leaves in 84 sessions of
+two recordings. In 46 it was in the same place, 20 pixels below the one that the
+reference pictures show and scripts are drawn for. In 7 it was 272 pixels to the
+left of that and 10 lower, which is where the scenes drawn on the left belong. In
+the other 31 it was up to 220 pixels to the left, never to the right, and between
+20 above and 102 below the place in the reference pictures. Low tide was seen 7
+times, 6 of them in the usual place and once on the left. The scenes for the left
+all touch the water, so here it comes only in the usual place.
+
+**How a session ends.** The original doesn't fade. Black closes in as a circle or
+a rectangle from the middle, from the right, or in steps from a corner. It takes
+0.4 seconds for the circle on Windows 3.1, and a tenth or less for the others. It
+stays black for 0.3 to 1.8 seconds, mostly around 0.7, and the next session is
+there at once. The opening picture stays for 3.6 seconds and ends with the circle.
+
+**How fast he walks.** One picture every 122 ms over 35 pictures on Windows 3.1,
+and 126 ms over 62 in a recording from a later Windows. Counted like a script
+frame of 7 ticks it comes to 126 ms. It was 110 ms before.
+
+**Which sounds play when.** In a recording with sound, each
+sound was told apart by its loudness and pitch over time. The two coconut scenes,
+fishing on both sides and the start of the fire play the same sounds in the same
+order as here. Where nothing is left to chance, they come mostly within 0.3
+seconds of each other, and never more than 0.7 apart.

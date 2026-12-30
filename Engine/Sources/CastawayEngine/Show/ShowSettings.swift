@@ -39,8 +39,8 @@ public struct ShowSettings: Codable, Equatable, Sendable {
     public var tide: Tide?
     public var decoration = Decoration.byCalendar
     public var showsIntro = true
-    /// Fade between sessions instead of cutting.
-    public var fades = true
+    /// Wipe to black between sessions, as the original does, instead of cutting.
+    public var wipes = true
 
     /// Plays this chapter, 1 to 11, in every session and leaves the saved
     /// progress alone.

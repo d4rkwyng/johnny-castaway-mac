@@ -26,6 +26,13 @@ You need an original copy of the screensaver.
 - The pictures and the sounds can be imported straight from the original
   installer, `johnnycastaway.exe`, and the sounds from `SCRANTIC.SCR`. There is
   nothing to unpack, and no separate sound download.
+- More of the show matches recordings of the original:
+  - A session ends with a quick wipe to black instead of a fade.
+  - Johnny walks a little slower. He was about 10% too fast.
+  - The island is in its usual place in about half of the sessions, and that
+    place is 20 pixels lower than before. It used to move nearly every time.
+  - Clouds come in all sizes, and some skies have none. Low tide is rarer.
+  - The opening picture stays about a second and a half longer.
 - The picture has [five looks](#the-looks) to choose from: with smoother edges
   in two ways, or like an old monitor.
 
