@@ -39,9 +39,9 @@ scenes, is new. It was written from scratch in Swift. Versions up to 0.3.0 used 
 
 ## Install
 
-Needs macOS 12 or later, on Apple silicon or Intel. It is tested on macOS 14,
-15 and 26. macOS 12 and 13 should work but are untested, so please
-[report](https://github.com/d4rkwyng/johnny-castaway-mac/issues) any problems.
+Needs macOS 12 or later, on Apple silicon or Intel. It is tested on macOS 12,
+13, 14, 15 and 26 (12 and 13 on Intel only). Please
+[report any problems](https://github.com/d4rkwyng/johnny-castaway-mac/issues).
 v0.2.6 and earlier need Apple silicon and macOS 14.
 
 Recent Homebrew versions, seen on 7.0.12, refuse the tap until it is trusted.
