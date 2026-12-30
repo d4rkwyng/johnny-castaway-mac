@@ -28,6 +28,7 @@ You need an original copy of the screensaver.
   nothing to unpack, and no separate sound download.
 - The picture has [five looks](#the-looks) to choose from: with smoother edges
   in two ways, or like an old monitor.
+- The app has another new icon, pixel art of the island by day.
 
 ## New in 0.4.1
 
