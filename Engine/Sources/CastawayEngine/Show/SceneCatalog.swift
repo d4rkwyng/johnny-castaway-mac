@@ -36,6 +36,7 @@ struct Scene: Sendable {
         static let daylight = Traits(rawValue: 1 << 4)
         /// Draws a raft of its own, so the standing one must go.
         static let ownRaft = Traits(rawValue: 1 << 5)
+        /// Needs high tide.
         static let touchesWater = Traits(rawValue: 1 << 6)
         static let rare = Traits(rawValue: 1 << 7)
         /// Part of the story, and never chosen for anything else.
@@ -45,6 +46,8 @@ struct Scene: Sendable {
         /// Something passes in front of the island, and a decoration would be
         /// in front of that.
         static let undecorated = Traits(rawValue: 1 << 10)
+        /// The island can be higher or lower, though not further to a side.
+        static let anyHeight = Traits(rawValue: 1 << 11)
     }
 
     static let leftDrawingShift = 272
@@ -82,14 +85,14 @@ struct Scene: Sendable {
 
 enum SceneCatalog {
     static let all: [Scene] = [
-        Scene("FISHING", 1, "Fish At A (Junk)", from: .d, to: .d, shift: 0...0, [.touchesWater]),
-        Scene("FISHING", 2, "Fish At A Keepers", from: .d, to: .d, shift: -43...40, [.touchesWater]),
-        Scene("FISHING", 3, "Eight Arm Menace", from: .d, to: .f, shift: 0...40, [.touchesWater]),
+        Scene("FISHING", 1, "Fish At A (Junk)", from: .d, to: .d, shift: 0...0),
+        Scene("FISHING", 2, "Fish At A Keepers", from: .d, to: .d, shift: -43...40),
+        Scene("FISHING", 3, "Eight Arm Menace", from: .d, to: .f, shift: 0...40),
         Scene("FISHING", 4, "Catch 1", from: .e, shift: -272 ... -272, [.closes, .drawnLeft, .touchesWater]),
         Scene("FISHING", 5, "Fish Eats Foul Food", from: .e, shift: -92...40, [.closes, .touchesWater]),
-        Scene("FISHING", 6, "Catch 3", from: .d, to: .a, shift: 0...0, [.closes, .touchesWater]),
-        Scene("FISHING", 7, "Fish At C For Junk", from: .e, to: .e, shift: -272 ... -272, [.drawnLeft, .touchesWater]),
-        Scene("FISHING", 8, "Fish At Keepers", from: .e, to: .e, shift: -272 ... -272, [.drawnLeft, .touchesWater]),
+        Scene("FISHING", 6, "Catch 3", from: .d, to: .a, shift: 0...0, [.closes]),
+        Scene("FISHING", 7, "Fish At C For Junk", from: .e, to: .e, shift: -272...0, [.drawnLeft]),
+        Scene("FISHING", 8, "Fish At Keepers", from: .e, to: .e, shift: -272...0, [.drawnLeft]),
         Scene("MISCGAG", 1, "Hot Summer Days", from: .d, shift: -272...40, [.closes, .daylight]),
         Scene("MISCGAG", 2, "Shark1", from: .d, shift: -152...40, [.closes, .touchesWater]),
         Scene("ACTIVITY", 1, "Gag Dives", from: .e, shift: -103...40, [.closes, .touchesWater]),
@@ -117,11 +120,11 @@ enum SceneCatalog {
         Scene("BUILDING", 7, "Eat", from: .d, to: .d, shift: -272...40),
         Scene("BUILDING", 8, "Eat (Night)", from: .d, to: .d, shift: -272...40, [.night]),
         Scene("BUILDING", 6, "Liliput 3 Night", from: .a, shift: 0...0, [.closes, .night, .touchesWater, .rare]),
-        Scene("MARY", 1, "The Date", from: .e, to: .a, shift: 0...0, [.closes, .touchesWater, .chapter]),
-        Scene("MARY", 3, "Johnny Asks For Date", from: .f, shift: 0...0, [.closes, .touchesWater, .daylight, .chapter]),
+        Scene("MARY", 1, "The Date", from: .e, to: .a, shift: 0...0, [.closes, .touchesWater, .chapter, .anyHeight]),
+        Scene("MARY", 3, "Johnny Asks For Date", from: .f, shift: 0...0, [.closes, .touchesWater, .daylight, .chapter, .anyHeight]),
         Scene("MARY", 2, "Johnny Glimpses Mary", from: .e, shift: 0...0, [.closes, .touchesWater, .chapter]),
         Scene("MARY", 4, "John & Mary Break Up", from: .e, shift: -130...4, [.closes, .touchesWater, .chapter]),
-        Scene("MARY", 5, "Johnny Leaves", shift: -272 ... -272, [.closes, .drawnLeft, .ownRaft, .touchesWater, .chapter]),
+        Scene("MARY", 5, "Johnny Leaves", shift: -222...0, [.closes, .drawnLeft, .ownRaft, .touchesWater, .chapter]),
         Scene("JOHNNY", 1, "The End", [.closes, .fullScreen, .chapter]),
         Scene("JOHNNY", 2, "John's 1st Message", from: .e, to: .f, shift: 0...0, [.touchesWater, .chapter]),
         Scene("JOHNNY", 3, "John Final Message", from: .e, to: .f, shift: 0...0, [.touchesWater, .chapter]),

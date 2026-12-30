@@ -98,7 +98,6 @@ final class StoryTests: XCTestCase {
                     seen.insert(scene.id)
                 }
                 XCTAssert((-20...100).contains(plan.setting.offset.y))
-                if plan.setting.tide == .low { XCTAssertEqual(plan.setting.offset, SessionPlanner.usualPlace) }
                 progress.note(plan.scenes.map(\.id))
             }
             let possible = SceneCatalog.all.filter { !$0.is(night ? .daylight : .night) && !$0.is(.chapter) }
@@ -110,22 +109,53 @@ final class StoryTests: XCTestCase {
         for night in [false, true] {
             var progress = StoryProgress()
             var dice = Dice(seed: 3)
-            var low = 0, elsewhere = 0, counts: [Int] = []
+            var low = 0, lowElsewhere = 0, lowFishing = 0, elsewhere = 0, counts: [Int] = []
             for _ in 0..<2000 {
                 let plan = SessionPlanner(settings: ShowSettings(), progress: progress, isNight: night, holiday: nil)
                     .plan(dice: &dice)
                 progress.note(plan.scenes.map(\.id))
-                if plan.setting.tide == .low { low += 1 }
+                if plan.setting.tide == .low {
+                    low += 1
+                    if plan.setting.offset != SessionPlanner.usualPlace { lowElsewhere += 1 }
+                    if plan.scenes.contains(where: { $0.id.file == "FISHING" }) { lowFishing += 1 }
+                }
                 if plan.setting.offset != SessionPlanner.usualPlace { elsewhere += 1 }
                 counts.append(plan.scenes.count)
             }
             let average = Double(counts.reduce(0, +)) / 2000
             print("night \(night): \(low / 20)% at low tide, \(elsewhere / 20)% elsewhere, \(average) scenes.")
             XCTAssertGreaterThan(low, 100)
+            XCTAssertGreaterThan(lowElsewhere, 20)
+            XCTAssertGreaterThan(lowFishing, 20)
             // It was elsewhere in 38 of 84 sessions of the original.
             XCTAssert((700...1100).contains(elsewhere))
             XCTAssertGreaterThan(average, 6)
         }
+    }
+
+    func testChaptersMoveTheIslandAsInTheOriginal() {
+        func places(_ id: SceneID) -> [Point] {
+            var settings = ShowSettings()
+            settings.forcedScene = id
+            var dice = Dice(seed: 4)
+            return (0..<200).map { _ in
+                SessionPlanner(settings: settings, progress: StoryProgress(), isNight: false, holiday: nil)
+                    .plan(dice: &dice).setting.offset
+            }
+        }
+        for part in [1, 3] {
+            let date = places(SceneID("MARY", part))
+            XCTAssert(date.allSatisfy { $0.x == 0 })
+            XCTAssertGreaterThan(Set(date.map(\.y)).count, 20)
+        }
+        XCTAssertEqual(Set(places(SceneID("MARY", 2)).map(\.y)), [20])
+        XCTAssertGreaterThan(Set(places(SceneID("MARY", 5)).map(\.x)).count, 20)
+    }
+
+    func testAStoryDayBeginsWithDaylight() {
+        XCTAssertEqual(ShowSettings().light.startOfDay, 9)
+        XCTAssertEqual(ShowSettings.Light.cycle(startHour: 7).startOfDay, 7)
+        XCTAssertEqual(ShowSettings.Light.realNight(fromHour: 20, toHour: 6).startOfDay, 6)
     }
 
     func testNoDecorationWhenTheShipPasses() {

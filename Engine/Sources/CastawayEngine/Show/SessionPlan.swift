@@ -85,18 +85,19 @@ struct SessionPlanner {
 
     /// The chances are from 84 sessions of the original. The island was in its
     /// usual place in 46, on the left in 7, and elsewhere in 31. Low tide
-    /// came 7 times, all but once in the usual place.
+    /// came 7 times. Other recordings show it in all of these places.
     private func limits(after scenes: [Scene], dice: inout Dice) -> Limits {
         let shift = Self.commonShift(scenes)
         let suitsUsualPlace = shift.contains(Self.usualPlace.x)
+        let hasAnyHeight = scenes.contains { $0.is(.anyHeight) }
         let isDry = !scenes.contains { $0.is(.touchesWater) }
-        let tide = settings.tide ?? (suitsUsualPlace && isDry && dice.oneIn(10) ? .low : .high)
+        let tide = settings.tide ?? (isDry && dice.oneIn(10) ? .low : .high)
 
         let elsewhere = shift.clamped(to: Self.elsewhere.x)
         let place: Point
-        if !shift.overlaps(Self.elsewhere.x) || (shift.contains(Self.leftPlace.x) && tide == .high && dice.oneIn(12)) {
+        if !shift.overlaps(Self.elsewhere.x) || (shift.contains(Self.leftPlace.x) && dice.oneIn(12)) {
             place = Self.leftPlace
-        } else if suitsUsualPlace, tide == .low || elsewhere.count == 1 || dice.number(in: 1...5) <= 2 {
+        } else if suitsUsualPlace, (elsewhere.count == 1 && !hasAnyHeight) || dice.number(in: 1...5) <= 2 {
             place = Self.usualPlace
         } else {
             place = Point(x: dice.number(in: elsewhere), y: dice.number(in: Self.elsewhere.y))
