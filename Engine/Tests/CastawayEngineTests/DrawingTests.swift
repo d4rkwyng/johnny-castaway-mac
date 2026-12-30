@@ -68,17 +68,30 @@ final class DrawingTests: XCTestCase {
         XCTAssertEqual([canvas[20, 21], canvas[21, 21], canvas[22, 21], canvas[21, 20]], [9, 4, 9, 9])
     }
 
-    /// Whitecaps stay off what was added, and come back when it's gone.
-    func testPuttingBackAlsoUncoversTheSea() throws {
-        var stage = Stage(), dice = Dice(seed: 1)
-        stage.set(Scenery(files: try GameFixture.files(), setting: Setting(), dice: &dice))
-        let everything = Area(x: 0, y: 0, width: 640, height: 480), spot = Area(x: 5, y: 5, width: 2, height: 2)
-        XCTAssertEqual(stage.cover[5, 5], 0)
-        stage.remember(everything)
-        stage.keep([.box(spot, outline: 3, fill: 3, clip: Canvas.area)], in: everything)
-        XCTAssertEqual(stage.cover[5, 5], 1)
-        stage.putBack(everything)
-        XCTAssertEqual(stage.cover[5, 5], 0)
+    /// In recordings of the original, only the waves around the island move. The
+    /// open sea and the sky stay as they are.
+    func testOnlyTheShoreMoves() throws {
+        let files = try GameFixture.files()
+        for tide in Tide.allCases {
+            for isNight in [false, true] {
+                var stage = Stage(), dice = Dice(seed: 1), time = Timebase()
+                stage.set(Scenery(files: files, setting: Setting(isNight: isNight, tide: tide), dice: &dice))
+                stage.layBackground(time: time)
+                let first = stage.picture
+                var changed = Set<Int>()
+                for _ in 0..<400 {
+                    time.moveOn()
+                    stage.layBackground(time: time)
+                    changed.formUnion(first.pixels.indices.filter { first.pixels[$0] != stage.picture.pixels[$0] })
+                }
+                XCTAssertFalse(changed.isEmpty)
+                let shore = Area(left: 120, top: 295, right: 660, bottom: 385)
+                for index in changed {
+                    let x = index % Canvas.width, y = index / Canvas.width
+                    XCTAssert(x >= shore.left && x < shore.right && y >= shore.top && y < shore.bottom, "\(x), \(y)")
+                }
+            }
+        }
     }
 
     /// The picture for the screen has the same colors as the plain bytes.
