@@ -249,6 +249,109 @@ final class JohnnyUITests: XCTestCase {
         snap("no-sound")
     }
 
+    /// Picking the wrong thing used to ask for RESOURCE.MAP, or to close the
+    /// sheet as if it had worked.
+    func testAddingSoundWithoutAnyIsExplained() throws {
+        try launchPlaying()
+        showControls()
+        guard app.buttons["Add sound"].exists else { throw XCTSkip("the test files come with sound") }
+        app.buttons["Add sound"].tap()
+        try openPickerFolder()
+        pickFile("holiday")
+        let open = app.buttons["Open"].firstMatch
+        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        let message = app.staticTexts["There are no sounds in what you chose."]
+        XCTAssertTrue(message.waitForExistence(timeout: 10), app.debugDescription)
+        snap("no-sound-in-pick")
+        app.buttons["choose"].tap()
+        pickFile("johnny")  // the zip with only the two game files
+        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        XCTAssertTrue(app.buttons["Importing…"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(message.waitForExistence(timeout: 10), app.debugDescription)
+
+        guard ProcessInfo.processInfo.environment["JC_ASSET_DIR"].map({
+            FileManager.default.fileExists(atPath: $0 + "/johnnycastaway.exe") }) == true else { return }
+        app.buttons["choose"].tap()
+        pickFile("Setup")
+        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        XCTAssertTrue(app.buttons["choose"].waitForNonExistence(timeout: 30), app.debugDescription)
+        showControls()
+        XCTAssertTrue(app.buttons["Turn sound off"].waitForExistence(timeout: 5), app.debugDescription)
+    }
+
+    /// With VoiceOver on, the controls used to be gone after any sheet.
+    func testControlsStayForVoiceOver() throws {
+        app.launchEnvironment["JC_CONTROLS_STAY"] = "1"
+        try launchPlaying()
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 10))
+        app.buttons["More"].tap()
+        app.buttons["Game Files…"].tap()
+        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["choose"].waitForNonExistence(timeout: 5))
+        sleep(6)
+        XCTAssertTrue(app.buttons["More"].isHittable, app.debugDescription)
+    }
+
+    func testPlayerWithLargestText() throws {
+        app.launchArguments += [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        try launchPlaying()
+        sleep(3)
+        snap("largest-text-hint")
+        showControls()
+        app.buttons["More"].tap()
+        sleep(1)
+        snap("largest-text-menu")
+        let dates = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pretend'")).firstMatch
+        for _ in 0..<3 where !dates.isHittable { app.swipeUp() }
+        dates.tap()
+        let night = app.buttons["Night"].firstMatch
+        XCTAssertTrue(night.waitForExistence(timeout: 5), app.debugDescription)
+        night.tap()
+        sleep(1)
+        snap("largest-text-pretending")
+    }
+
+    /// The choices and the story have to be there the next time.
+    func testChoicesSurviveARelaunch() throws {
+        try launchPlaying()
+        showControls()
+        app.buttons["Skip to next day"].tap()
+        XCTAssertTrue(app.staticTexts["Day 2 of 11"].waitForExistence(timeout: 3))
+        app.buttons["More"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Look'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Old Monitor'")).firstMatch.tap()
+        sleep(1)
+        app.terminate()
+        app.launchEnvironment = [:]
+        app.launch()
+        sleep(6)
+        XCTAssertFalse(app.buttons["choose"].exists, "the game files must still be there")
+        snap("relaunched")
+        showControls()
+        XCTAssertTrue(app.staticTexts["Day 2 of 11"].exists, app.debugDescription)
+        app.buttons["More"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Look'")).firstMatch.tap()
+        let look = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Old Monitor'")).firstMatch
+        XCTAssertTrue(look.waitForExistence(timeout: 5))
+        XCTAssertTrue(look.isSelected)
+    }
+
+    /// Each date in the menu, to look at.
+    func testEveryHolidayShows() throws {
+        try launchPlaying()
+        for date in ["Night", "Halloween", "St. Patrick's Day", "Christmas", "New Year's Eve", "Today"] {
+            showControls()
+            app.buttons["More"].tap()
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pretend'")).firstMatch.tap()
+            XCTAssertTrue(app.buttons[date].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+            app.buttons[date].firstMatch.tap()
+            XCTAssertTrue(app.buttons["More"].waitForNonExistence(timeout: 12))
+            snap("date-\(date)")
+        }
+    }
+
     func testPretendingAnyDate() throws {
         try launchPlaying()
         func openCalendar() {

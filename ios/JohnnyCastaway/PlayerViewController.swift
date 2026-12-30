@@ -94,8 +94,10 @@ final class PlayerViewController: UIViewController {
                        name: UIApplication.willResignActiveNotification, object: nil)
         nc.addObserver(self, selector: #selector(becomeActive),
                        name: UIApplication.didBecomeActiveNotification, object: nil)
-        nc.addObserver(self, selector: #selector(voiceOverChanged),
-                       name: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil)
+        for name in [UIAccessibility.voiceOverStatusDidChangeNotification,
+                     UIAccessibility.switchControlStatusDidChangeNotification] {
+            nc.addObserver(self, selector: #selector(assistanceChanged), name: name, object: nil)
+        }
 
         isActive = UIApplication.shared.applicationState != .background
         johnny.start(assets)
@@ -104,7 +106,7 @@ final class PlayerViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        if UIAccessibility.isVoiceOverRunning {
+        if Self.controlsStay {
             setControls(visible: true)
         } else if !UserDefaults.standard.bool(forKey: "controlsHintSeen") {
             UIView.animate(withDuration: 0.4, delay: 1) { self.hint.alpha = 1 }
@@ -154,7 +156,7 @@ final class PlayerViewController: UIViewController {
 
     @objc private func resign() { isActive = false; refresh() }
     @objc private func becomeActive() { isActive = true; refresh() }
-    @objc private func voiceOverChanged() { setControls(visible: UIAccessibility.isVoiceOverRunning) }
+    @objc private func assistanceChanged() { setControls(visible: Self.controlsStay) }
 
     // MARK: - Controls
 
@@ -241,6 +243,8 @@ final class PlayerViewController: UIViewController {
         hint.font = .preferredFont(forTextStyle: .callout)
         hint.adjustsFontForContentSizeCategory = true
         hint.textColor = .white
+        hint.textAlignment = .center
+        hint.numberOfLines = 0
         hint.shadowColor = .black
         hint.shadowOffset = CGSize(width: 0, height: 1)
         hint.alpha = 0
@@ -251,6 +255,8 @@ final class PlayerViewController: UIViewController {
         dayLabel.font = .preferredFont(forTextStyle: .callout)
         dayLabel.adjustsFontForContentSizeCategory = true
         dayLabel.textColor = .white
+        dayLabel.textAlignment = .center
+        dayLabel.numberOfLines = 0
         dayLabel.translatesAutoresizingMaskIntoConstraints = false
         dayPill.contentView.addSubview(dayLabel)
         dayPill.layer.cornerRadius = 14
@@ -278,6 +284,7 @@ final class PlayerViewController: UIViewController {
             dayPill.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor, constant: 8),
             bar.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -16),
             hint.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            hint.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor, constant: 16),
             hint.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -24),
         ])
     }
@@ -334,7 +341,17 @@ final class PlayerViewController: UIViewController {
         setControls(visible: bar.isHidden)
     }
 
-    private func setControls(visible: Bool) {
+    /// VoiceOver and Switch Control can't tap the picture to bring the
+    /// controls back, so they never hide then.
+    private static var controlsStay: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["JC_CONTROLS_STAY"] != nil { return true }
+        #endif
+        return UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+    }
+
+    private func setControls(visible wanted: Bool) {
+        let visible = wanted || Self.controlsStay
         if visible {
             // The story may have moved on since.
             refresh()
@@ -354,7 +371,7 @@ final class PlayerViewController: UIViewController {
 
     private func scheduleHide() {
         hideTimer?.invalidate()
-        guard !userPaused, !UIAccessibility.isVoiceOverRunning else { return }
+        guard !userPaused, !Self.controlsStay else { return }
         hideTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
             self?.setControls(visible: false)
         }

@@ -233,6 +233,13 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
 
     private static let chooseTitle = "Choose Files"
 
+    private static let noSoundsMessage = "There are no sounds in what you chose."
+
+    private static func hasSounds(_ assets: InstalledAssets) -> Bool {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: assets.directory.path)) ?? []
+        return names.contains { $0.hasPrefix("sound") }
+    }
+
     private func pick() {
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder, .data])
         picker.allowsMultipleSelection = true
@@ -254,11 +261,15 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
             self.setBusy(false)
             self.updateRows()
             switch result {
+            case .success(.installed(let assets)) where self.isForSound && !Self.hasSounds(assets):
+                self.setStatus(Self.noSoundsMessage, isError: true)
             case .success(.installed(let assets)):
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 self.onImported(assets)
             case .success(.needs(let missing)):
                 self.setStatus("Now choose \(missing.joined(separator: " and ")).")
+            case .failure(ImportError.nothingFound) where self.isForSound:
+                self.setStatus(Self.noSoundsMessage, isError: true)
             case .failure(let error):
                 self.setStatus(error.localizedDescription, isError: true)
             }
