@@ -97,7 +97,8 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         let body = label(
             isWelcome
                 ? "Johnny needs two files from the original 1992 screensaver, "
-                    + "RESOURCE.MAP and RESOURCE.001. Choose them, their folder or a zip."
+                    + "RESOURCE.MAP and RESOURCE.001. Choose them, their folder or a zip. "
+                    + "For sound, include the sound files too."
                 : "Choose a new RESOURCE.MAP and RESOURCE.001, or add the sound files.",
             .body, .secondaryLabel)
 
