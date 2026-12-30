@@ -54,7 +54,6 @@ struct Scenery {
         static let island = 0, lowShore = 1, lowRock = 2
         static let leaves = 12, trunk = 13, shadow = 14
         static let clouds = 15...17
-        static let whitecaps = [18, 22, 26]
     }
 
     static let trunkPlace = Point(x: 442, y: 148)
@@ -71,7 +70,6 @@ struct Scenery {
     private let sky: Backdrop
     private var clouds: [Cloud] = []
     private let cloudsAreMirrored: Bool
-    private var surf: Surf
 
     init(files: GameFiles, setting: Setting, dice: inout Dice) {
         self.setting = setting
@@ -81,7 +79,6 @@ struct Scenery {
         decorations = files.sprites("HOLIDAY.BMP")!
         sky = files.backdrop(setting.isNight ? "NIGHT.SCR" : "OCEAN0\(dice.number(in: 0...2)).SCR")!
         cloudsAreMirrored = dice.oneIn(2)
-        surf = Surf(dice: Dice(seed: dice.next()))
 
         // Mostly one. More are rare in recordings of the original.
         let count = dice.pick([1, 2, 3, 4, 5], weight: { [8, 3, 2, 1, 1][$0 - 1] })!
@@ -97,20 +94,14 @@ struct Scenery {
     // MARK: What stays put
 
     /// The parts that don't change during a session.
-    ///
-    /// - Returns: the picture, and a second one that is 0 only where the open
-    ///   sea or the bare sky shows.
-    func background() -> (picture: Canvas, cover: Canvas) {
+    func background() -> Canvas {
         var picture = Canvas(filledWith: Stage.black)
         picture.show(sky, rest: Stage.black)
         for cloud in clouds {
             picture.draw(sheet, cloud.sprite, at: cloud.place, mirrored: cloudsAreMirrored)
         }
-        // Black doesn't count as empty here, so that dark parts cover too.
-        var cover = Canvas(filledWith: 0)
         drawIsland(on: &picture)
-        drawIsland(on: &cover)
-        return (picture, cover)
+        return picture
     }
 
     private func drawIsland(on canvas: inout Canvas) {
@@ -136,18 +127,8 @@ struct Scenery {
 
     // MARK: What moves
 
-    mutating func moveSurf(time: Timebase) {
-        surf.moveOn(time: time)
-    }
-
-    func drawSea(on canvas: inout Canvas, cover: Canvas, added: Canvas, time: Timebase) {
-        for glint in surf.glints where cover[glint.x, glint.y] == 0 {
-            canvas.dot(glint.x, glint.y, color: Stage.white)
-        }
-        for cap in surf.whitecaps {
-            canvas.draw(sheet, Picture.whitecaps[cap.size] + cap.picture(tick: time.tick),
-                        at: Point(x: cap.x(tick: time.tick), y: cap.y), onlyWhereZero: cover)
-        }
+    /// The waves around the island. The open sea stays still, as in the original.
+    func drawWaves(on canvas: inout Canvas, added: Canvas, time: Timebase) {
         for (group, wave) in waves.enumerated() {
             // The groups take turns, and one of them moves on every four ticks.
             let turns = time.tick / 4 + 2 - min(group, 2)
@@ -182,54 +163,5 @@ struct Scenery {
     func drawDecoration(on canvas: inout Canvas, onlyWhereZero added: Canvas) {
         guard let holiday = setting.holiday else { return }
         canvas.draw(decorations, holiday.sprite, at: holiday.place + setting.offset, onlyWhereZero: added)
-    }
-}
-
-/// Whitecaps and glints on the open sea.
-private struct Surf {
-    struct Whitecap {
-        static let swell = [0, 1, 2, 3, 2, 1, 0]
-
-        /// 0 is small and far away, 2 is large and near.
-        let size: Int
-        let y: Int
-        let startX: Int
-        let born: Int
-        let direction: Int
-        let ticksPerPicture: Int
-
-        func age(_ tick: Int) -> Int { max(0, tick - born) }
-        func isGone(tick: Int) -> Bool { age(tick) / ticksPerPicture >= Self.swell.count }
-        func picture(tick: Int) -> Int { Self.swell[min(age(tick) / ticksPerPicture, Self.swell.count - 1)] }
-        func x(tick: Int) -> Int { startX + direction * (age(tick) / 10) }
-    }
-
-    private static let most = [4, 2, 1]
-    private static let rows = [249...289, 289...382, 382...460]
-
-    private(set) var whitecaps: [Whitecap] = []
-    private(set) var glints: [Point] = []
-    private var dice: Dice
-    private let direction: Int
-
-    init(dice: Dice) {
-        self.dice = dice
-        direction = self.dice.oneIn(2) ? 1 : -1
-    }
-
-    mutating func moveOn(time: Timebase) {
-        whitecaps.removeAll { $0.isGone(tick: time.tick) }
-        for size in Self.rows.indices where whitecaps.filter({ $0.size == size }).count < Self.most[size] {
-            guard dice.oneIn(24) else { continue }
-            whitecaps.append(Whitecap(
-                size: size, y: dice.number(in: Self.rows[size]), startX: dice.number(in: -10...Canvas.width - 10),
-                born: time.tick, direction: direction, ticksPerPicture: dice.number(in: 12...20)))
-        }
-        // Each glint lasts a few updates, so the sea sparkles without buzzing.
-        if time.updates % 3 == 0 {
-            glints = (0..<dice.number(in: 0...4)).map { _ in
-                Point(x: dice.number(in: 0...Canvas.width - 1), y: dice.number(in: 214...249))
-            }
-        }
     }
 }

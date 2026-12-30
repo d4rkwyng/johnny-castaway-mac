@@ -68,5 +68,11 @@ the island, and the decoration is drawn last. A recording at Christmas shows two
 sessions with the tree and then the ship's session without it, from its start.
 That was seen once, and a change of date could also explain it.
 
+**The open sea stays still.** The description lists whitecaps that swell and
+drift and white dots near the horizon, and up to 0.4.0 the engine drew them. Four
+recordings of the original show neither, on Windows 3.1 and later, by day and by
+night, at high and at low tide. Only the waves around the island move, so only
+those are drawn. Sprites 18 to 29 of `BACKGRND.BMP` are left unused.
+
 **How many clouds.** Mostly one and at most five. Five daytime sessions in two
 recordings had one or two. Another recording has more in some scenes.
