@@ -180,11 +180,29 @@ final class JohnnyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["More"].waitForNonExistence(timeout: 12))
     }
 
+    /// The original files hold no sound, so the button has to say what's missing.
+    func testMissingSoundIsExplained() throws {
+        try launchPlaying()
+        showControls()
+        guard app.buttons["Add sound"].exists else { throw XCTSkip("the test files come with sound") }
+        app.buttons["Add sound"].tap()
+        XCTAssertTrue(app.staticTexts["Add sound"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["choose"].isHittable)
+        sleep(1)
+        snap("no-sound")
+    }
+
     func testPlayerControls() throws {
         try launchPlaying()
         sleep(8)
         snap("player-portrait")
         showControls()
+        let forward = app.buttons["Fast forward"]
+        for speed in ["2×", "5×", "10×", "Normal speed", "2×"] {
+            forward.tap()
+            XCTAssertEqual(forward.value as? String, speed)
+        }
+        snap("fast-forward")
         app.buttons["Pause"].tap()
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 3))
         sleep(6)

@@ -115,9 +115,11 @@ It isn't released yet: open the project in Xcode, choose your team under
 Signing & Capabilities, and run it on your device.
 
 On first run it asks for the same two files. Choose them, the folder they
-are in, or a zip, from the Files app. AirDrop and iCloud Drive both work for getting
-them there. Tap the picture for the controls: pause, sound, next story day,
-holidays and night, and changing the game files.
+are in, or a zip, from the Files app. For sound, put the
+[sound files](#sound) in the same folder or zip, or add them later under
+Game Files… in the player's ⋯ menu. The app follows the device's silent mode. AirDrop and iCloud Drive both work for getting
+them there. Tap the picture for the controls: pause, fast-forward (2×, 5×, 10×), sound,
+next story day, holidays and night, and changing the game files.
 
 `Scripts/ios-ui-tests.sh "iPhone 17" Assets` runs the UI tests in a simulator.
 
@@ -125,7 +127,8 @@ holidays and night, and changing the game files.
 
 The original artwork and animation scripts are **still copyrighted by
 Sierra/Dynamix** and are not included in this repository. You need the two
-resource files from an original copy of the screensaver:
+resource files from an original copy of the screensaver. They hold no audio:
+without the separate [sound files](#sound), Johnny plays silently.
 
 | File         | Size (bytes) | MD5                                |
 |--------------|--------------|------------------------------------|
@@ -156,6 +159,10 @@ samples. Both the app and the saver look for `sound0.wav` … `sound24.wav`
 next to RESOURCE.MAP and play them when present (the import copies them
 too; the saver's Options… sheet has a "Play sounds" toggle). A set is in the
 [JCOS repository](https://github.com/nivs1978/Johnny-Castaway-Open-Source/tree/master/JCOS/Resources).
+It has no `sound11.wav` or `sound13.wav`; a missing file just stays silent.
+
+To add sound after the game files, import the WAV files, their folder or a zip
+of them the same way. The game files you already have stay in place.
 
 ## Building
 

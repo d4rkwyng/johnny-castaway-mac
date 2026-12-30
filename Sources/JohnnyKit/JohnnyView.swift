@@ -1,5 +1,6 @@
 //
-//  Johnny Castaway for iOS/iPadOS — shows Johnny, letterboxed in black.
+//  Johnny Castaway for iOS/iPadOS — shows Johnny, letterboxed in black
+//  or filling a screen of nearly the same shape.
 //
 
 #if canImport(UIKit)
@@ -17,9 +18,15 @@ public final class JohnnyView: UIView {
         layer.contentsGravity = .resizeAspect
         layer.magnificationFilter = .nearest   // crisp pixels, like the Mac saver
         isOpaque = true
+        clipsToBounds = true
     }
 
     public required init?(coder: NSCoder) { fatalError("not supported") }
+
+    public override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.contentsGravity = PictureFit.fills(bounds.size) ? .resizeAspectFill : .resizeAspect
+    }
 
     public func start(_ assets: InstalledAssets) {
         runner?.stop()
@@ -30,6 +37,7 @@ public final class JohnnyView: UIView {
         }
         runner.isPaused = isPaused
         runner.dateOffset = dateOffset
+        runner.speed = speed
         self.runner = runner
         runner.restart()
     }
@@ -41,6 +49,11 @@ public final class JohnnyView: UIView {
 
     public var isPaused = false {
         didSet { runner?.isPaused = isPaused }
+    }
+
+    /// 1 is the original's speed.
+    public var speed = 1.0 {
+        didSet { runner?.speed = speed }
     }
 
     public var isMuted = false {

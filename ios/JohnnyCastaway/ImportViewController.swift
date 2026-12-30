@@ -10,6 +10,7 @@ import JohnnyKit
 final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
     private let importer: AssetImporter
     private let isWelcome: Bool
+    private let isForSound: Bool
     private let notice: String?
     private let onImported: (InstalledAssets) -> Void
 
@@ -24,10 +25,11 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
     private var iconSize: NSLayoutConstraint!
 
     /// `notice` explains why the files are asked for again.
-    init(importer: AssetImporter, isWelcome: Bool, notice: String? = nil,
+    init(importer: AssetImporter, isWelcome: Bool, isForSound: Bool = false, notice: String? = nil,
          onImported: @escaping (InstalledAssets) -> Void) {
         self.importer = importer
         self.isWelcome = isWelcome
+        self.isForSound = isForSound
         self.notice = notice
         self.onImported = onImported
         super.init(nibName: nil, bundle: nil)
@@ -91,13 +93,17 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         icon.heightAnchor.constraint(equalTo: icon.widthAnchor).isActive = true
 
         let heading = label(
-            isWelcome ? "Welcome to Castaway" : "Change the game files",
+            isWelcome ? "Welcome to Castaway" : isForSound ? "Add sound" : "Change the game files",
             .title1, .white, bold: true)
         heading.accessibilityTraits.insert(.header)
         let body = label(
             isWelcome
                 ? "Johnny needs two files from the original 1992 screensaver, "
-                    + "RESOURCE.MAP and RESOURCE.001. Choose them, their folder or a zip."
+                    + "RESOURCE.MAP and RESOURCE.001. Choose them, their folder or a zip. "
+                    + "For sound, include the sound files too."
+                : isForSound
+                ? "RESOURCE.MAP and RESOURCE.001 hold no sound. It comes from separate files, "
+                    + "sound0.wav to sound24.wav. Choose them, their folder or a zip."
                 : "Choose a new RESOURCE.MAP and RESOURCE.001, or add the sound files.",
             .body, .secondaryLabel)
 
