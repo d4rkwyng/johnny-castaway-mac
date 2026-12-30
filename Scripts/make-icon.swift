@@ -2,8 +2,8 @@
 //
 //  Johnny Castaway for macOS — app icon generator
 //
-//  Draws an original cartoon desert island (no Sierra/Dynamix artwork —
-//  game assets must never ship with the repo) and emits an .icns.
+//  Draws an original cartoon of the island at night (no Sierra/Dynamix
+//  artwork — game assets must never ship with the repo) and emits an .icns.
 //
 //  usage: swift Scripts/make-icon.swift <output.icns> [--preview <png>]
 //         swift Scripts/make-icon.swift --ios <Assets.xcassets>
@@ -16,58 +16,103 @@ import UniformTypeIdentifiers
 
 func rgb(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
     CGColor(
-        red: CGFloat((hex >> 16) & 0xFF) / 255,
+        srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
         green: CGFloat((hex >> 8) & 0xFF) / 255,
         blue: CGFloat(hex & 0xFF) / 255,
         alpha: alpha)
 }
 
-func verticalGradient(_ ctx: CGContext, in rect: CGRect, top: CGColor, bottom: CGColor) {
+/// Fills `rect` with a gradient that runs from its minY to its maxY.
+func verticalGradient(_ ctx: CGContext, in rect: CGRect, from: UInt32, to: UInt32) {
     let gradient = CGGradient(
         colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
-        colors: [top, bottom] as CFArray, locations: [0, 1])!
+        colors: [rgb(from), rgb(to)] as CFArray, locations: [0, 1])!
     ctx.saveGState()
     ctx.clip(to: rect)
     ctx.drawLinearGradient(
         gradient,
-        start: CGPoint(x: rect.midX, y: rect.maxY),
-        end: CGPoint(x: rect.midX, y: rect.minY),
+        start: CGPoint(x: rect.midX, y: rect.minY),
+        end: CGPoint(x: rect.midX, y: rect.maxY),
         options: [])
     ctx.restoreGState()
 }
 
-func fillCircle(_ ctx: CGContext, center: CGPoint, radius: CGFloat, color: CGColor) {
-    ctx.setFillColor(color)
-    ctx.fillEllipse(in: CGRect(
-        x: center.x - radius, y: center.y - radius,
-        width: radius * 2, height: radius * 2))
+func fillCircle(_ ctx: CGContext, _ x: CGFloat, _ y: CGFloat, _ radius: CGFloat, _ hex: UInt32) {
+    ctx.setFillColor(rgb(hex))
+    ctx.fillEllipse(in: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2))
 }
 
-func fillCapsule(_ ctx: CGContext, _ rect: CGRect, color: CGColor) {
-    let r = min(rect.width, rect.height) / 2
-    ctx.setFillColor(color)
-    ctx.addPath(CGPath(roundedRect: rect, cornerWidth: r, cornerHeight: r, transform: nil))
+func fill(_ ctx: CGContext, _ path: CGPath, _ hex: UInt32) {
+    ctx.setFillColor(rgb(hex))
+    ctx.addPath(path)
     ctx.fillPath()
 }
 
-/// One palm leaf: a lens shape from the crown to a drooping tip.
-func frond(_ ctx: CGContext, from p: CGPoint, angle degrees: CGFloat,
-           length: CGFloat, color: CGColor) {
-    let a = degrees * .pi / 180
-    var tip = CGPoint(x: p.x + cos(a) * length, y: p.y + sin(a) * length * 0.85)
-    tip.y -= length * 0.18
-    let mid = CGPoint(x: (p.x + tip.x) / 2, y: (p.y + tip.y) / 2)
-    let dx = tip.x - p.x, dy = tip.y - p.y
-    let len = max(sqrt(dx * dx + dy * dy), 1)
-    let nx = -dy / len, ny = dx / len
-    let bulge = length * 0.26
-    ctx.setFillColor(color)
-    ctx.move(to: p)
-    ctx.addQuadCurve(
-        to: tip, control: CGPoint(x: mid.x + nx * bulge, y: mid.y + ny * bulge))
-    ctx.addQuadCurve(
-        to: p, control: CGPoint(x: mid.x - nx * bulge * 0.3, y: mid.y - ny * bulge * 0.3))
+func fill(_ ctx: CGContext, _ points: [CGPoint], _ hex: UInt32) {
+    ctx.setFillColor(rgb(hex))
+    ctx.addLines(between: points)
+    ctx.closePath()
     ctx.fillPath()
+}
+
+/// A closed shape: a start point, then cubic curves (6 numbers each) or
+/// straight lines (2 numbers each).
+func shape(_ x: CGFloat, _ y: CGFloat, _ segments: [[CGFloat]]) -> CGPath {
+    let path = CGMutablePath()
+    path.move(to: CGPoint(x: x, y: y))
+    for s in segments {
+        if s.count == 2 {
+            path.addLine(to: CGPoint(x: s[0], y: s[1]))
+        } else {
+            path.addCurve(
+                to: CGPoint(x: s[4], y: s[5]),
+                control1: CGPoint(x: s[0], y: s[1]), control2: CGPoint(x: s[2], y: s[3]))
+        }
+    }
+    path.closeSubpath()
+    return path
+}
+
+/// A quadratic curve that leaves and the trunk are built around.
+struct Spine {
+    var a: CGPoint, b: CGPoint, c: CGPoint
+
+    func point(_ t: CGFloat) -> CGPoint {
+        let u = 1 - t
+        return CGPoint(
+            x: u * u * a.x + 2 * u * t * b.x + t * t * c.x,
+            y: u * u * a.y + 2 * u * t * b.y + t * t * c.y)
+    }
+
+    /// The point at `t`, moved `distance` at right angles to the curve.
+    func offset(_ t: CGFloat, by distance: CGFloat) -> CGPoint {
+        let dx = 2 * (1 - t) * (b.x - a.x) + 2 * t * (c.x - b.x)
+        let dy = 2 * (1 - t) * (b.y - a.y) + 2 * t * (c.y - b.y)
+        let length = max(hypot(dx, dy), 0.001)
+        let p = point(t)
+        return CGPoint(x: p.x - dy / length * distance, y: p.y + dx / length * distance)
+    }
+}
+
+/// One palm leaf: a lit upper half, a shaded lower half with a notched
+/// edge, and a rib that thins out toward the tip.
+func leaf(_ ctx: CGContext, _ spine: Spine, width: CGFloat,
+          light: UInt32, dark: UInt32, rib: UInt32) {
+    let side: CGFloat = spine.c.x >= spine.a.x ? 1 : -1
+    let steps = (0...80).map { CGFloat($0) / 80 }
+    func bulge(_ t: CGFloat) -> CGFloat {
+        pow(max(0, sin(.pi * pow(min(1, t * 0.93 + 0.07), 0.8))), 0.75) * width
+    }
+    let middle = steps.reversed().map { spine.point($0) }
+    let upper = steps.map { spine.offset($0, by: -side * bulge($0) * 0.72) }
+    let lower = steps.map { t -> CGPoint in
+        let notch = t > 0.12 ? 0.3 * (1 - (t * 6).truncatingRemainder(dividingBy: 1)) : 0
+        return spine.offset(t, by: side * bulge(t) * (1 - notch))
+    }
+    fill(ctx, upper + middle, light)
+    fill(ctx, lower + middle, dark)
+    fill(ctx, steps.map { spine.offset($0, by: 6 * (1 - $0) + 1.5) }
+        + steps.reversed().map { spine.offset($0, by: -6 * (1 - $0) - 1.5) }, rib)
 }
 
 /// The macOS app-icon squircle: a rounded rect whose corners are n=3
@@ -129,67 +174,162 @@ func drawIcon(_ ctx: CGContext, pixels: Int, fullBleed: Bool = false) {
         ctx.clip()
     }
 
-    let horizon: CGFloat = 430
+    // The scene is drawn in 1024x1024 with y pointing down, scaled to the plate.
+    ctx.translateBy(x: plate.minX, y: plate.maxY)
+    ctx.scaleBy(x: plate.width / 1024, y: -plate.height / 1024)
+    drawSky(ctx)
+    ctx.translateBy(x: -8, y: 14)
+    drawIsland(ctx)
+    drawPalm(ctx)
+}
 
-    // Sky and sea — fill the whole plate so the silhouette is exactly
-    // the squircle (gaps would re-trigger the legacy treatment).
-    verticalGradient(
-        ctx, in: CGRect(x: plate.minX, y: horizon,
-                        width: plate.width, height: plate.maxY - horizon),
-        top: rgb(0x6FC4EE), bottom: rgb(0xC4EAF8))
-    verticalGradient(
-        ctx, in: CGRect(x: plate.minX, y: plate.minY,
-                        width: plate.width, height: horizon - plate.minY),
-        top: rgb(0x3FA8CF), bottom: rgb(0x1D6FA3))
+/// Night sky, moon and dark sea. Fills the whole square so the silhouette
+/// is exactly the squircle (gaps would re-trigger the legacy treatment).
+func drawSky(_ ctx: CGContext) {
+    verticalGradient(ctx, in: CGRect(x: 0, y: 0, width: 1024, height: 520),
+                     from: 0x0B0F86, to: 0x2230D8)
+    verticalGradient(ctx, in: CGRect(x: 0, y: 500, width: 1024, height: 524),
+                     from: 0x0E1C8C, to: 0x060B4A)
 
-    // Sun with a soft glow
-    fillCircle(ctx, center: CGPoint(x: 740, y: 730), radius: 130, color: rgb(0xFFE9A8, 0.35))
-    fillCircle(ctx, center: CGPoint(x: 740, y: 730), radius: 80, color: rgb(0xFFD45E))
-
-    // Cloud
-    fillCapsule(ctx, CGRect(x: 210, y: 760, width: 180, height: 50), color: rgb(0xFFFFFF, 0.9))
-    fillCircle(ctx, center: CGPoint(x: 270, y: 808), radius: 36, color: rgb(0xFFFFFF, 0.9))
-    fillCircle(ctx, center: CGPoint(x: 325, y: 802), radius: 28, color: rgb(0xFFFFFF, 0.9))
-
-    // Sailboat on the horizon — rescue is always almost in sight
-    ctx.setFillColor(rgb(0xFFFFFF))
-    ctx.move(to: CGPoint(x: 806, y: 448))
-    ctx.addLine(to: CGPoint(x: 806, y: 516))
-    ctx.addLine(to: CGPoint(x: 762, y: 448))
-    ctx.closePath()
-    ctx.fillPath()
-    fillCapsule(ctx, CGRect(x: 752, y: 430, width: 76, height: 18), color: rgb(0x7A3B2E))
-
-    // Waves
-    fillCapsule(ctx, CGRect(x: 250, y: 330, width: 95, height: 9), color: rgb(0xFFFFFF, 0.35))
-    fillCapsule(ctx, CGRect(x: 600, y: 285, width: 75, height: 9), color: rgb(0xFFFFFF, 0.35))
-    fillCapsule(ctx, CGRect(x: 400, y: 215, width: 115, height: 9), color: rgb(0xFFFFFF, 0.35))
-
-    // The island: shaded underside, then dry sand
-    ctx.setFillColor(rgb(0xD9B97E))
-    ctx.fillEllipse(in: CGRect(x: 262, y: 312, width: 500, height: 152))
-    ctx.setFillColor(rgb(0xF2DEA7))
-    ctx.fillEllipse(in: CGRect(x: 262, y: 326, width: 500, height: 152))
-
-    // Palm trunk, bending left, wider at the base
-    ctx.setFillColor(rgb(0x8C5A2E))
-    ctx.move(to: CGPoint(x: 528, y: 415))
-    ctx.addQuadCurve(to: CGPoint(x: 435, y: 762), control: CGPoint(x: 468, y: 580))
-    ctx.addLine(to: CGPoint(x: 470, y: 778))
-    ctx.addQuadCurve(to: CGPoint(x: 596, y: 418), control: CGPoint(x: 512, y: 590))
-    ctx.closePath()
-    ctx.fillPath()
-
-    // Fronds
-    let crown = CGPoint(x: 452, y: 768)
-    for (i, angle) in [170, 135, 100, 65, 30, 4].enumerated() {
-        frond(ctx, from: crown, angle: CGFloat(angle), length: 250,
-              color: rgb(i.isMultiple(of: 2) ? 0x2E9E4F : 0x23874B))
+    fillCircle(ctx, 176, 168, 92, 0xF6F7FF)
+    for (x, y, r) in [(146, 146, 22), (200, 192, 28), (206, 128, 12), (136, 206, 13)]
+        as [(CGFloat, CGFloat, CGFloat)] {
+        fillCircle(ctx, x, y, r, 0xCDD3EC)
     }
 
+    // Four-pointed stars
+    for (x, y, r) in [(150, 440, 7), (60, 320, 8), (880, 120, 13), (690, 70, 8),
+                      (945, 330, 9), (330, 60, 7)] as [(CGFloat, CGFloat, CGFloat)] {
+        let center = CGPoint(x: x, y: y)
+        let star = CGMutablePath()
+        star.move(to: CGPoint(x: x, y: y - 2 * r))
+        star.addQuadCurve(to: CGPoint(x: x + 2 * r, y: y), control: center)
+        star.addQuadCurve(to: CGPoint(x: x, y: y + 2 * r), control: center)
+        star.addQuadCurve(to: CGPoint(x: x - 2 * r, y: y), control: center)
+        star.addQuadCurve(to: CGPoint(x: x, y: y - 2 * r), control: center)
+        fill(ctx, star, 0xFFFFFF)
+        fillCircle(ctx, x, y, r / 2, 0xFFFFFF)
+    }
+
+    // Moonlight on the water, wider as it gets closer
+    for (y, x) in [
+        (514, 164), (540, 159), (566, 171), (592, 161), (618, 157), (644, 172),
+        (670, 194), (696, 189), (722, 188), (748, 164), (930, 190), (956, 189),
+        (982, 189), (1008, 163)
+    ] as [(CGFloat, CGFloat)] {
+        let half = 50 + (y - 500) * 0.24
+        let bulge = 11 + (y - 500) * 0.012
+        let glint = CGMutablePath()
+        glint.move(to: CGPoint(x: x - half, y: y))
+        glint.addQuadCurve(to: CGPoint(x: x + half, y: y), control: CGPoint(x: x, y: y - bulge))
+        glint.addQuadCurve(to: CGPoint(x: x - half, y: y), control: CGPoint(x: x, y: y + bulge))
+        fill(ctx, glint, 0xE9EEFF)
+    }
+}
+
+/// The sand, with two rings of foam around it.
+func drawIsland(_ ctx: CGContext) {
+    let water = shape(84, 836, [
+        [84, 790, 220, 772, 330, 764], [800, 764],
+        [900, 776, 952, 800, 952, 838], [952, 896, 780, 928, 540, 928],
+        [280, 928, 84, 900, 84, 836]])
+    for (width, color) in [(93, 0xDCE8FF), (67, 0x1430B4), (29, 0xDCE8FF), (3, 0x1430B4)]
+        as [(CGFloat, UInt32)] {
+        ctx.setStrokeColor(rgb(color))
+        ctx.setLineWidth(width)
+        ctx.addPath(water)
+        ctx.strokePath()
+        fill(ctx, water, 0x1430B4)
+    }
+
+    let sand = shape(112, 812, [
+        [130, 770, 210, 752, 290, 728], [370, 700, 440, 664, 585, 662],
+        [735, 660, 800, 706, 858, 756], [896, 786, 930, 800, 926, 826],
+        [916, 872, 760, 902, 560, 904], [360, 906, 130, 890, 112, 812]])
+    ctx.saveGState()
+    ctx.addPath(sand)
+    ctx.clip()
+    ctx.setFillColor(rgb(0xFBE84A))
+    ctx.fill(CGRect(x: 100, y: 650, width: 840, height: 270))
+    fill(ctx, shape(100, 812, [  // shaded side
+        [240, 800, 330, 838, 470, 846], [660, 858, 800, 838, 940, 800],
+        [940, 920], [100, 920]]), 0xD9B92C)
+    fill(ctx, shape(100, 838, [
+        [240, 826, 330, 872, 470, 878], [660, 886, 800, 872, 940, 832],
+        [940, 940], [100, 940]]), 0xA88A20)
+    fill(ctx, shape(640, 716, [  // bright patch
+        [720, 700, 800, 728, 828, 764], [800, 790, 700, 782, 664, 762],
+        [640, 748, 620, 730, 640, 716]]), 0xFFFBC4)
+    fill(ctx, shape(590, 728, [  // the palm's shadow
+        [540, 712, 470, 716, 408, 738], [440, 742, 420, 756, 396, 768],
+        [450, 764, 460, 774, 456, 792], [500, 772, 530, 776, 560, 790],
+        [566, 772, 600, 770, 650, 776], [628, 760, 640, 752, 668, 742],
+        [640, 730, 620, 730, 590, 728]]), 0xC3A02A)
+    ctx.restoreGState()
+}
+
+func drawPalm(_ ctx: CGContext) {
+    // Trunk: three tones across, dark rings up its length
+    let trunk = Spine(a: CGPoint(x: 590, y: 742), b: CGPoint(x: 592, y: 520),
+                      c: CGPoint(x: 548, y: 300))
+    let steps = (0...60).map { CGFloat($0) / 60 }
+    func edge(_ position: CGFloat) -> [CGPoint] {
+        steps.map { t in
+            let half = 50 - 20 * t + (t < 0.1 ? 18 * (1 - t / 0.1) : 0)
+            let p = trunk.point(t)
+            return CGPoint(x: p.x + half * position, y: p.y)
+        }
+    }
+    fill(ctx, edge(-1) + edge(1).reversed(), 0xE8524A)
+    fill(ctx, edge(0.25) + edge(1).reversed(), 0xB52A33)
+    fill(ctx, edge(-1) + edge(-0.45).reversed(), 0xFF9C86)
+    ctx.setStrokeColor(rgb(0x7A1522))
+    for i in 1...10 {
+        let t = CGFloat(i) / 11
+        let p = trunk.point(t)
+        let half = 53 - 20 * t
+        ctx.setLineWidth(9 - 3 * t)
+        ctx.move(to: CGPoint(x: p.x - half, y: p.y - 8))
+        ctx.addQuadCurve(to: CGPoint(x: p.x + half, y: p.y - 8),
+                         control: CGPoint(x: p.x, y: p.y + 20))
+        ctx.strokePath()
+    }
+
+    // Crown, tipped slightly to the left
+    let crown = CGPoint(x: 548, y: 262)
+    ctx.saveGState()
+    ctx.translateBy(x: crown.x, y: crown.y)
+    ctx.rotate(by: -3 * .pi / 180)
+    let heart = CGMutablePath()
+    heart.move(to: CGPoint(x: -70, y: 60))
+    heart.addQuadCurve(to: CGPoint(x: 0, y: -50), control: CGPoint(x: -60, y: -50))
+    heart.addQuadCurve(to: CGPoint(x: 76, y: 66), control: CGPoint(x: 60, y: -50))
+    heart.addQuadCurve(to: CGPoint(x: -70, y: 60), control: CGPoint(x: 0, y: 20))
+    fill(ctx, heart, 0x0B6326)
+
+    let tones: [(light: UInt32, dark: UInt32, rib: UInt32)] = [
+        (0x5BEB3C, 0x1FB52B, 0xF3F65A), (0x35C936, 0x12902B, 0xA5EE48),
+        (0x138A30, 0x0B6326, 0x2FB53A)]
+    // Back to front: tip, bend, width, tone
+    let leaves: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, Int)] = [
+        (-215, 165, -190, -55, 58, 1), (215, 170, 195, -50, 58, 1),
+        (-90, 215, -120, 40, 54, 2), (120, 215, 130, 40, 54, 2),
+        (-375, 70, -215, -190, 88, 0), (375, 85, 225, -190, 88, 0),
+        (-250, 190, -200, -150, 84, 1), (255, 200, 215, -150, 84, 1),
+        (-120, 130, -125, -120, 62, 1), (165, 150, 150, -135, 66, 0),
+        (28, 95, 8, -20, 40, 0)]
+    for (tipX, tipY, bendX, bendY, width, tone) in leaves {
+        leaf(ctx, Spine(a: CGPoint(x: 0, y: -45), b: CGPoint(x: bendX, y: bendY),
+                        c: CGPoint(x: tipX, y: tipY)),
+             width: width, light: tones[tone].light, dark: tones[tone].dark, rib: tones[tone].rib)
+    }
+    ctx.restoreGState()
+
     // Coconuts
-    fillCircle(ctx, center: CGPoint(x: 442, y: 752), radius: 21, color: rgb(0x6F4427))
-    fillCircle(ctx, center: CGPoint(x: 480, y: 746), radius: 21, color: rgb(0x5E371F))
+    for (x, y) in [(520, 318), (580, 322)] as [(CGFloat, CGFloat)] {
+        fillCircle(ctx, x, y, 30, 0x8F1622)
+        fillCircle(ctx, x - 5, y - 6, 21.6, 0xD83A3A)
+    }
 }
 
 func renderPNG(pixels: Int, to url: URL, fullBleed: Bool = false) throws {
