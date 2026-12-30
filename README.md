@@ -115,6 +115,7 @@ Johnny does his thing in a window. Press **H** for the key reference:
 | − / + | step speed down / up (0.25×–50×) |
 | M | toggle 50× max speed |
 | D | skip to the next story day (1–11) |
+| Shift-D | go back to the previous story day |
 | T | set date & time (preview holidays / night) |
 | C | change the look of the picture |
 | F | toggle fullscreen |
@@ -158,8 +159,8 @@ On first run it asks for the [original screensaver](#you-must-supply-the-origina
 Choose its installer, its files, the folder they are in, or a zip, from the
 Files app. If [sound](#sound) is missing, add it later with the speaker button.
 The app follows the device's silent mode. AirDrop and iCloud Drive both work for getting
-them there. Tap the picture for the controls: pause, fast-forward (2×, 5×, 10×), sound,
-next story day, holidays and night, looks,
+them there. Tap the picture for the controls: previous and next story day, pause,
+fast-forward (2×, 5×, 10×), sound, holidays and night, any date from a calendar, looks,
 and changing the game files.
 
 `Scripts/ios-ui-tests.sh "iPhone 17" Assets` runs the UI tests in a simulator.

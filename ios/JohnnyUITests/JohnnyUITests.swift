@@ -249,6 +249,39 @@ final class JohnnyUITests: XCTestCase {
         snap("no-sound")
     }
 
+    func testPretendingAnyDate() throws {
+        try launchPlaying()
+        func openCalendar() {
+            showControls()
+            app.buttons["More"].tap()
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pretend'")).firstMatch.tap()
+            let choose = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose a Date'")).firstMatch
+            XCTAssertTrue(choose.waitForExistence(timeout: 5), app.debugDescription)
+            choose.tap()
+            XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+            sleep(1)
+        }
+        let pretending = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' · '")).firstMatch
+
+        openCalendar()
+        XCTAssertFalse(app.buttons["Use the Real Date"].exists)
+        snap("calendar")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.datePickers.firstMatch.waitForNonExistence(timeout: 5))
+        showControls()
+        XCTAssertTrue(pretending.waitForExistence(timeout: 3), app.debugDescription)
+        snap("pretending")
+
+        openCalendar()
+        let real = app.buttons["Use the Real Date"]
+        for _ in 0..<4 where !real.isHittable { app.swipeUp() }
+        snap("calendar-pretending")
+        real.tap()
+        XCTAssertTrue(app.datePickers.firstMatch.waitForNonExistence(timeout: 5))
+        showControls()
+        XCTAssertFalse(pretending.exists)
+    }
+
     func testPlayerControls() throws {
         try launchPlaying()
         sleep(8)
@@ -274,11 +307,22 @@ final class JohnnyUITests: XCTestCase {
         app.buttons["More"].tap()
         XCTAssertTrue(app.buttons["Start Story Over"].waitForExistence(timeout: 5))
         snap("menu")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Skip to Next Day'")).firstMatch.tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+        XCTAssertTrue(app.buttons["Start Story Over"].waitForNonExistence(timeout: 5))
+
+        // Changing the day also ends the pause.
+        showControls()
+        XCTAssertTrue(app.staticTexts["Day 1 of 11"].exists)
+        app.buttons["Skip to next day"].tap()
+        XCTAssertTrue(app.staticTexts["Day 2 of 11"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
+        snap("day-2")
+        app.buttons["Go back a day"].tap()
+        XCTAssertTrue(app.staticTexts["Day 1 of 11"].waitForExistence(timeout: 3))
 
         XCUIDevice.shared.orientation = .landscapeLeft
-        sleep(3)
+        // The bar would go in the middle of the next step.
+        XCTAssertTrue(app.buttons["More"].waitForNonExistence(timeout: 12))
         snap("player-landscape")
         showControls()
         app.buttons["More"].tap()

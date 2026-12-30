@@ -249,6 +249,7 @@ final class HelpOverlay: NSVisualEffectView {
             ("- or +", "step speed down / up (0.25×–50×)"),
             ("M", "toggle 50× max speed"),
             ("D", "skip to the next story day (1–11)"),
+            ("Shift-D", "go back to the previous story day"),
             ("T", "set date & time (holidays, night)"),
             ("C", "change the look of the picture"),
             ("F", "toggle fullscreen"),
@@ -289,19 +290,30 @@ final class HelpOverlay: NSVisualEffectView {
 
 // MARK: - Date override prompt
 
-/// Accessory for the T-key alert: a date picker with holiday presets.
+/// Accessory for the T-key alert: a calendar and clock with holiday presets.
 final class DateOverrideAccessory: NSView {
     let picker = NSDatePicker()
+    /// The same date to type in, for a year that is far away.
+    private let field = NSDatePicker()
     private let presets = NSPopUpButton()
     private var presetDates: [Date?] = [nil]
 
     init(initial: Date) {
         super.init(frame: .zero)
 
-        picker.datePickerStyle = .textFieldAndStepper
+        picker.datePickerStyle = .clockAndCalendar
         picker.datePickerElements = [.yearMonthDay, .hourMinute]
         picker.dateValue = initial
         picker.sizeToFit()
+        field.datePickerStyle = .textFieldAndStepper
+        field.datePickerElements = picker.datePickerElements
+        field.dateValue = initial
+        field.sizeToFit()
+        field.frame.size.width += 8  // "PM" touches the edge otherwise
+        for one in [picker, field] {
+            one.target = self
+            one.action = #selector(datePicked(_:))
+        }
 
         let calendar = Calendar(identifier: .gregorian)
         let year = calendar.component(.year, from: Date())
@@ -327,12 +339,13 @@ final class DateOverrideAccessory: NSView {
         presets.action = #selector(presetPicked(_:))
         presets.sizeToFit()
 
-        let height = max(picker.frame.height, presets.frame.height)
-        picker.frame.origin = NSPoint(x: 0, y: (height - picker.frame.height) / 2)
-        presets.frame.origin = NSPoint(
-            x: picker.frame.maxX + 8, y: (height - presets.frame.height) / 2)
-        frame = NSRect(x: 0, y: 0, width: presets.frame.maxX, height: height)
+        presets.frame.origin = .zero
+        field.frame.origin = NSPoint(x: 0, y: presets.frame.maxY + 8)
+        picker.frame.origin = NSPoint(x: 0, y: field.frame.maxY + 8)
+        frame = NSRect(
+            x: 0, y: 0, width: max(picker.frame.width, field.frame.width, presets.frame.width), height: picker.frame.maxY)
         addSubview(picker)
+        addSubview(field)
         addSubview(presets)
     }
 
@@ -341,7 +354,13 @@ final class DateOverrideAccessory: NSView {
     @objc private func presetPicked(_ sender: NSPopUpButton) {
         if let date = presetDates[sender.indexOfSelectedItem] {
             picker.dateValue = date
+            field.dateValue = date
         }
+    }
+
+    @objc private func datePicked(_ sender: NSDatePicker) {
+        picker.dateValue = sender.dateValue
+        field.dateValue = sender.dateValue
     }
 }
 
@@ -514,6 +533,8 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         switch item.action {
         case #selector(showGameFiles): return gameFiles != nil
         case #selector(browseForAssets): return !isImporting
+        case #selector(showNextDay), #selector(showPreviousDay), #selector(promptDateOverride):
+            return runner != nil && scene == nil
         case #selector(chooseLook):
             item.state = item.representedObject as? String == frameView.screen.look.rawValue ? .on : .off
             return true
@@ -598,7 +619,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             stepSpeed(by: 1)
             return nil
         case "d":
-            skipToNextDay()
+            changeDay(back: event.modifierFlags.contains(.shift))
             return nil
         case "t":
             promptDateOverride()
@@ -660,18 +681,22 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         helpOverlay = overlay
     }
 
-    /// D key: advance Johnny's story to the next day (wraps 11 → 1) and
-    /// restart the loop so the island reflects it immediately.
-    func skipToNextDay() {
+    /// D and Shift-D: move Johnny's story to the next or the previous day
+    /// (days 11 and 1 are neighbors) and restart the loop so the island
+    /// reflects it immediately.
+    func changeDay(back: Bool) {
         guard scene == nil else { return }
 
-        story.skipToNextDay()
+        if back { story.goBackADay() } else { story.skipToNextDay() }
         restart()
     }
 
+    @objc func showNextDay() { changeDay(back: false) }
+    @objc func showPreviousDay() { changeDay(back: true) }
+
     /// T key: run the island on a different date and time — see the
     /// holidays and night scenes without waiting for the real calendar.
-    func promptDateOverride() {
+    @objc func promptDateOverride() {
         guard scene == nil else { return }
 
         let alert = NSAlert()
@@ -804,6 +829,13 @@ func buildMainMenu() -> NSMenu {
         item.toolTip = look.summary
         viewMenu.addItem(item)
     }
+    viewMenu.addItem(.separator())
+    viewMenu.addItem(NSMenuItem(
+        title: "Next Story Day", action: #selector(DemoAppDelegate.showNextDay), keyEquivalent: ""))
+    viewMenu.addItem(NSMenuItem(
+        title: "Previous Story Day", action: #selector(DemoAppDelegate.showPreviousDay), keyEquivalent: ""))
+    viewMenu.addItem(NSMenuItem(
+        title: "Set Date & Time…", action: #selector(DemoAppDelegate.promptDateOverride), keyEquivalent: ""))
 
     let windowItem = NSMenuItem()
     main.addItem(windowItem)

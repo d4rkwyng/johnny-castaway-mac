@@ -16,6 +16,11 @@ final class PlayerViewController: UIViewController {
 
     private let bar = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
     private let hint = UILabel()
+    /// Above the bar, so that changing the day shows at once.
+    private let dayLabel = UILabel()
+    private let dayPill = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
+    private var previousDayButton: UIButton!
+    private var nextDayButton: UIButton!
     private var pauseButton: UIButton!
     private var speedButton: UIButton!
     private var soundButton: UIButton!
@@ -24,7 +29,8 @@ final class PlayerViewController: UIViewController {
 
     private var userPaused = false
     private var isActive = true
-    private var preview = Preview.none
+    /// Nil for a date from the calendar.
+    private var preview: Preview? = Preview.none
 
     /// What the fast-forward button goes through, some of the Mac's steps.
     private static let speeds: [Double] = [1, 2, 5, 10]
@@ -129,6 +135,9 @@ final class PlayerViewController: UIViewController {
         pauseButton.configuration?.image = UIImage(systemName: userPaused ? "play.fill" : "pause.fill")
         pauseButton.accessibilityLabel = userPaused ? "Play" : "Pause"
 
+        dayLabel.text = "Day \(johnny.storyDay) of \(StoryKeeper.dayCount)"
+            + (johnny.dateOffset == nil ? "" : " · \(pretendDateText)")
+
         let isFast = johnny.speed != 1
         let speed = "\(Int(johnny.speed))×"
         speedButton.configuration?.attributedTitle = isFast
@@ -157,7 +166,10 @@ final class PlayerViewController: UIViewController {
             config.baseForegroundColor = .white
             b.configuration = config
             b.accessibilityLabel = label
-            b.widthAnchor.constraint(equalToConstant: 60).isActive = true
+            // Narrower when the window is: six of these don't fit everywhere.
+            let width = b.widthAnchor.constraint(equalToConstant: 60)
+            width.priority = .defaultHigh
+            width.isActive = true
             b.heightAnchor.constraint(equalToConstant: 52).isActive = true
         }
         pauseButton = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in
@@ -167,6 +179,14 @@ final class PlayerViewController: UIViewController {
             self.scheduleHide()
         })
         setUp(pauseButton, "pause.fill", "Pause")
+        previousDayButton = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in
+            self?.replay { $0.goBackADay() }
+        })
+        setUp(previousDayButton, "backward.end.fill", "Go back a day")
+        nextDayButton = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in
+            self?.replay { $0.skipToNextDay() }
+        })
+        setUp(nextDayButton, "forward.end.fill", "Skip to next day")
         speedButton = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in
             guard let self else { return }
             let next = Self.speeds.firstIndex(of: self.johnny.speed).map { $0 + 1 } ?? 0
@@ -203,7 +223,10 @@ final class PlayerViewController: UIViewController {
             UIDeferredMenuElement.uncached { [weak self] done in done(self?.menuItems() ?? []) },
         ])
 
-        let stack = UIStackView(arrangedSubviews: [pauseButton, speedButton, soundButton, menuButton])
+        let stack = UIStackView(arrangedSubviews: [
+            previousDayButton, pauseButton, speedButton, nextDayButton, soundButton, menuButton,
+        ])
+        stack.distribution = .fillEqually
         stack.translatesAutoresizingMaskIntoConstraints = false
         bar.contentView.addSubview(stack)
         bar.layer.cornerRadius = 26
@@ -225,6 +248,19 @@ final class PlayerViewController: UIViewController {
         hint.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(hint)
 
+        dayLabel.font = .preferredFont(forTextStyle: .callout)
+        dayLabel.adjustsFontForContentSizeCategory = true
+        dayLabel.textColor = .white
+        dayLabel.translatesAutoresizingMaskIntoConstraints = false
+        dayPill.contentView.addSubview(dayLabel)
+        dayPill.layer.cornerRadius = 14
+        dayPill.layer.cornerCurve = .continuous
+        dayPill.clipsToBounds = true
+        dayPill.alpha = 0
+        dayPill.isHidden = true
+        dayPill.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(dayPill)
+
         let safe = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: bar.contentView.topAnchor),
@@ -232,6 +268,14 @@ final class PlayerViewController: UIViewController {
             stack.leadingAnchor.constraint(equalTo: bar.contentView.leadingAnchor, constant: 8),
             stack.trailingAnchor.constraint(equalTo: bar.contentView.trailingAnchor, constant: -8),
             bar.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            bar.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor, constant: 8),
+            dayLabel.topAnchor.constraint(equalTo: dayPill.contentView.topAnchor, constant: 4),
+            dayLabel.bottomAnchor.constraint(equalTo: dayPill.contentView.bottomAnchor, constant: -4),
+            dayLabel.leadingAnchor.constraint(equalTo: dayPill.contentView.leadingAnchor, constant: 12),
+            dayLabel.trailingAnchor.constraint(equalTo: dayPill.contentView.trailingAnchor, constant: -12),
+            dayPill.centerXAnchor.constraint(equalTo: bar.centerXAnchor),
+            dayPill.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -8),
+            dayPill.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor, constant: 8),
             bar.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -16),
             hint.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
             hint.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -24),
@@ -239,21 +283,20 @@ final class PlayerViewController: UIViewController {
     }
 
     private func menuItems() -> [UIMenuElement] {
-        let nextDay = UIAction(
-            title: "Skip to Next Day", subtitle: "Day \(johnny.storyDay) of 11",
-            image: UIImage(systemName: "forward.end")
-        ) { [weak self] _ in self?.replay { $0.skipToNextDay() } }
         let startOver = UIAction(
             title: "Start Story Over", image: UIImage(systemName: "arrow.counterclockwise")
         ) { [weak self] _ in self?.replay { $0.restartStory() } }
         let dates = UIMenu(
             title: "Pretend It's…", image: UIImage(systemName: "calendar"),
-            children: Preview.allCases.map { option in
+            children: [UIMenu(options: .displayInline, children: Preview.allCases.map { option in
                 UIAction(title: option.title, state: option == preview ? .on : .off) { [weak self] _ in
                     self?.preview = option
                     self?.replay { $0.dateOffset = option.offset }
                 }
-            })
+            }), UIAction(
+                title: "Choose a Date…", subtitle: preview == nil ? pretendDateText : nil,
+                state: preview == nil ? .on : .off
+            ) { [weak self] _ in self?.chooseDate() }])
         let looks = UIMenu(
             title: "Look", subtitle: johnny.look.title, image: UIImage(systemName: "paintpalette"),
             children: PictureLook.available.map { look in
@@ -270,7 +313,7 @@ final class PlayerViewController: UIViewController {
             title: "About", image: UIImage(systemName: "info.circle")
         ) { [weak self] _ in self?.showAbout() }
         return [
-            UIMenu(options: .displayInline, children: [nextDay, startOver, dates]),
+            UIMenu(options: .displayInline, children: [startOver, dates]),
             UIMenu(options: .displayInline, children: [looks]),
             UIMenu(options: .displayInline, children: [files, about]),
         ]
@@ -280,8 +323,8 @@ final class PlayerViewController: UIViewController {
     /// otherwise nothing would seem to happen.
     private func replay(_ change: (JohnnyView) -> Void) {
         userPaused = false
-        refresh()
         change(johnny)
+        refresh()
         scheduleHide()
     }
 
@@ -292,11 +335,19 @@ final class PlayerViewController: UIViewController {
     }
 
     private func setControls(visible: Bool) {
-        if visible { bar.isHidden = false }
+        if visible {
+            // The story may have moved on since.
+            refresh()
+            bar.isHidden = false
+            dayPill.isHidden = false
+        }
         UIView.animate(withDuration: 0.2, delay: 0, options: .beginFromCurrentState) {
             self.bar.alpha = visible ? 1 : 0
+            self.dayPill.alpha = visible ? 1 : 0
         } completion: { finished in
-            if finished { self.bar.isHidden = !visible }
+            guard finished else { return }
+            self.bar.isHidden = !visible
+            self.dayPill.isHidden = !visible
         }
         if visible { scheduleHide() } else { hideTimer?.invalidate() }
     }
@@ -325,8 +376,32 @@ final class PlayerViewController: UIViewController {
             self.refresh()
         }
         let nav = UINavigationController(rootViewController: screen)
+        nav.overrideUserInterfaceStyle = .dark  // for the title too
         nav.modalPresentationStyle = .formSheet
         nav.isModalInPresentation = true
+        present(nav, animated: true)
+    }
+
+    private var pretendDate: Date { Date().addingTimeInterval(johnny.dateOffset ?? 0) }
+
+    /// In the Gregorian calendar, like the holidays.
+    private var pretendDateText: String {
+        var style = Date.FormatStyle(date: .abbreviated, time: .shortened)
+        style.calendar = Calendar(identifier: .gregorian)
+        return pretendDate.formatted(style)
+    }
+
+    private func chooseDate() {
+        setControls(visible: false)
+        let screen = PretendDateViewController(
+            date: pretendDate, isPretending: johnny.dateOffset != nil
+        ) { [weak self] date in
+            self?.preview = date == nil ? Preview.none : nil
+            self?.replay { $0.dateOffset = date?.timeIntervalSinceNow }
+        }
+        let nav = UINavigationController(rootViewController: screen)
+        nav.overrideUserInterfaceStyle = .dark  // for the title too
+        nav.modalPresentationStyle = .formSheet
         present(nav, animated: true)
     }
 
@@ -345,7 +420,9 @@ final class PlayerViewController: UIViewController {
             UIApplication.shared.open(URL(string: "https://github.com/d4rkwyng/johnny-castaway-mac")!)
         })
         alert.addAction(UIAlertAction(title: "License", style: .default) { [weak self] _ in
-            self?.present(UINavigationController(rootViewController: LicenseViewController()), animated: true)
+            let nav = UINavigationController(rootViewController: LicenseViewController())
+            nav.overrideUserInterfaceStyle = .dark
+            self?.present(nav, animated: true)
         })
         alert.addAction(UIAlertAction(title: "OK", style: .cancel))
         present(alert, animated: true)

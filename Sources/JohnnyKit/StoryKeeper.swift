@@ -39,6 +39,11 @@ public final class StoryKeeper {
         progress = Self.beginning(ofDay: progress.chapter % Self.dayCount + 1)
     }
 
+    public func goBackADay() {
+        let day = progress.chapter
+        progress = Self.beginning(ofDay: day == 1 ? Self.dayCount : day - 1)
+    }
+
     public func restart() { progress = StoryProgress() }
 
     /// Progress that stands at the start of a story day, 1 to 11.
