@@ -107,7 +107,9 @@ settings say otherwise. Holidays still go by the date.
 
 **A start isn't always the same.** The opening picture always comes first. In
 three recordings an ordinary session follows, and in one the chapter of the day.
-That fits a chance per session, so the chance stays.
+That fits a chance per session, so the chance stays. On iPhone and iPad people
+watch for minutes, so there `playsChapterFirst` puts the chapter of a new day
+first, and the date is always by night.
 
 **How a session ends.** The original doesn't fade. Black closes in as a circle or
 a rectangle from the middle, from the right, or in steps from a corner. It takes

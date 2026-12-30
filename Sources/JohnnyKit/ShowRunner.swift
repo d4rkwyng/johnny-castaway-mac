@@ -19,6 +19,10 @@ public final class ShowRunner {
     private let story: StoryKeeper
     private let onPicture: (ShowPicture) -> Void
 
+    /// Starts each new story day with its scene. The original leaves it to
+    /// chance when that comes. Takes effect with `restart()`.
+    public var playsStoryFirst = false
+
     /// Called when the story day may have changed.
     public var onStoryChange: (() -> Void)?
 
@@ -111,6 +115,8 @@ public final class ShowRunner {
         var settings = ShowSettings()
         settings.showsIntro = introIsDue
         settings.forcedScene = scene
+        // Whoever pretends it's a holiday wants to see that instead.
+        settings.playsChapterFirst = playsStoryFirst && dateOffset == nil
         introIsDue = false
         let offset = dateOffset ?? 0
         // The holidays are Gregorian dates, whichever calendar the device uses.
