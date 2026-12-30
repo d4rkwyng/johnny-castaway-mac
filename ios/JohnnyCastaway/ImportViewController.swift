@@ -107,6 +107,8 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
                     + "Separate sound files, sound0.wav to sound24.wav, work too."
                 : "Choose the original installer, a new RESOURCE.MAP and RESOURCE.001, or the sounds.",
             .body, .secondaryLabel)
+        // Any larger, and the file names in it break across lines.
+        body.maximumContentSizeCategory = .accessibilityMedium
 
         for name in AssetImporter.requiredFiles {
             let row = label("", .body, .white)

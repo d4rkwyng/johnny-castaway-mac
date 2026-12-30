@@ -490,8 +490,10 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     /// For copying the files to an iPhone or iPad.
     @objc func showGameFiles() {
         guard let dir = locateAssets() else { return }
+        let sounds = (0..<25).map { dir.appendingPathComponent("sound\($0).wav") }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
         NSWorkspace.shared.activateFileViewerSelecting(
-            AssetLocator.requiredFiles.map { dir.appendingPathComponent($0) })
+            AssetLocator.requiredFiles.map { dir.appendingPathComponent($0) } + sounds)
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {

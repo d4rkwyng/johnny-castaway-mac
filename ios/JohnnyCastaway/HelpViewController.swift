@@ -10,8 +10,8 @@ final class HelpViewController: UIViewController {
 
     private let sections: [(String, String)] = [
         ("If you use Johnny on your Mac",
-         "In the Mac app, choose File > Show Game Files in Finder. AirDrop RESOURCE.MAP and "
-            + "RESOURCE.001 to this device, or copy them to iCloud Drive."),
+         "In the Mac app, choose File > Show Game Files in Finder. AirDrop all the files "
+            + "it shows to this device, or copy them to iCloud Drive."),
         ("If you have the original installer",
          "johnnycastaway.exe holds everything, sound included. Copy it to this device as it is."),
         ("If you have the disk or an old PC",
