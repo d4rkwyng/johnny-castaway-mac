@@ -1,0 +1,133 @@
+import Foundation
+
+/// What happens in one session: which scenes, in which order, and how the
+/// island looks meanwhile.
+struct SessionPlan: Sendable {
+    let scenes: [Scene]
+    let setting: Setting
+    /// The chapter that is one of the scenes, if any.
+    let chapter: Int?
+}
+
+struct SessionPlanner {
+    static let widestShift = -272...40
+    static let lowTideShift = -120...0
+    /// How many scenes come before the closing one, if enough of them fit.
+    static let openers = 3...15
+
+    let settings: ShowSettings
+    let progress: StoryProgress
+    let isNight: Bool
+    let holiday: Holiday?
+
+    func plan(dice: inout Dice) -> SessionPlan {
+        if let id = settings.forcedScene, let scene = SceneCatalog.scene(id) {
+            let night = isNight || scene.is(.night)
+            // A chapter by itself still gets the raft of its own day.
+            let ownChapter = Story.chapters.firstIndex(of: id).map { $0 + 1 }
+            return SessionPlan(
+                scenes: [scene],
+                setting: setting(
+                    for: [scene], within: limits(after: [scene], dice: &dice), isNight: night,
+                    storyChapter: ownChapter ?? storyChapter, dice: &dice),
+                chapter: nil)
+        }
+
+        let chapter = chapterToPlay(dice: &dice)
+        let story = chapter.map(Story.scene)
+        var scenes: [Scene] = story.map { [$0] } ?? []
+
+        if story?.is(.closes) != true { add(closing: true, to: &scenes, within: Limits(), dice: &dice) }
+        // Among many scenes there is nearly always one that needs high tide,
+        // and one that suits only the usual place. So these are settled first,
+        // and the scenes are chosen to suit them.
+        let limits = self.limits(after: scenes, dice: &dice)
+        for _ in 0..<dice.number(in: Self.openers) {
+            add(closing: false, to: &scenes, within: limits, dice: &dice)
+        }
+
+        // The picking was by what limits the others most. Now put them in order.
+        let closing = scenes.filter { $0.is(.closes) }
+        var order = scenes.filter { !$0.is(.closes) }
+        for index in order.indices.dropFirst() { order.swapAt(index, dice.number(in: 0...index)) }
+        order += closing
+
+        return SessionPlan(
+            scenes: order,
+            setting: setting(
+                for: order, within: limits, isNight: isNight, storyChapter: storyChapter, dice: &dice),
+            chapter: chapter)
+    }
+
+    private var storyChapter: Int { settings.forcedChapter ?? progress.chapter }
+
+    private func chapterToPlay(dice: inout Dice) -> Int? {
+        if let forced = settings.forcedChapter { return min(max(forced, 1), Story.chapters.count) }
+        guard !progress.isSeen else { return nil }
+        // The date is at its best in the dark.
+        let isWellTimed = isNight && Story.chapters[progress.chapter - 1] == SceneID("MARY", 1)
+        return dice.oneIn(isWellTimed ? 2 : 4) ? progress.chapter : nil
+    }
+
+    // MARK: Choosing
+
+    /// What is settled about the island before most scenes are chosen.
+    private struct Limits {
+        var shift = SessionPlanner.widestShift
+        var tide: Tide?
+    }
+
+    private func limits(after scenes: [Scene], dice: inout Dice) -> Limits {
+        var limits = Limits(shift: Self.commonShift(scenes), tide: settings.tide)
+        let suitsLowTide = !scenes.contains { $0.is(.touchesWater) } && limits.shift.overlaps(Self.lowTideShift)
+        if limits.tide == nil { limits.tide = suitsLowTide && dice.oneIn(2) ? .low : .high }
+        if limits.tide == .low, limits.shift.overlaps(Self.lowTideShift) {
+            limits.shift = limits.shift.clamped(to: Self.lowTideShift)
+        }
+        // One time in three, the scenes decide.
+        if !dice.oneIn(3) {
+            let place = dice.number(in: limits.shift)
+            limits.shift = place...place
+        }
+        return limits
+    }
+
+    private func add(closing: Bool, to scenes: inout [Scene], within limits: Limits, dice: inout Dice) {
+        let common = Self.commonShift(scenes).clamped(to: limits.shift)
+        // Whoever fixes the tide in the settings wants all scenes with it.
+        let isDry = settings.tide == nil && limits.tide == .low
+        let fitting = SceneCatalog.all.filter { scene in
+            scene.is(.closes) == closing && !scene.is(.chapter)
+                && !scenes.contains { $0.id == scene.id }
+                && scene.shift?.overlaps(common) != false
+                && !scene.is(isNight ? .daylight : .night)
+                && !(isDry && scene.is(.touchesWater))
+                && !(scene.is(.needsRaft) && Story.raftStage(chapter: storyChapter) == nil)
+        }
+        let fresh = fitting.filter { !progress.recentScenes.contains($0.id) }
+        // Better one that was on lately than none.
+        let choices = fresh.isEmpty ? fitting : fresh
+        guard !choices.isEmpty,
+              let scene = dice.pick(choices, weight: { ($0.is(.rare) ? 1 : 2) * ($0.is(.night) ? 3 : 1) })
+        else { return }
+        scenes.append(scene)
+    }
+
+    /// The sideways moves of the island that suit all these scenes.
+    static func commonShift(_ scenes: [Scene]) -> ClosedRange<Int> {
+        scenes.compactMap(\.shift).reduce(widestShift) { $0.clamped(to: $1) }
+    }
+
+    private func setting(
+        for scenes: [Scene], within limits: Limits, isNight: Bool, storyChapter: Int, dice: inout Dice
+    ) -> Setting {
+        let shift = Self.commonShift(scenes).clamped(to: limits.shift)
+        let tide = limits.tide ?? .high
+        return Setting(
+            isNight: isNight,
+            tide: tide,
+            offset: Point(x: dice.number(in: shift), y: dice.number(in: tide == .low ? -20...35 : -20...100)),
+            raftStage: scenes.contains { $0.is(.ownRaft) } ? nil : Story.raftStage(chapter: storyChapter),
+            holiday: scenes.contains { $0.is(.undecorated) } ? nil : holiday)
+    }
+}

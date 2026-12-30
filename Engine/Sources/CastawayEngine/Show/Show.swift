@@ -1,0 +1,326 @@
+import Foundation
+
+/// The running show. Tell it how much time has gone by, put its picture on the
+/// screen and play the sounds it asks for.
+///
+/// It's not safe to use from two threads at once. `GameFiles` can be shared.
+public final class Show {
+    /// What came out of moving the show on.
+    public struct Changes: Equatable, Sendable {
+        public var isPictureNew = false
+        /// Numbers of the sounds to play. A new one cuts off the one before.
+        public var sounds: [Int] = []
+    }
+
+    /// The date and time zone the show goes by.
+    public struct Clock {
+        public var now: () -> Date
+        public var calendar: Calendar
+
+        public init(calendar: Calendar = .current, now: @escaping () -> Date = Date.init) {
+            self.now = now
+            self.calendar = calendar
+        }
+    }
+
+    /// More time than this between two calls counts as a break, and is left out.
+    public static let longestStep = 0.25
+    static let chapterChime = 25
+    /// Every scene there is, for a menu or a test.
+    public static var allScenes: [SceneID] { SceneCatalog.all.map(\.id) }
+
+    public var settings: ShowSettings
+    /// While this is true, time doesn't move on.
+    public var isPaused = false
+    public private(set) var progress: StoryProgress
+
+    /// The scene that's on, if any.
+    public private(set) var currentScene: SceneID?
+    /// The scenes of this session, in order.
+    public var sessionScenes: [SceneID] { plan?.scenes.map(\.id) ?? [] }
+
+    private enum Act {
+        case intro(until: Int)
+        case scene(ScenePlayer, Scene, began: Int, idleSince: Int?)
+        case wait(ScenePlayer, Place.Wait, canStopFrom: Int, began: Int)
+        case walk([Pose], updatesShown: Int)
+        case hold(until: Int)
+        case fadeOut(from: Int, until: Int)
+    }
+
+    private enum Item {
+        case scene(Scene)
+        case wait(Place.Wait)
+        case walk([Place])
+        case hold(seconds: Double)
+        case fadeOut
+    }
+
+    private static let fadeUpdates = 8
+    /// The longest real scene takes about seven minutes.
+    private static let longestScene = Timebase.updates(seconds: 15 * 60)
+    private static let longestStandstill = Timebase.updates(seconds: 90)
+
+    private let files: GameFiles
+    private let clock: Clock
+    private var dice: Dice
+    private var time = Timebase()
+    private var unspentMilliseconds = 0.0
+
+    private var stage = Stage()
+    private var plan: SessionPlan?
+    /// Stands in for `progress` while a chapter is forced, so that scenes still
+    /// don't repeat and the real story isn't touched.
+    private var forcedProgress = StoryProgress()
+    private var act: Act?
+    private var queue: [Item] = []
+    private var facing: Facing?
+    /// The last thing shown, for the moments when a scene is still loading.
+    private var lastStrokes: [Stroke] = []
+    private var hasActDrawn = false
+    private var fadeInBegan: Int?
+    private var brightness = 1.0
+
+    public init(
+        files: GameFiles, seed: UInt64 = .random(in: .min ... .max), settings: ShowSettings = ShowSettings(),
+        progress: StoryProgress = StoryProgress(), clock: Clock = Clock()
+    ) {
+        self.files = files
+        self.settings = settings
+        self.progress = progress
+        self.clock = clock
+        dice = Dice(seed: seed)
+        if settings.showsIntro {
+            stage.replaceBackground(with: files.backdrop("INTRO.SCR"))
+            act = .intro(until: Timebase.updates(seconds: 2))
+        }
+    }
+
+    // MARK: For the host
+
+    /// Moves the show on by some seconds of real time.
+    @discardableResult
+    public func advance(by seconds: Double) -> Changes {
+        guard !isPaused, seconds > 0 else { return Changes() }
+        unspentMilliseconds += min(seconds, Self.longestStep) * 1000
+        var changes = Changes()
+        while unspentMilliseconds >= Double(Timebase.updateMilliseconds) {
+            unspentMilliseconds -= Double(Timebase.updateMilliseconds)
+            changes.sounds += step().sounds
+            changes.isPictureNew = true
+        }
+        return changes
+    }
+
+    /// Moves the show on by exactly one update, 55 ms, whatever the time.
+    @discardableResult
+    public func step() -> Changes {
+        var sounds: [Int] = []
+        update(sounds: &sounds)
+        time.moveOn()
+        return Changes(isPictureNew: true, sounds: settings.isSoundOn ? sounds : [])
+    }
+
+    public var picture: ShowPicture {
+        let palette = brightness >= 1 ? files.palette : files.palette.map { color in
+            func dim(_ part: UInt8) -> UInt8 { UInt8((Double(part) * max(0, brightness)).rounded()) }
+            return PaletteColor(red: dim(color.red), green: dim(color.green), blue: dim(color.blue))
+        }
+        return ShowPicture(pixels: stage.picture.pixels, palette: palette)
+    }
+
+    /// Drops what's on and begins a new session with the present settings.
+    public func startNewSession() {
+        queue = []
+        act = nil
+        plan = nil
+        currentScene = nil
+    }
+
+    // MARK: One update
+
+    private func update(sounds: inout [Int]) {
+        // An act that turns out to be over makes room for the next at once, so
+        // no picture is left without Johnny. Real sessions need two or three
+        // rounds. The limit is there for damaged scripts.
+        for _ in 0..<16 {
+            if act == nil { beginNextAct(sounds: &sounds) }
+            if prepareAct() { break }
+            endAct()
+        }
+        stage.layBackground(time: time)
+        showAct(sounds: &sounds)
+        stage.drawDecoration()
+        updateBrightness()
+    }
+
+    /// Does what has to happen before drawing. Returns false if the act is over.
+    private func prepareAct() -> Bool {
+        let now = time.updates
+        switch act {
+        case nil:
+            return false
+        case .intro(let until), .hold(let until), .fadeOut(_, let until):
+            return now < until
+        case .scene(var player, let scene, let began, var idleSince):
+            act = nil // So that the player isn't copied.
+            player.applyRules(time: time, dice: &dice)
+            idleSince = player.isIdle ? idleSince ?? now : nil
+            let isStuck = now - began > Self.longestScene || now - (idleSince ?? now) > Self.longestStandstill
+            let isOver = player.isOver || isStuck
+            act = .scene(player, scene, began: began, idleSince: idleSince)
+            return !isOver
+        case .wait(var player, let wait, let canStopFrom, let began):
+            act = nil
+            player.applyRules(time: time, dice: &dice)
+            let isEnough = wait.facing != nil && now >= canStopFrom && player.isStandingPlainly
+            let isOver = player.isOver || isEnough || now - began > Self.longestScene
+            act = .wait(player, wait, canStopFrom: canStopFrom, began: began)
+            return !isOver
+        case .walk(let poses, let shown):
+            return shown / Walker.updatesPerPose < poses.count
+        }
+    }
+
+    private func showAct(sounds: inout [Int]) {
+        switch act {
+        case .scene(var player, let scene, let began, let idleSince):
+            act = nil
+            player.show(on: &stage, time: time, dice: &dice, sounds: &sounds)
+            act = .scene(player, scene, began: began, idleSince: idleSince)
+        case .wait(var player, let wait, let canStopFrom, let began):
+            act = nil
+            player.show(on: &stage, time: time, dice: &dice, sounds: &sounds)
+            act = .wait(player, wait, canStopFrom: canStopFrom, began: began)
+        case .walk(let poses, let shown):
+            if let sheet = files.sprites(Walker.sheetName) {
+                Walker.draw(poses[shown / Walker.updatesPerPose], sheet: sheet, on: &stage)
+            }
+            act = .walk(poses, updatesShown: shown + 1)
+        case .hold, .fadeOut, .intro, nil:
+            break
+        }
+        if !stage.strokes.isEmpty {
+            hasActDrawn = true
+            lastStrokes = stage.strokes
+        } else if !hasActDrawn {
+            for stroke in lastStrokes { stage.draw(stroke) }
+        }
+    }
+
+    private func updateBrightness() {
+        brightness = 1
+        if case .fadeOut(let from, let until) = act {
+            brightness = 1 - Double(time.updates - from + 1) / Double(until - from)
+        } else if let began = fadeInBegan {
+            let share = Double(time.updates - began + 1) / Double(Self.fadeUpdates)
+            if share < 1 { brightness = share } else { fadeInBegan = nil }
+        }
+    }
+
+    // MARK: From one act to the next
+
+    private func endAct() {
+        if case .scene(_, let scene, _, _) = act, let chapter = plan?.chapter, settings.forcedChapter == nil,
+           scene.id == Story.chapters[chapter - 1] {
+            progress.finishChapter(day: today)
+        }
+        if case .wait(_, let wait, _, _) = act { facing = wait.facing }
+        act = nil
+        currentScene = nil
+    }
+
+    private func beginNextAct(sounds: inout [Int]) {
+        if queue.isEmpty { beginSession() }
+        guard !queue.isEmpty else { return }
+        hasActDrawn = false
+        let now = time.updates
+        switch queue.removeFirst() {
+        case .scene(let scene):
+            if scene.is(.fullScreen) {
+                stage.clear()
+                lastStrokes = []
+            }
+            let origin = scene.origin(islandOffset: stage.scenery?.setting.offset ?? .zero)
+            guard let player = player(scene.id, origin: origin) else { return }
+            act = .scene(player, scene, began: now, idleSince: nil)
+            currentScene = scene.id
+            facing = nil
+            if let chapter = plan?.chapter, scene.id == Story.chapters[chapter - 1] { sounds.append(Self.chapterChime) }
+        case .wait(let wait):
+            guard let player = player(wait.id, origin: stage.scenery?.setting.offset ?? .zero) else { return }
+            let atLeast = Timebase.updates(seconds: Double(dice.number(in: 30...70)) / 10)
+            act = .wait(player, wait, canStopFrom: now + atLeast, began: now)
+            currentScene = wait.id
+        case .walk(let route):
+            let walk = Walker.walk(along: route, facing: facing, dice: &dice)
+            facing = walk.facing
+            act = .walk(walk.poses, updatesShown: 0)
+        case .hold(let seconds):
+            act = .hold(until: now + Timebase.updates(seconds: seconds))
+        case .fadeOut:
+            act = .fadeOut(from: now, until: now + Self.fadeUpdates)
+        }
+    }
+
+    private func player(_ id: SceneID, origin: Point) -> ScenePlayer? {
+        files.screenplays[id.fileName].flatMap {
+            ScenePlayer(files: files, screenplay: $0, part: id.part, origin: origin)
+        }
+    }
+
+    // MARK: Sessions
+
+    private var today: Int {
+        let start = clock.calendar.date(from: DateComponents(year: 2001, month: 1, day: 1)) ?? .distantPast
+        return clock.calendar.dateComponents([.day], from: start, to: clock.now()).day ?? 0
+    }
+
+    private func beginSession() {
+        if settings.forcedChapter == nil, settings.forcedScene == nil { progress.begin(day: today) }
+
+        let date = clock.calendar.dateComponents([.month, .day, .hour, .minute], from: clock.now())
+        let holiday: Holiday?
+        switch settings.decoration {
+        case .none: holiday = nil
+        case .always(let fixed): holiday = fixed
+        case .byCalendar: holiday = Holiday(month: date.month ?? 0, day: date.day ?? 0)
+        }
+        let isNight = settings.light.isNight(minuteOfDay: (date.hour ?? 0) * 60 + (date.minute ?? 0))
+
+        let isForced = settings.forcedChapter != nil
+        let plan = SessionPlanner(
+            settings: settings, progress: isForced ? forcedProgress : progress, isNight: isNight, holiday: holiday)
+            .plan(dice: &dice)
+        self.plan = plan
+        if settings.forcedScene == nil {
+            let shown = plan.scenes.filter { !$0.is(.chapter) }.map(\.id)
+            if isForced { forcedProgress.note(shown) } else { progress.note(shown) }
+        }
+
+        stage.set(Scenery(files: files, setting: plan.setting, dice: &dice))
+        lastStrokes = []
+        facing = nil
+        fadeInBegan = settings.fades ? time.updates : nil
+        queue = items(for: plan)
+    }
+
+    private func items(for plan: SessionPlan) -> [Item] {
+        var items: [Item] = []
+        // The first scene finds Johnny where it needs him.
+        var here = plan.scenes.first?.start
+        for scene in plan.scenes {
+            if let place = here, let start = scene.start {
+                if settings.forcedScene == nil, dice.oneIn(3), let wait = dice.pick(place.waits) {
+                    items.append(.wait(wait))
+                }
+                if place != start { items.append(.walk(place.route(to: start, dice: &dice))) }
+            }
+            items.append(.scene(scene))
+            here = scene.end
+        }
+        items.append(.hold(seconds: 2))
+        if settings.fades { items.append(.fadeOut) }
+        return items
+    }
+}

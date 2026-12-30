@@ -1,0 +1,66 @@
+# Choices that aren't obvious
+
+**Everything is drawn anew at every update.** A lasting background is copied,
+then the sea, then what runs. Nothing has to be cleaned up behind a moving
+figure.
+
+**A frame is worked out once.** The first time a frame is shown, its cues are
+turned into a list of strokes with their pictures, clipping and position already
+looked up. While the frame stays on, that list is drawn again. Loading, sounds
+and random times therefore happen exactly once.
+
+**Copies into the background take only the section's own strokes.** The script
+instruction names a rectangle. Copying all that's visible in it would also
+freeze waves and other figures that happen to be there. Waves, the raft and the
+decoration stay behind what scripts have added, such as the side of the tanker.
+
+**How long frames last.** `SectionPlayer` counts a frame's time from the moment
+the last frame gave way, or from its own first showing if it sets a new pace.
+BUILDING 1 as a whole takes as long as in a recording of the original on Windows
+3.1, to within about 1%. On Windows XP the original ran slower, with updates of
+62.5 ms, and that isn't imitated. To change the speed of everything, change
+`Timebase`. To change only how frames count, change `countedFrom` in
+`SectionPlayer`.
+
+**No gap between acts.** When a scene is over, the next act begins in the same
+update. While a new scene is still loading, the last picture of Johnny stays.
+The same is done during the pause after the last scene.
+
+**All files are checked at the start.** `GameFiles` unpacks and reads everything
+once. Damaged files are found before the show begins, and nothing can fail later.
+
+**Limits for bad data.** Unpacked size, picture size and nesting have a cap, the
+number of rounds per update is fixed, and a scene is ended after 15 minutes or
+when nothing has moved for 90 seconds.
+
+**A date that jumps far back.** The story waits when the date goes back a day or
+two. If it goes back further, the clock had been wrong, and the story carries on
+from the new date instead of waiting for the old one to come round again.
+
+**Random numbers are our own.** Swift doesn't promise the same results from
+version to version, and tests need the same show for the same seed. The sea has
+its own series, so it doesn't influence what scenes do.
+
+**Which scenes keep the raft.** Only MARY 5 draws a whole raft, so only there the
+standing one goes. MARY 4 and WALKSTUF 2 draw loose boards next to it and need
+it. WALKSTUF 2 isn't chosen on days without a raft. This follows from what the
+scripts draw. Nobody has compared it with the original on screen.
+
+**How long a session is.** Three to fifteen scenes and a closing one, about five
+minutes on average. In recordings of the original, sessions lasted from about
+one to ten minutes, and two that were timed on Windows 3.1 took 5:15 and 5:28.
+The chance of a chapter is set per session. To change the length, change
+`openers` in `SessionPlanner` and the chance in `chapterToPlay`.
+
+**Tide and place are settled first.** With so many scenes, one would nearly
+always need high tide, and one the usual place. The scenes are therefore chosen
+to suit the tide and, two times in three, a place picked beforehand. If all that
+fit were on lately, one of them comes again.
+
+**No decoration in the session with the big ship.** VISITOR 3 passes in front of
+the island, and the decoration is drawn last. A recording at Christmas shows two
+sessions with the tree and then the ship's session without it, from its start.
+That was seen once, and a change of date could also explain it.
+
+**How many clouds.** Mostly one and at most five. Five daytime sessions in two
+recordings had one or two. Another recording has more in some scenes.
