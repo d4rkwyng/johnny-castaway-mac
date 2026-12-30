@@ -30,6 +30,8 @@ public final class StoryKeeper {
         set {
             guard let data = try? JSONEncoder().encode(newValue) else { return }
             defaults.set(data, forKey: Self.key)
+            // The screensaver's defaults save nothing without this.
+            defaults.synchronize()
         }
     }
 
