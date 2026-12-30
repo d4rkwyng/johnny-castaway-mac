@@ -99,5 +99,5 @@ frame of 7 ticks it comes to 126 ms. It was 110 ms before.
 **Which sounds play when.** In a recording with sound, each
 sound was told apart by its loudness and pitch over time. The two coconut scenes,
 fishing on both sides and the start of the fire play the same sounds in the same
-order as here. Where nothing is left to chance, they come within 0.3 seconds, or
-0.6 seconds by the end of the longest one.
+order as here. Where nothing is left to chance, they come mostly within 0.3
+seconds of each other, and never more than 0.7 apart.
