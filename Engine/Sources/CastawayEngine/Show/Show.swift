@@ -273,8 +273,10 @@ public final class Show {
 
     // MARK: Sessions
 
+    /// The day of the story, which begins with daylight rather than at midnight.
     private var today: Int {
-        let start = clock.calendar.date(from: DateComponents(year: 2001, month: 1, day: 1)) ?? .distantPast
+        let begin = DateComponents(year: 2001, month: 1, day: 1, hour: settings.light.startOfDay)
+        let start = clock.calendar.date(from: begin) ?? .distantPast
         return clock.calendar.dateComponents([.day], from: start, to: clock.now()).day ?? 0
     }
 

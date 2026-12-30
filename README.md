@@ -33,6 +33,9 @@ You need an original copy of the screensaver.
     place is 20 pixels lower than before. It used to move nearly every time.
   - Clouds come in all sizes, and some skies have none. Low tide is rarer.
   - The opening picture stays about a second and a half longer.
+  - Johnny also fishes at low tide, and low tide can come wherever the island is.
+  - On three of the story's days, the island isn't always in the same place.
+  - A new day of the story begins at 9 in the morning instead of at midnight.
 - The picture has [five looks](#the-looks) to choose from: with smoother edges
   in two ways, or like an old monitor.
 - Go back a story day with Shift-D, and pick the pretend date from a calendar.
