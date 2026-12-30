@@ -157,10 +157,11 @@ final class ShowTests: XCTestCase {
             let side = plain[plain.count - 2][edge]
             let arrival = try XCTUnwrap(plain.firstIndex { $0[edge] == side })
             XCTAssertGreaterThan(arrival, plain.count / 2)
+            let before = arrival - 1 // Johnny has left by then.
             var covered = 0
             for number in arrival..<plain.count {
-                for place in plain[number].indices where plain[number][place] == side && plain[0][place] != side {
-                    if decorated[0][place] != plain[0][place] { covered += 1 }
+                for place in plain[number].indices where plain[number][place] == side && plain[before][place] != side {
+                    if decorated[before][place] != plain[before][place] { covered += 1 }
                     if decorated[number][place] != side { return XCTFail("\(holiday), picture \(number)") }
                 }
             }
