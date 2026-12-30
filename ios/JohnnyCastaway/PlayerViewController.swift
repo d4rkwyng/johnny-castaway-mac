@@ -1,13 +1,12 @@
 //
 //  Johnny Castaway for iOS/iPadOS — full-screen player.
 //  Letterboxed 640x480 in any orientation or window size. The screen
-//  stays awake while Johnny plays; the engine pauses when the app leaves
+//  stays awake while Johnny plays; the show pauses when the app leaves
 //  the foreground. A tap shows the controls.
-//  GPL-3.0-or-later; see LICENSE.
 //
 
 import UIKit
-import JohnnyEngineUIKit
+import JohnnyKit
 
 final class PlayerViewController: UIViewController {
     private let importer: AssetImporter
@@ -72,7 +71,6 @@ final class PlayerViewController: UIViewController {
         super.viewDidLoad()
         overrideUserInterfaceStyle = .dark
         johnny.isMuted = UserDefaults.standard.bool(forKey: "soundOff")
-        johnny.onFailure = { [weak self] _ in self?.showFailure() }
 
         buildControls()
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
@@ -149,10 +147,8 @@ final class PlayerViewController: UIViewController {
         }
         pauseButton = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in
             guard let self else { return }
-            // Nothing is playing after a failure; Play tries again.
-            if self.userPaused || self.johnny.isRunning { self.userPaused.toggle() }
+            self.userPaused.toggle()
             self.refresh()
-            if !self.userPaused, !self.johnny.isRunning { self.johnny.start(self.assets) }
             self.scheduleHide()
         })
         setUp(pauseButton, "pause.fill", "Pause")
@@ -299,38 +295,17 @@ final class PlayerViewController: UIViewController {
             A native recreation of Screen Antics: Johnny Castaway \
             (© 1992 Sierra On-Line / Dynamix, not affiliated).
 
-            Engine ported from Jérémie Guillaume's jc_reborn. GPL-3.0.
-
-            Made by d4rkwyng
+            Made by d4rkwyng. Open source under the MIT license.
             """,
             preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Source Code", style: .default) { _ in
             UIApplication.shared.open(URL(string: "https://github.com/d4rkwyng/johnny-castaway-mac")!)
         })
+        alert.addAction(UIAlertAction(title: "License", style: .default) { [weak self] _ in
+            self?.present(UINavigationController(rootViewController: LicenseViewController()), animated: true)
+        })
         alert.addAction(UIAlertAction(title: "OK", style: .cancel))
         present(alert, animated: true)
-    }
-
-    private func showFailure() {
-        let alert = UIAlertController(
-            title: "Johnny got stuck",
-            message: "Something in the game files couldn't be played. Try again, or import the files again.",
-            preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Try Again", style: .default) { [weak self] _ in
-            guard let self else { return }
-            self.replay { $0.start(self.assets) }
-        })
-        alert.addAction(UIAlertAction(title: "Import Files", style: .default) { [weak self] _ in
-            self?.changeFiles()
-        })
-        presentOnTop(alert)
-    }
-
-    /// On top of whatever is open, so the message is never lost.
-    private func presentOnTop(_ alert: UIViewController) {
-        var top: UIViewController = self
-        while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
-        top.present(alert, animated: true)
     }
 
     override var prefersStatusBarHidden: Bool { true }
@@ -363,5 +338,27 @@ extension PlayerViewController: UIGestureRecognizerDelegate {
     /// Taps on the control bar belong to its buttons.
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         !(touch.view?.isDescendant(of: bar) ?? false)
+    }
+}
+
+/// The license texts that come with the app.
+private final class LicenseViewController: UIViewController {
+    override func loadView() {
+        let text = UITextView()
+        text.isEditable = false
+        text.font = .preferredFont(forTextStyle: .footnote)
+        text.adjustsFontForContentSizeCategory = true
+        text.textContainerInset = UIEdgeInsets(top: 20, left: 16, bottom: 20, right: 16)
+        text.text = Bundle.main.url(forResource: "Licenses", withExtension: "txt")
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+        view = text
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        overrideUserInterfaceStyle = .dark
+        title = "License"
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            systemItem: .done, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
     }
 }

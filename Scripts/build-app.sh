@@ -23,6 +23,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 lipo -create "$PARTS"/* -output "$APP/Contents/MacOS/Johnny Castaway"
 swift Scripts/make-icon.swift "$APP/Contents/Resources/AppIcon.icns"
+cp Licenses.txt "$APP/Contents/Resources/"
 
 # Version from the latest tag (v0.2.0 -> 0.2.0). CFBundleVersion is set to the
 # same string so the About panel shows just "Version 0.2.0", no "(build)".
@@ -53,7 +54,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>GPL-3.0 — engine ported from jc_reborn. Not affiliated with Sierra/Dynamix.</string>
+    <string>MIT license. Not affiliated with Sierra/Dynamix.</string>
 </dict>
 </plist>
 PLIST

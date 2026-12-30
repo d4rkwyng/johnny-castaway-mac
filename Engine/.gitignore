@@ -1,0 +1,8 @@
+.build/
+.swiftpm/
+*.xcodeproj
+.DS_Store
+# The original game files, and anything made from them, never go in here.
+RESOURCE.*
+*.png
+*.gif

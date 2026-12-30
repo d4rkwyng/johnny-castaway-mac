@@ -5,18 +5,16 @@
 //  the legacyScreenSaver sandbox via the powerbox), toggle sound, and
 //  reset the story.
 //
-//  GPL-3.0-or-later; see LICENSE.
-//
 
 import AppKit
+import CastawayEngine
+import JohnnyKit
 import ScreenSaver
-import JohnnyEngine
-import JohnnyEngineAppKit
 
 struct SaverSettings {
     static let moduleName = "net.cyduck.JohnnyCastaway"
 
-    private var defaults: UserDefaults? {
+    var defaults: UserDefaults? {
         ScreenSaverDefaults(forModuleWithName: Self.moduleName)
     }
 
@@ -29,9 +27,9 @@ struct SaverSettings {
     }
 
     func resetStory() {
-        defaults?.removeObject(forKey: "storyCurrentDay")
-        defaults?.removeObject(forKey: "storyLastDate")
-        defaults?.synchronize()
+        guard let defaults else { return }
+        StoryKeeper(defaults: defaults).restart()
+        defaults.synchronize()
     }
 }
 
@@ -97,11 +95,11 @@ final class ConfigureSheet: NSObject {
                 + "screensaver. Choose them, their folder or a zip."
             return
         }
-        if (try? ResourceLibrary.playable(directory: folder)) != nil {
+        if (try? GameFiles(folder: folder)) != nil {
             statusLabel.stringValue = "The game files are here. Johnny is ready."
         } else {
             statusLabel.textColor = .systemRed
-            statusLabel.stringValue = EngineError.damagedInstallMessage
+            statusLabel.stringValue = ImportError.damagedInstallMessage
         }
     }
 
@@ -129,7 +127,7 @@ final class ConfigureSheet: NSObject {
             } catch {
                 self.statusLabel.textColor = .systemRed
                 let kept = AssetLocator.find() != nil ? " The files you had are still in place." : ""
-                self.statusLabel.stringValue = EngineError.importMessage(for: error) + kept
+                self.statusLabel.stringValue = ImportError.message(for: error) + kept
             }
         }
     }

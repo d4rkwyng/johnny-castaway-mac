@@ -4,7 +4,6 @@
 //
 //  Draws an original cartoon desert island (no Sierra/Dynamix artwork —
 //  game assets must never ship with the repo) and emits an .icns.
-//  GPL-3.0-or-later; see LICENSE.
 //
 //  usage: swift Scripts/make-icon.swift <output.icns> [--preview <png>]
 //         swift Scripts/make-icon.swift --ios <Assets.xcassets>
