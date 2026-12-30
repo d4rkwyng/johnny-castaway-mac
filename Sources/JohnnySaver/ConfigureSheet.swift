@@ -30,11 +30,12 @@ struct SaverSettings {
         }
     }
 
-    var smoothColors: Bool {
-        get { defaults?.bool(forKey: "smoothColors") ?? false }
+    var look: PictureLook {
+        get { defaults.map(PictureLook.saved) ?? .original }
         nonmutating set {
-            defaults?.set(newValue, forKey: "smoothColors")
-            defaults?.synchronize()
+            guard let defaults else { return }
+            newValue.save(in: defaults)
+            defaults.synchronize()
         }
     }
 
@@ -49,13 +50,12 @@ final class ConfigureSheet: NSObject {
     let window: NSWindow
     /// Called after new game files are in place.
     var onImport: (() -> Void)?
-    var onSmoothColorsChange: (() -> Void)?
+    var onLookChange: (() -> Void)?
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
     private let importButton = NSButton(title: "Import Game Files…", target: nil, action: nil)
     private let soundCheckbox = NSButton(
         checkboxWithTitle: "Play sounds", target: nil, action: nil)
-    private let smoothCheckbox = NSButton(
-        checkboxWithTitle: "Smooth colors (blends the original dot patterns)", target: nil, action: nil)
+    private let lookMenu = NSPopUpButton()
     private var settings = SaverSettings()
 
     override init() {
@@ -73,7 +73,7 @@ final class ConfigureSheet: NSObject {
     func refresh() {
         settings = SaverSettings()
         soundCheckbox.state = settings.soundEnabled ? .on : .off
-        smoothCheckbox.state = settings.smoothColors ? .on : .off
+        lookMenu.selectItem(at: PictureLook.available.firstIndex(of: settings.look) ?? 0)
         refreshStatus()
     }
 
@@ -83,8 +83,14 @@ final class ConfigureSheet: NSObject {
 
         soundCheckbox.target = self
         soundCheckbox.action = #selector(toggleSound(_:))
-        smoothCheckbox.target = self
-        smoothCheckbox.action = #selector(toggleSmoothColors(_:))
+        for look in PictureLook.available {
+            lookMenu.addItem(withTitle: look.title)
+            lookMenu.lastItem?.toolTip = look.summary
+        }
+        lookMenu.target = self
+        lookMenu.action = #selector(chooseLook(_:))
+        let lookRow = NSStackView(views: [NSTextField(labelWithString: "Look:"), lookMenu])
+        lookMenu.setAccessibilityLabel("Look")
         importButton.target = self
         importButton.action = #selector(importAssets(_:))
         let resetButton = NSButton(
@@ -97,7 +103,7 @@ final class ConfigureSheet: NSObject {
         statusLabel.preferredMaxLayoutWidth = 380
 
         let stack = NSStackView(views: [
-            title, statusLabel, importButton, soundCheckbox, smoothCheckbox, resetButton, doneButton,
+            title, statusLabel, importButton, soundCheckbox, lookRow, resetButton, doneButton,
         ])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -140,9 +146,9 @@ final class ConfigureSheet: NSObject {
         settings.soundEnabled = sender.state == .on
     }
 
-    @objc private func toggleSmoothColors(_ sender: NSButton) {
-        settings.smoothColors = sender.state == .on
-        onSmoothColorsChange?()
+    @objc private func chooseLook(_ sender: NSPopUpButton) {
+        settings.look = PictureLook.available[max(0, sender.indexOfSelectedItem)]
+        onLookChange?()
     }
 
     @objc private func importAssets(_ sender: NSButton) {
