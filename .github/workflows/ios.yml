@@ -31,5 +31,7 @@ jobs:
         if: always()
         with:
           name: screenshots
-          path: ${{ runner.temp }}/out/shots
+          path: |
+            ${{ runner.temp }}/out/shots
+            ${{ runner.temp }}/out/xcodebuild.log
           if-no-files-found: ignore

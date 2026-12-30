@@ -220,10 +220,8 @@ final class PlayerViewController: UIViewController {
         }
         menuButton.showsMenuAsPrimaryAction = true
         menuButton.preferredMenuElementOrder = .fixed
-        // Built each time it opens, so the day and tick marks are current.
-        menuButton.menu = UIMenu(children: [
-            UIDeferredMenuElement.uncached { [weak self] done in done(self?.menuItems() ?? []) },
-        ])
+        menuButton.makeMenu = { [weak self] in UIMenu(children: self?.menuItems() ?? []) }
+        menuButton.menu = UIMenu()
 
         let stack = UIStackView(arrangedSubviews: [
             previousDayButton, pauseButton, speedButton, nextDayButton, soundButton, menuButton,
@@ -451,8 +449,18 @@ final class PlayerViewController: UIViewController {
 
 /// Reports when its menu opens and closes.
 private final class MenuButton: UIButton {
+    /// Called each time it opens, so the day and tick marks are current. Not
+    /// a deferred element, which fills the menu in after it has opened.
+    var makeMenu: (() -> UIMenu)?
     var onOpen: (() -> Void)?
     var onClose: (() -> Void)?
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        if let makeMenu { menu = makeMenu() }
+        return super.contextMenuInteraction(interaction, configurationForMenuAtLocation: location)
+    }
 
     override func contextMenuInteraction(
         _ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration,
