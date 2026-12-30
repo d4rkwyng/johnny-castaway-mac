@@ -1,6 +1,6 @@
 //
-//  Johnny Castaway for iOS/iPadOS — first-run welcome and file import.
-//  Also shown as a sheet from the player to change the game files.
+//  Johnny Castaway for iOS/iPadOS — adding the original files, and changing them later.
+//  A sheet over the player.
 //
 
 import UIKit
@@ -43,13 +43,11 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
-        if !isWelcome {
-            navigationItem.leftBarButtonItem = UIBarButtonItem(
-                systemItem: .cancel, primaryAction: UIAction { [weak self] _ in
-                    self?.importer.discardPending()
-                    self?.dismiss(animated: true)
-                })
-        }
+        navigationItem.leftBarButtonItem = UIBarButtonItem(
+            systemItem: .cancel, primaryAction: UIAction { [weak self] _ in
+                self?.importer.discardPending()
+                self?.dismiss(animated: true)
+            })
         buildUI()
         updateRows()
         if let notice { setStatus(notice, isError: true) }
@@ -84,6 +82,15 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         return label
     }
 
+    /// For buttons whose text needs two lines when it is large.
+    private static let centered = UIConfigurationTextAttributesTransformer { incoming in
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        var outgoing = incoming
+        outgoing.paragraphStyle = style
+        return outgoing
+    }
+
     private func buildUI() {
         icon.contentMode = .scaleAspectFit
         icon.layer.cornerCurve = .continuous
@@ -93,12 +100,12 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         icon.heightAnchor.constraint(equalTo: icon.widthAnchor).isActive = true
 
         let heading = label(
-            isWelcome ? "Welcome to Castaway" : isForSound ? "Add sound" : "Change the game files",
+            isWelcome ? "Bring the castaway" : isForSound ? "Add sound" : "Change the game files",
             .title1, .white, bold: true)
         heading.accessibilityTraits.insert(.header)
         let body = label(
             isWelcome
-                ? "Johnny needs the original 1992 screensaver. Choose its installer, "
+                ? "He comes from the original 1992 screensaver. Choose its installer, "
                     + "johnnycastaway.exe, which has everything. Or choose the folder or zip "
                     + "with RESOURCE.MAP, RESOURCE.001 and, for sound, SCRANTIC.SCR."
                 : isForSound
@@ -129,6 +136,7 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         var choose = UIButton.Configuration.filled()
         choose.title = Self.chooseTitle
         choose.buttonSize = .large
+        choose.titleTextAttributesTransformer = Self.centered
         choose.cornerStyle = .large
         choose.imagePadding = 8
         chooseButton = UIButton(configuration: choose, primaryAction: UIAction { [weak self] _ in
@@ -138,6 +146,7 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
 
         var help = UIButton.Configuration.plain()
         help.title = "How do I get the files?"
+        help.titleTextAttributesTransformer = Self.centered
         let helpButton = UIButton(configuration: help, primaryAction: UIAction { [weak self] _ in
             let nav = UINavigationController(rootViewController: HelpViewController())
             nav.modalPresentationStyle = .formSheet
@@ -233,9 +242,18 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
 
     private static let chooseTitle = "Choose Files"
 
+    private static let noSoundsMessage = "There are no sounds in what you chose."
+
+    private static func hasSounds(_ assets: InstalledAssets) -> Bool {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: assets.directory.path)) ?? []
+        return names.contains { $0.hasPrefix("sound") }
+    }
+
     private func pick() {
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder, .data])
         picker.allowsMultipleSelection = true
+        // On iOS 18 the picker shows that folder and then goes up a level, with
+        // or without this. From iOS 26 on it stays.
         picker.directoryURL = lastFolder
         picker.delegate = self
         present(picker, animated: true)
@@ -254,11 +272,15 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
             self.setBusy(false)
             self.updateRows()
             switch result {
+            case .success(.installed(let assets)) where self.isForSound && !Self.hasSounds(assets):
+                self.setStatus(Self.noSoundsMessage, isError: true)
             case .success(.installed(let assets)):
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 self.onImported(assets)
             case .success(.needs(let missing)):
                 self.setStatus("Now choose \(missing.joined(separator: " and ")).")
+            case .failure(ImportError.nothingFound) where self.isForSound:
+                self.setStatus(Self.noSoundsMessage, isError: true)
             case .failure(let error):
                 self.setStatus(error.localizedDescription, isError: true)
             }

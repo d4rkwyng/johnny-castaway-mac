@@ -3,7 +3,8 @@
 //  Letterboxed 640x480 in any orientation or window size, except where it
 //  nearly fits and fills the screen (PictureFit). The screen stays awake
 //  while Johnny plays; the show pauses when the app leaves the foreground.
-//  A tap shows the controls.
+//  A tap shows the controls. Until there are game files it plays the empty
+//  island, with a button to add them.
 //
 
 import UIKit
@@ -13,7 +14,15 @@ final class PlayerViewController: UIViewController {
     private let importer: AssetImporter
     private var assets: InstalledAssets
     private let johnny = JohnnyView()
+    /// Why the files are asked for again, to say once.
+    private var notice: String?
+    /// Called with the game files that take the place of the sample.
+    private let onArrival: ((InstalledAssets) -> Void)?
 
+    /// Only on the empty island: what's missing, and the way to add it.
+    private let invitation = UIStackView()
+    private let invitationText = UILabel()
+    private var invitationIsNew = true
     private let bar = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
     private let hint = UILabel()
     /// Above the bar, so that changing the day shows at once.
@@ -69,9 +78,12 @@ final class PlayerViewController: UIViewController {
         }
     }
 
-    init(assets: InstalledAssets, importer: AssetImporter) {
+    init(assets: InstalledAssets, importer: AssetImporter, notice: String? = nil,
+         onArrival: ((InstalledAssets) -> Void)? = nil) {
         self.assets = assets
         self.importer = importer
+        self.notice = notice
+        self.onArrival = onArrival
         super.init(nibName: nil, bundle: nil)
     }
     required init?(coder: NSCoder) { fatalError("not supported") }
@@ -85,6 +97,7 @@ final class PlayerViewController: UIViewController {
         johnny.look = PictureLook.saved(in: .standard)
 
         buildControls()
+        if assets.isSample { buildInvitation() }
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
         tap.delegate = self
         view.addGestureRecognizer(tap)
@@ -94,17 +107,36 @@ final class PlayerViewController: UIViewController {
                        name: UIApplication.willResignActiveNotification, object: nil)
         nc.addObserver(self, selector: #selector(becomeActive),
                        name: UIApplication.didBecomeActiveNotification, object: nil)
-        nc.addObserver(self, selector: #selector(voiceOverChanged),
-                       name: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil)
+        for name in [UIAccessibility.voiceOverStatusDidChangeNotification,
+                     UIAccessibility.switchControlStatusDidChangeNotification] {
+            nc.addObserver(self, selector: #selector(assistanceChanged), name: name, object: nil)
+        }
 
         isActive = UIApplication.shared.applicationState != .background
+        #if DEBUG
+        // Simulator pictures: JC_DATE=6-15-23 is June 15 at 11 PM.
+        let parts = (ProcessInfo.processInfo.environment["JC_DATE"] ?? "").split(separator: "-").compactMap { Int($0) }
+        if parts.count == 3 {
+            let calendar = Calendar(identifier: .gregorian)
+            let year = calendar.component(.year, from: Date())
+            let date = calendar.date(from: DateComponents(year: year, month: parts[0], day: parts[1], hour: parts[2]))
+            johnny.dateOffset = date?.timeIntervalSinceNow
+        }
+        #endif
         johnny.start(assets)
         refresh()
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        if UIAccessibility.isVoiceOverRunning {
+        if notice != nil { changeFiles() }
+        if assets.isSample {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+                self?.invitationIsNew = false
+                self?.updateInvitation(controls: self?.bar.isHidden == false)
+            }
+        }
+        if Self.controlsStay {
             setControls(visible: true)
         } else if !UserDefaults.standard.bool(forKey: "controlsHintSeen") {
             UIView.animate(withDuration: 0.4, delay: 1) { self.hint.alpha = 1 }
@@ -154,7 +186,7 @@ final class PlayerViewController: UIViewController {
 
     @objc private func resign() { isActive = false; refresh() }
     @objc private func becomeActive() { isActive = true; refresh() }
-    @objc private func voiceOverChanged() { setControls(visible: UIAccessibility.isVoiceOverRunning) }
+    @objc private func assistanceChanged() { setControls(visible: Self.controlsStay) }
 
     // MARK: - Controls
 
@@ -223,9 +255,10 @@ final class PlayerViewController: UIViewController {
             UIDeferredMenuElement.uncached { [weak self] done in done(self?.menuItems() ?? []) },
         ])
 
-        let stack = UIStackView(arrangedSubviews: [
-            previousDayButton, pauseButton, speedButton, nextDayButton, soundButton, menuButton,
-        ])
+        // The empty island has no story to go through.
+        let stack = UIStackView(arrangedSubviews: assets.isSample
+            ? [pauseButton, speedButton, soundButton, menuButton]
+            : [previousDayButton, pauseButton, speedButton, nextDayButton, soundButton, menuButton])
         stack.distribution = .fillEqually
         stack.translatesAutoresizingMaskIntoConstraints = false
         bar.contentView.addSubview(stack)
@@ -241,6 +274,8 @@ final class PlayerViewController: UIViewController {
         hint.font = .preferredFont(forTextStyle: .callout)
         hint.adjustsFontForContentSizeCategory = true
         hint.textColor = .white
+        hint.textAlignment = .center
+        hint.numberOfLines = 0
         hint.shadowColor = .black
         hint.shadowOffset = CGSize(width: 0, height: 1)
         hint.alpha = 0
@@ -251,6 +286,8 @@ final class PlayerViewController: UIViewController {
         dayLabel.font = .preferredFont(forTextStyle: .callout)
         dayLabel.adjustsFontForContentSizeCategory = true
         dayLabel.textColor = .white
+        dayLabel.textAlignment = .center
+        dayLabel.numberOfLines = 0
         dayLabel.translatesAutoresizingMaskIntoConstraints = false
         dayPill.contentView.addSubview(dayLabel)
         dayPill.layer.cornerRadius = 14
@@ -278,8 +315,66 @@ final class PlayerViewController: UIViewController {
             dayPill.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor, constant: 8),
             bar.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -16),
             hint.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            hint.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor, constant: 16),
             hint.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -24),
         ])
+    }
+
+    private func buildInvitation() {
+        invitationText.text = "Nobody lives here yet. The castaway comes with the original 1992 screensaver."
+        invitationText.font = .preferredFont(forTextStyle: .callout)
+        invitationText.adjustsFontForContentSizeCategory = true
+        invitationText.maximumContentSizeCategory = .accessibilityMedium
+        invitationText.textColor = .white
+        invitationText.textAlignment = .center
+        invitationText.numberOfLines = 0
+
+        var config = UIButton.Configuration.filled()
+        config.title = "Add the Original Files"
+        config.image = UIImage(systemName: "folder.badge.plus")
+        config.imagePadding = 8
+        config.cornerStyle = .capsule
+        let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in self?.changeFiles() })
+        button.maximumContentSizeCategory = .accessibilityMedium
+        button.accessibilityIdentifier = "add-files"
+
+        invitation.addArrangedSubview(invitationText)
+        invitation.addArrangedSubview(button)
+        invitation.axis = .vertical
+        invitation.alignment = .center
+        invitation.spacing = 10
+        invitation.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(invitation)
+        let safe = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            invitation.topAnchor.constraint(equalTo: safe.topAnchor, constant: 12),
+            invitation.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            invitation.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor, constant: 24),
+            invitation.widthAnchor.constraint(lessThanOrEqualToConstant: 380),
+        ])
+    }
+
+    /// The text goes above the picture. Where there is no room, the button is
+    /// enough.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard assets.isSample else { return }
+        let picture = min(view.bounds.height, view.bounds.width * 3 / 4)
+        let room = (view.bounds.height - picture) / 2 - view.safeAreaInsets.top
+        let hides = room < 130
+        if invitationText.isHidden != hides {
+            invitationText.isHidden = hides
+            updateInvitation(controls: !bar.isHidden)
+        }
+    }
+
+    /// On top of the picture, the button comes and goes with the controls once
+    /// it has been there for a while.
+    private func updateInvitation(controls: Bool) {
+        let shows = !invitationText.isHidden || invitationIsNew || controls
+        UIView.animate(withDuration: 0.2, delay: 0, options: .beginFromCurrentState) {
+            self.invitation.alpha = shows ? 1 : 0
+        }
     }
 
     private func menuItems() -> [UIMenuElement] {
@@ -307,13 +402,13 @@ final class PlayerViewController: UIViewController {
                 }
             })
         let files = UIAction(
-            title: "Game Files…", image: UIImage(systemName: "folder")
+            title: assets.isSample ? "Add the Original Files…" : "Game Files…", image: UIImage(systemName: "folder")
         ) { [weak self] _ in self?.changeFiles() }
         let about = UIAction(
             title: "About", image: UIImage(systemName: "info.circle")
         ) { [weak self] _ in self?.showAbout() }
         return [
-            UIMenu(options: .displayInline, children: [startOver, dates]),
+            UIMenu(options: .displayInline, children: assets.isSample ? [dates] : [startOver, dates]),
             UIMenu(options: .displayInline, children: [looks]),
             UIMenu(options: .displayInline, children: [files, about]),
         ]
@@ -334,12 +429,22 @@ final class PlayerViewController: UIViewController {
         setControls(visible: bar.isHidden)
     }
 
-    private func setControls(visible: Bool) {
+    /// VoiceOver and Switch Control can't tap the picture to bring the
+    /// controls back, so they never hide then.
+    private static var controlsStay: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["JC_CONTROLS_STAY"] != nil { return true }
+        #endif
+        return UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+    }
+
+    private func setControls(visible wanted: Bool) {
+        let visible = wanted || Self.controlsStay
         if visible {
             // The story may have moved on since.
             refresh()
             bar.isHidden = false
-            dayPill.isHidden = false
+            dayPill.isHidden = assets.isSample
         }
         UIView.animate(withDuration: 0.2, delay: 0, options: .beginFromCurrentState) {
             self.bar.alpha = visible ? 1 : 0
@@ -347,14 +452,15 @@ final class PlayerViewController: UIViewController {
         } completion: { finished in
             guard finished else { return }
             self.bar.isHidden = !visible
-            self.dayPill.isHidden = !visible
+            self.dayPill.isHidden = !visible || self.assets.isSample
         }
+        updateInvitation(controls: visible)
         if visible { scheduleHide() } else { hideTimer?.invalidate() }
     }
 
     private func scheduleHide() {
         hideTimer?.invalidate()
-        guard !userPaused, !UIAccessibility.isVoiceOverRunning else { return }
+        guard !userPaused, !Self.controlsStay else { return }
         hideTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
             self?.setControls(visible: false)
         }
@@ -367,14 +473,19 @@ final class PlayerViewController: UIViewController {
     private func changeFiles(forSound: Bool = false) {
         setControls(visible: false)
         let screen = ImportViewController(
-            importer: importer, isWelcome: false, isForSound: forSound
+            importer: importer, isWelcome: assets.isSample, isForSound: forSound, notice: notice
         ) { [weak self] assets in
             guard let self else { return }
+            if let onArrival = self.onArrival {
+                self.dismiss(animated: true) { onArrival(assets) }
+                return
+            }
             self.dismiss(animated: true)
             self.assets = assets
             self.replay { $0.start(assets) }
             self.refresh()
         }
+        notice = nil
         let nav = UINavigationController(rootViewController: screen)
         nav.overrideUserInterfaceStyle = .dark  // for the title too
         nav.modalPresentationStyle = .formSheet
@@ -416,6 +527,12 @@ final class PlayerViewController: UIViewController {
             Made by d4rkwyng. Open source under the MIT license.
             """,
             preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Help", style: .default) { _ in
+            UIApplication.shared.open(HelpViewController.guideURL)
+        })
+        alert.addAction(UIAlertAction(title: "Privacy Policy", style: .default) { _ in
+            UIApplication.shared.open(HelpViewController.privacyURL)
+        })
         alert.addAction(UIAlertAction(title: "Source Code", style: .default) { _ in
             UIApplication.shared.open(URL(string: "https://github.com/d4rkwyng/johnny-castaway-mac")!)
         })
@@ -455,9 +572,10 @@ private final class MenuButton: UIButton {
 }
 
 extension PlayerViewController: UIGestureRecognizerDelegate {
-    /// Taps on the control bar belong to its buttons.
+    /// Taps on the control bar and on the invitation belong to their buttons.
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        !(touch.view?.isDescendant(of: bar) ?? false)
+        guard let touched = touch.view else { return true }
+        return !touched.isDescendant(of: bar) && !touched.isDescendant(of: invitation)
     }
 }
 

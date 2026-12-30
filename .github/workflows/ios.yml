@@ -1,0 +1,35 @@
+# The lab Macs only have simulators from iOS 26 on, so older versions are
+# tested here, with made-up game files: the original ones are copyrighted.
+name: iOS 18
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "ios/**"
+      - "Sources/JohnnyKit/**"
+      - "Scripts/ios-ui-tests.sh"
+      - ".github/workflows/ios.yml"
+
+jobs:
+  ui-tests:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - name: Write made-up game files
+        run: JC_WRITE_MADE_UP_GAME="$RUNNER_TEMP/game" swift test --filter MadeUpGameTests
+      - name: Run the UI tests
+        run: |
+          xcrun simctl list runtimes
+          UDID=$(xcrun simctl list devices "iOS 18.5" available | grep -F "iPhone 16e (" | grep -oE '[0-9A-F-]{36}' | head -1)
+          Scripts/ios-ui-tests.sh "$UDID" "$RUNNER_TEMP/game" "$RUNNER_TEMP/out"
+      - name: Show what went wrong
+        if: failure()
+        run: tail -60 "$RUNNER_TEMP/out/xcodebuild.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/out/shots
+          if-no-files-found: ignore

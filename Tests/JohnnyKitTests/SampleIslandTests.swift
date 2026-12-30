@@ -1,0 +1,71 @@
+//
+//  Johnny Castaway — the island that plays before the game files are there.
+//
+
+import CastawayEngine
+import Foundation
+import XCTest
+@testable import JohnnyKit
+
+final class SampleIslandTests: XCTestCase {
+    private let folder = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("ios/JohnnyCastaway/Sample")
+
+    func testLoads() throws {
+        let sample = try SampleIsland.load(from: folder)
+        XCTAssertTrue(sample.isSample)
+        XCTAssertTrue(SoundPlayer(folder: sample.directory).hasSounds)
+    }
+
+    /// Every scene shows something and comes to an end by itself. They run side
+    /// by side, because playing them all takes minutes in a debug build.
+    func testEverySceneEnds() throws {
+        let files = try SampleIsland.load(from: folder).files
+        let scenes = Show.allScenes
+        let lock = NSLock()
+        var problems: [String] = []
+        DispatchQueue.concurrentPerform(iterations: scenes.count) { index in
+            guard let problem = Self.problem(in: scenes[index], files: files) else { return }
+            lock.lock()
+            problems.append(problem)
+            lock.unlock()
+        }
+        XCTAssertEqual(problems, [])
+    }
+
+    private static func problem(in scene: SceneID, files: GameFiles) -> String? {
+        var settings = ShowSettings()
+        settings.showsIntro = false
+        settings.wipes = false
+        settings.forcedScene = scene
+        let show = Show(files: files, seed: 1, settings: settings)
+        show.step()
+        let first = show.picture
+        var hasMoved = false
+        var updates = 0
+        while show.currentScene == scene, updates < 3000 {
+            show.step()
+            hasMoved = hasMoved || show.picture != first
+            updates += 1
+        }
+        if updates >= 3000 { return "\(scene) doesn't end" }
+        if updates <= 20 { return "\(scene) is over at once" }
+        return hasMoved ? nil : "\(scene) stands still"
+    }
+
+    /// The real story must not move on while only the sample plays.
+    func testKeepsItsOwnStory() throws {
+        XCTAssertNotEqual(StoryKeeper.sampleSuite, Bundle.main.bundleIdentifier)
+        let real = try XCTUnwrap(UserDefaults(suiteName: "SampleIslandTests"))
+        defer { real.removePersistentDomain(forName: "SampleIslandTests") }
+        let story = StoryKeeper(defaults: real)
+        let before = story.progress
+        let sample = StoryKeeper.forSample()
+        sample.restart()
+        sample.skipToNextDay()
+        XCTAssertEqual(sample.progress.chapter, 2)
+        XCTAssertEqual(story.progress, before)
+        sample.restart()
+    }
+}
