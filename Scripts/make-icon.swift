@@ -100,24 +100,30 @@ let pixelArt = """
     cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
     """
 
-/// The picture at 1024x1024 with hard pixel edges, ready to be scaled down.
-func pixelArtImage() -> CGImage {
+/// The picture with hard 16x16 squares per pixel, ready to be scaled down.
+/// `margin` repeats the outermost pixels that many times on every side.
+func pixelArtImage(margin: Int = 0) -> CGImage {
     let rows = pixelArt.split(separator: "\n")
     precondition(rows.count == 64 && rows.allSatisfy { $0.count == 64 }, "the picture must be 64x64")
+    let side = 64 + 2 * margin
     let ctx = CGContext(
-        data: nil, width: 1024, height: 1024, bitsPerComponent: 8, bytesPerRow: 0,
+        data: nil, width: side * 16, height: side * 16, bitsPerComponent: 8, bytesPerRow: 0,
         space: CGColorSpace(name: CGColorSpace.sRGB)!,
         bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-    for (y, row) in rows.enumerated() {
-        for (x, letter) in row.enumerated() {
+    let letters = rows.map(Array.init)
+    for y in 0..<side {
+        for x in 0..<side {
+            let letter = letters[min(max(y - margin, 0), 63)][min(max(x - margin, 0), 63)]
             ctx.setFillColor(rgb(palette[letter]!))
-            ctx.fill(CGRect(x: x * 16, y: (63 - y) * 16, width: 16, height: 16))
+            ctx.fill(CGRect(x: x * 16, y: (side - 1 - y) * 16, width: 16, height: 16))
         }
     }
     return ctx.makeImage()!
 }
 
 let picture = pixelArtImage()
+let bleedMargin = 8
+let bleedPicture = pixelArtImage(margin: bleedMargin)
 
 /// The macOS app-icon squircle: a rounded rect whose corners are n=3
 /// superellipse quarters. Tahoe only displays legacy icns artwork as-is
@@ -175,8 +181,11 @@ func drawIcon(_ ctx: CGContext, pixels: Int, fullBleed: Bool = false) {
     ctx.addPath(squirclePath(in: plate, cornerBox: 261))
     ctx.clip()
     // Fills the whole plate so the silhouette is exactly the squircle
-    // (gaps would re-trigger the legacy treatment).
-    ctx.draw(picture, in: plate)
+    // (gaps would re-trigger the legacy treatment). The picture runs past the
+    // clip, so only the clip softens the edge; its own border would add a
+    // second, paler one at small sizes.
+    let bleed = plate.width / 64 * CGFloat(bleedMargin)
+    ctx.draw(bleedPicture, in: plate.insetBy(dx: -bleed, dy: -bleed))
     ctx.endTransparencyLayer()
 }
 
