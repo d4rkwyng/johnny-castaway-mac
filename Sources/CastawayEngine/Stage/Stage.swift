@@ -104,8 +104,11 @@ struct Stage {
     mutating func drawDecoration() {
         guard scenery?.setting.holiday != nil else { return }
         scenery?.drawDecoration(on: &picture, onlyWhereZero: added)
-        for stroke in strokes {
-            if case .sprite(let sheet, _, _, _, _) = stroke, sheet.passesInFront { Self.draw(stroke, on: &picture) }
+        // What's drawn after the ship is in front of the ship as well.
+        let ship = strokes.firstIndex { stroke in
+            if case .sprite(let sheet, _, _, _, _) = stroke { return sheet.passesInFront }
+            return false
         }
+        for stroke in strokes[(ship ?? strokes.endIndex)...] { Self.draw(stroke, on: &picture) }
     }
 }

@@ -162,7 +162,7 @@ final class ShowTests: XCTestCase {
             for number in arrival..<plain.count {
                 for place in plain[number].indices where plain[number][place] == side && plain[before][place] != side {
                     if decorated[before][place] != plain[before][place] { covered += 1 }
-                    if decorated[number][place] != side { 
+                    if decorated[number][place] != side {
                         return XCTFail("""
                             \(holiday), picture \(number) of \(plain.count), ship from \(arrival), \
                             x \(place % ShowPicture.width), y \(place / ShowPicture.width): \
