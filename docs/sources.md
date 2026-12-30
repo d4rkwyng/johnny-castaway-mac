@@ -13,7 +13,13 @@ Consulted:
   random number function, Apple's and Swift's documentation.
 - The days of the story as told on https://johnny-castaway.com/story.html, a
   page by people who watched the original, passed on as a list of facts. The
-  order of days 6 and 7 and the longer sessions come from it.
+  order of days 6 and 7 comes from it.
+- Timings and sights from public video recordings of the original, also passed
+  on as a list of facts: https://www.youtube.com/watch?v=pm9jzLMxnPg,
+  https://www.youtube.com/watch?v=hVgGfKY91Lg,
+  https://www.youtube.com/watch?v=3zn85ueJVhE and
+  https://www.youtube.com/watch?v=r10WuRo7c50. The session length, the number of
+  clouds and the ship's session without a decoration come from it.
 - Pictures made by this engine, compared with that description.
 
 Not opened, searched for or copied from:

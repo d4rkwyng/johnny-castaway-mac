@@ -34,7 +34,6 @@ public final class GameFiles: Sendable {
             default: break
             }
         }
-        sheets["GJPROW.BMP"]?.passesInFront = true
         palette = try Artwork.palette(from: ChunkedEntry(name: "JOHNCAST.PAL", archive: archive))
         self.reels = reels
         self.screenplays = screenplays

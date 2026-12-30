@@ -133,48 +133,6 @@ final class ShowTests: XCTestCase {
         for (one, next) in zip(chapters, chapters.dropFirst()) { XCTAssert(next == one || next == one % 11 + 1) }
     }
 
-    func testThePassingShipHidesTheDecoration() throws {
-        let files = try GameFixture.files()
-        func pictures(_ decoration: ShowSettings.Decoration) -> [[UInt8]] {
-            var settings = plainSettings(scene: SceneID("VISITOR", 3))
-            settings.decoration = decoration
-            let show = Show(files: files, seed: 1, settings: settings, clock: TestClock().clock)
-            var pictures: [[UInt8]] = []
-            repeat {
-                show.step()
-                pictures.append(show.picture.pixels)
-            } while show.currentScene != nil && pictures.count < 1000
-            return pictures
-        }
-        let plain = pictures(.none)
-        for holiday in Holiday.allCases {
-            let decorated = pictures(.always(holiday))
-            XCTAssertEqual(decorated.count, plain.count)
-            XCTAssertNotEqual(decorated[0], plain[0], "\(holiday)")
-            // From when the ship comes in at the left, what's in front of the
-            // island is its side, in one color, and nothing may show on it.
-            let edge = 250 * ShowPicture.width
-            let side = plain[plain.count - 2][edge]
-            let arrival = try XCTUnwrap(plain.firstIndex { $0[edge] == side })
-            XCTAssertGreaterThan(arrival, plain.count / 2)
-            let before = arrival - 1 // Johnny has left by then.
-            var covered = 0
-            for number in arrival..<plain.count {
-                for place in plain[number].indices where plain[number][place] == side && plain[before][place] != side {
-                    if decorated[before][place] != plain[before][place] { covered += 1 }
-                    if decorated[number][place] != side {
-                        return XCTFail("""
-                            \(holiday), picture \(number) of \(plain.count), ship from \(arrival), \
-                            x \(place % ShowPicture.width), y \(place / ShowPicture.width): \
-                            \(decorated[number][place]) in front of \(side), before \(decorated[before][place]) and \(plain[before][place])
-                            """)
-                    }
-                }
-            }
-            XCTAssertGreaterThan(covered, 1000, "\(holiday)")
-        }
-    }
-
     func testSessionsLastAFewMinutes() throws {
         let files = try GameFixture.files()
         for hour in [12, 0] {
@@ -192,7 +150,7 @@ final class ShowTests: XCTestCase {
             let minutes = lengths.dropFirst().dropLast().map { Double($0) * 0.055 / 60 }
             let average = minutes.reduce(0, +) / Double(minutes.count)
             print("Sessions at \(hour): \(average) minutes on average, \(minutes.min()!) to \(minutes.max()!).")
-            XCTAssert((2.5...5).contains(average), "\(hour): \(average)")
+            XCTAssert((4...6.5).contains(average), "\(hour): \(average)")
         }
     }
 

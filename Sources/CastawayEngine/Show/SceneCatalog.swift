@@ -42,6 +42,9 @@ struct Scene: Sendable {
         static let chapter = Traits(rawValue: 1 << 8)
         /// Works on the standing raft, so there has to be one.
         static let needsRaft = Traits(rawValue: 1 << 9)
+        /// Something passes in front of the island, and a decoration would be
+        /// in front of that.
+        static let undecorated = Traits(rawValue: 1 << 10)
     }
 
     static let leftDrawingShift = 272
@@ -98,7 +101,7 @@ enum SceneCatalog {
         Scene("ACTIVITY", 8, "John Bath", from: .a, to: .d, shift: -211...40, [.touchesWater]),
         Scene("ACTIVITY", 9, "Native 3", from: .e, shift: 0...0, [.closes, .touchesWater]),
         Scene("VISITOR", 1, "Visitor 3", from: .a, to: .a, shift: 0...0, [.touchesWater, .daylight, .rare]),
-        Scene("VISITOR", 3, "Visitor 6", from: .b, shift: 0...0, [.closes, .touchesWater, .daylight, .rare]),
+        Scene("VISITOR", 3, "Visitor 6", from: .b, shift: 0...0, [.closes, .touchesWater, .daylight, .rare, .undecorated]),
         Scene("VISITOR", 4, "Coconut Drop L & R", from: .d, shift: 0...40, [.closes]),
         Scene("VISITOR", 6, "Coconut 360", from: .d, to: .d, shift: -272...40),
         Scene("VISITOR", 7, "Coconut Chase", from: .d, to: .d, shift: -272...40),

@@ -105,6 +105,39 @@ final class StoryTests: XCTestCase {
         }
     }
 
+    func testTheIslandChangesPlaceAndTide() {
+        for night in [false, true] {
+            var progress = StoryProgress()
+            var dice = Dice(seed: 3)
+            var low = 0, elsewhere = 0, counts: [Int] = []
+            for _ in 0..<2000 {
+                let plan = SessionPlanner(settings: ShowSettings(), progress: progress, isNight: night, holiday: nil)
+                    .plan(dice: &dice)
+                progress.note(plan.scenes.map(\.id))
+                if plan.setting.tide == .low { low += 1 }
+                if plan.setting.offset.x != 0 { elsewhere += 1 }
+                counts.append(plan.scenes.count)
+            }
+            let average = Double(counts.reduce(0, +)) / 2000
+            print("night \(night): \(low / 20)% at low tide, \(elsewhere / 20)% elsewhere, \(average) scenes.")
+            XCTAssertGreaterThan(low, 100)
+            XCTAssertGreaterThan(elsewhere, 500)
+            XCTAssertGreaterThan(average, 6)
+        }
+    }
+
+    func testNoDecorationWhenTheShipPasses() {
+        func holiday(_ file: String, _ part: Int) -> Holiday? {
+            var settings = ShowSettings()
+            settings.forcedScene = SceneID(file, part)
+            var dice = Dice(seed: 1)
+            return SessionPlanner(settings: settings, progress: StoryProgress(), isNight: false, holiday: .christmas)
+                .plan(dice: &dice).setting.holiday
+        }
+        XCTAssertNil(holiday("VISITOR", 3))
+        XCTAssertEqual(holiday("VISITOR", 5), .christmas)
+    }
+
     func testTheRaftStandsUntilHeLeavesOnIt() {
         func raft(_ scene: String, _ part: Int) -> Int? {
             var settings = ShowSettings()

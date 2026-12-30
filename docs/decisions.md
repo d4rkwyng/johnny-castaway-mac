@@ -13,14 +13,14 @@ and random times therefore happen exactly once.
 instruction names a rectangle. Copying all that's visible in it would also
 freeze waves and other figures that happen to be there. Waves, the raft and the
 decoration stay behind what scripts have added, such as the side of the tanker.
-The tanker itself also passes in front of the decoration, which otherwise is in
-front of everything on the island.
 
 **How long frames last.** `SectionPlayer` counts a frame's time from the moment
 the last frame gave way, or from its own first showing if it sets a new pace.
-The original's real speed hasn't been measured. To change the speed of
-everything, change `Timebase`. To change only how frames count, change
-`countedFrom` in `SectionPlayer`.
+BUILDING 1 as a whole takes as long as in a recording of the original on Windows
+3.1, to within about 1%. On Windows XP the original ran slower, with updates of
+62.5 ms, and that isn't imitated. To change the speed of everything, change
+`Timebase`. To change only how frames count, change `countedFrom` in
+`SectionPlayer`.
 
 **No gap between acts.** When a scene is over, the next act begins in the same
 update. While a new scene is still loading, the last picture of Johnny stays.
@@ -46,10 +46,21 @@ standing one goes. MARY 4 and WALKSTUF 2 draw loose boards next to it and need
 it. WALKSTUF 2 isn't chosen on days without a raft. This follows from what the
 scripts draw. Nobody has compared it with the original on screen.
 
-**How long a session is.** Three to six scenes and a closing one, about three
-minutes. People who watched the original remember a special event about every
-five minutes, which is a memory and not a measurement. Longer sessions have a
-price: the island stays put for a session, and the more scenes there are, the
-less often a place other than the usual one suits them all. The chance of a
-chapter is set per session, so that the story keeps its pace. To change this,
-change `openers` in `SessionPlanner` and the chance in `chapterToPlay`.
+**How long a session is.** Two to thirteen scenes and a closing one, about five
+minutes on average. In recordings of the original, sessions lasted from about
+one to ten minutes, and two that were timed on Windows 3.1 took 5:15 and 5:28.
+The chance of a chapter is set per session. To change the length, change
+`openers` in `SessionPlanner` and the chance in `chapterToPlay`.
+
+**Tide and place are settled first.** With so many scenes, one would nearly
+always need high tide, and one the usual place. The scenes are therefore chosen
+to suit the tide and, two times in three, a place picked beforehand. If all that
+fit were on lately, one of them comes again.
+
+**No decoration in the session with the big ship.** VISITOR 3 passes in front of
+the island, and the decoration is drawn last. A recording at Christmas shows two
+sessions with the tree and then the ship's session without it, from its start.
+That was seen once, and a change of date could also explain it.
+
+**How many clouds.** Mostly one and at most five. Five daytime sessions in two
+recordings had one or two. Another recording has more in some scenes.

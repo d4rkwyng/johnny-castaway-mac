@@ -83,7 +83,9 @@ struct Scenery {
         cloudsAreMirrored = dice.oneIn(2)
         surf = Surf(dice: Dice(seed: dice.next()))
 
-        for _ in 0..<dice.number(in: 2...8) {
+        // Mostly one. More are rare in recordings of the original.
+        let count = dice.pick([1, 2, 3, 4, 5], weight: { [8, 3, 2, 1, 1][$0 - 1] })!
+        for _ in 0..<count {
             let sprite = dice.pick(Array(Picture.clouds), weight: { [6, 3, 1][$0 - Picture.clouds.lowerBound] })!
             guard let size = sheet[sprite] else { continue }
             clouds.append(Cloud(sprite: sprite, place: Point(
