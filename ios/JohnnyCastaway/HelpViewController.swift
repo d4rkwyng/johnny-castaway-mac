@@ -18,11 +18,12 @@ final class HelpViewController: UIViewController {
         ("Then, on this device",
          "Tap Choose Files and pick both files, the folder they are in, or a zip of it. "
             + "You can also pick them one at a time. They are copied into this app and stay on this device."),
+        ("For sound",
+         "RESOURCE.MAP and RESOURCE.001 hold no sound. It comes from separate files, sound0.wav to "
+            + "sound24.wav; the guide says where to find them. Keep them in the same folder or zip, or "
+            + "add them later: tap the picture, then More > Game Files."),
         ("Why aren't they included?",
          "The artwork is still copyrighted, so everyone brings their own copy."),
-        ("Sound is optional",
-         "The original files hold no sound. If you have sound0.wav to sound24.wav, keep them in the "
-            + "same folder and choose the folder."),
     ]
 
     override func viewDidLoad() {
