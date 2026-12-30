@@ -146,7 +146,7 @@ final class JohnnyUITests: XCTestCase {
         }
         app.launch()
         try openPickerFolder()
-        pickFile("johnnycastaway")
+        pickFile("Setup")
         let open = app.buttons["Open"].firstMatch
         if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
         XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 30), app.debugDescription)
