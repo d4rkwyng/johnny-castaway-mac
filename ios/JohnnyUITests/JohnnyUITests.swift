@@ -234,22 +234,18 @@ final class JohnnyUITests: XCTestCase {
         app.buttons["More"].tap()
         XCTAssertTrue(app.buttons["Start Story Over"].waitForExistence(timeout: 5))
         snap("menu")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Skip to Next Day'")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
-
-        func dayInMenu(_ day: Int) -> XCUIElement {
-            app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label CONTAINS 'Day \(day) of 11'")).firstMatch
-        }
-        showControls()
-        app.buttons["More"].tap()
-        XCTAssertTrue(dayInMenu(2).waitForExistence(timeout: 5), app.debugDescription)
-        app.buttons["Go Back a Day"].tap()
-        showControls()
-        app.buttons["More"].tap()
-        XCTAssertTrue(dayInMenu(1).waitForExistence(timeout: 5), app.debugDescription)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
-        XCTAssertTrue(app.buttons["Go Back a Day"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Start Story Over"].waitForNonExistence(timeout: 5))
+
+        // Changing the day also ends the pause.
+        showControls()
+        XCTAssertTrue(app.staticTexts["Day 1 of 11"].exists)
+        app.buttons["Skip to next day"].tap()
+        XCTAssertTrue(app.staticTexts["Day 2 of 11"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
+        snap("day-2")
+        app.buttons["Go back a day"].tap()
+        XCTAssertTrue(app.staticTexts["Day 1 of 11"].waitForExistence(timeout: 3))
 
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(3)

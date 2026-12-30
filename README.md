@@ -125,8 +125,8 @@ On first run it asks for the same two files. Choose them, the folder they
 are in, or a zip, from the Files app. For sound, put the
 [sound files](#sound) in the same folder or zip, or add them later under
 Game Files… in the player's ⋯ menu. The app follows the device's silent mode. AirDrop and iCloud Drive both work for getting
-them there. Tap the picture for the controls: pause, fast-forward (2×, 5×, 10×), sound,
-next and previous story day, holidays and night, smooth colors,
+them there. Tap the picture for the controls: previous and next story day, pause,
+fast-forward (2×, 5×, 10×), sound, holidays and night, smooth colors,
 and changing the game files.
 
 `Scripts/ios-ui-tests.sh "iPhone 17" Assets` runs the UI tests in a simulator.
