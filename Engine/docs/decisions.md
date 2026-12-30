@@ -50,7 +50,7 @@ its own series, so it doesn't influence what scenes do.
 **Which scenes keep the raft.** Only MARY 5 draws a whole raft, so only there the
 standing one goes. MARY 4 and WALKSTUF 2 draw loose boards next to it and need
 it. WALKSTUF 2 isn't chosen on days without a raft. This follows from what the
-scripts draw. Nobody has compared it with the original on screen.
+scripts draw. For MARY 4 and MARY 5 two recordings of the story show the same.
 
 **How long a session is.** Three to fifteen scenes and a closing one, about five
 minutes on average. In recordings of the original, sessions lasted from about
@@ -65,7 +65,8 @@ to suit them. If all that fit were on lately, one of them comes again.
 **No decoration in the session with the big ship.** VISITOR 3 passes in front of
 the island, and the decoration is drawn last. A recording at Christmas shows two
 sessions with the tree and then the ship's session without it, from its start.
-That was seen once, and a change of date could also explain it.
+A recording at Halloween shows the same: no pumpkin in the ship's session from
+its start, and one in every other session of the eight hours.
 
 **The open sea stays still.** The description lists whitecaps that swell and
 drift and white dots near the horizon, and up to 0.4.0 the engine drew them. Four
@@ -83,8 +84,30 @@ reference pictures show and scripts are drawn for. In 7 it was 272 pixels to the
 left of that and 10 lower, which is where the scenes drawn on the left belong. In
 the other 31 it was up to 220 pixels to the left, never to the right, and between
 20 above and 102 below the place in the reference pictures. Low tide was seen 7
-times, 6 of them in the usual place and once on the left. The scenes for the left
-all touch the water, so here it comes only in the usual place.
+times, 6 of them in the usual place and once on the left. Other recordings show it
+elsewhere too, by day and by night, so it can come with any place.
+
+**Fishing at low tide.** He fishes on both sides at low tide in at least four
+sessions of the original, so those scenes don't need high tide. The two where a
+shark or a big fish comes ashore still do. He also fishes on the right with the
+island in its usual place, where the line runs off the edge of the picture.
+
+**Where the island is in the story.** Two recordings of all eleven days agree
+that it is in its usual place on days 1, 2, 6 and 7. On day 4 it was 57 and 73
+pixels below the reference place, on day 5 once 72 below, and on day 8 it was 3
+and 70 pixels to the left, at different heights. So the date and the invitation
+to it change height only, and the farewell can be anywhere but far left.
+The pictures of every day, and the size of the raft, are the same as here.
+
+**When a story day begins.** Viewers of the original report on
+johnny-castaway.com that a new day of the story began at the "start of day" hour
+of its settings, not at midnight, and that a day's scene had to be seen before
+the next one came. So a story day begins with daylight here, at 9 unless the
+settings say otherwise. Holidays still go by the date.
+
+**A start isn't always the same.** The opening picture always comes first. In
+three recordings an ordinary session follows, and in one the chapter of the day.
+That fits a chance per session, so the chance stays.
 
 **How a session ends.** The original doesn't fade. Black closes in as a circle or
 a rectangle from the middle, from the right, or in steps from a corner. It takes

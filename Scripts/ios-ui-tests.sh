@@ -4,6 +4,7 @@
 # Without the folder only the welcome-screen tests run. The files, and
 # johnnycastaway.exe if the folder has it, are copied
 # into the simulator's "On My iPhone/iPad" storage, never into the repo.
+# ONLY=testName runs a single test.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 DEVICE=$1; ASSETS=${2:-}; OUT=${3:-$PWD/.dd/ios-ui}
@@ -49,7 +50,7 @@ rm -rf "$OUT/result.xcresult" "$OUT/shots"
 RC=0
 xcodebuild test -project ios/JohnnyCastaway.xcodeproj -scheme JohnnyCastaway \
     -destination "id=$UDID" -derivedDataPath "$OUT/dd" -resultBundlePath "$OUT/result.xcresult" \
-    -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > "$OUT/xcodebuild.log" 2>&1 || RC=$?
+    ${ONLY:+-only-testing:JohnnyUITests/JohnnyUITests/$ONLY} -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > "$OUT/xcodebuild.log" 2>&1 || RC=$?
 grep -E "error:|warning: .*swift|Test Case.*(passed|failed|skipped)|\*\* " "$OUT/xcodebuild.log" | sort -u || true
 [[ -d $OUT/result.xcresult ]] && xcrun xcresulttool export attachments \
     --path "$OUT/result.xcresult" --output-path "$OUT/shots" >/dev/null || true

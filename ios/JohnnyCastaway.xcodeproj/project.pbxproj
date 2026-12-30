@@ -16,6 +16,7 @@
 		A1000000000000000000002A /* PretendDateViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002A; };
 		A10000000000000000000009 /* JohnnyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000A; };
 		A1000000000000000000000A /* Licenses.txt in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000C; };
+		A1000000000000000000002B /* Sample in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002B; };
 /* End PBXBuildFile section */
 /* Begin PBXContainerItemProxy section */
 		AB0000000000000000000001 = {isa = PBXContainerItemProxy; containerPortal = A90000000000000000000001; proxyType = 1; remoteGlobalIDString = A60000000000000000000001; remoteInfo = JohnnyCastaway; };
@@ -37,13 +38,14 @@
 		A2000000000000000000000A /* JohnnyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JohnnyUITests.swift; sourceTree = "<group>"; };
 		A2000000000000000000000B /* JohnnyUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = JohnnyUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A2000000000000000000000C /* Licenses.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = Licenses.txt; path = ../../Licenses.txt; sourceTree = "<group>"; };
+		A2000000000000000000002B /* Sample */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sample; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 /* Begin PBXFrameworksBuildPhase section */
 		A30000000000000000000001 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000005); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 /* Begin PBXGroup section */
 		A40000000000000000000001 = {isa = PBXGroup; children = (A40000000000000000000002, A40000000000000000000004, A40000000000000000000003); sourceTree = "<group>"; };
-		A40000000000000000000002 /* JohnnyCastaway */ = {isa = PBXGroup; children = (A20000000000000000000001, A20000000000000000000002, A20000000000000000000003, A20000000000000000000004, A20000000000000000000009, A2000000000000000000002A, A20000000000000000000005, A20000000000000000000007, A20000000000000000000008, A2000000000000000000000C); path = JohnnyCastaway; sourceTree = "<group>"; };
+		A40000000000000000000002 /* JohnnyCastaway */ = {isa = PBXGroup; children = (A20000000000000000000001, A20000000000000000000002, A20000000000000000000003, A20000000000000000000004, A20000000000000000000009, A2000000000000000000002A, A20000000000000000000005, A20000000000000000000007, A20000000000000000000008, A2000000000000000000002B, A2000000000000000000000C); path = JohnnyCastaway; sourceTree = "<group>"; };
 		A40000000000000000000003 /* Products */ = {isa = PBXGroup; children = (A20000000000000000000006, A2000000000000000000000B); name = Products; sourceTree = "<group>"; };
 		A40000000000000000000004 /* JohnnyUITests */ = {isa = PBXGroup; children = (A2000000000000000000000A); path = JohnnyUITests; sourceTree = "<group>"; };
 /* End PBXGroup section */
@@ -94,7 +96,7 @@
 		A70000000000000000000003 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000009); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 /* Begin PBXResourcesBuildPhase section */
-		A70000000000000000000002 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000006, A10000000000000000000007, A1000000000000000000000A); runOnlyForDeploymentPostprocessing = 0; };
+		A70000000000000000000002 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000006, A10000000000000000000007, A1000000000000000000002B, A1000000000000000000000A); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 /* Begin XCBuildConfiguration section */
 		A00000000000000000000001 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {

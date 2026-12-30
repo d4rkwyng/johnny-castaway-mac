@@ -1,5 +1,5 @@
 //
-//  Johnny Castaway for iOS/iPadOS — chooses the welcome screen or the player.
+//  Johnny Castaway for iOS/iPadOS — plays the game files, or the empty island until there are any.
 //
 
 import UIKit
@@ -26,7 +26,7 @@ final class RootViewController: UIViewController {
             if let assets {
                 self?.play(assets)
             } else {
-                self?.showWelcome(notice: notice)
+                self?.playSample(notice: notice)
             }
         }
     }
@@ -35,6 +35,17 @@ final class RootViewController: UIViewController {
         show(PlayerViewController(assets: assets, importer: importer))
     }
 
+    /// `notice` explains why the files are asked for again.
+    private func playSample(notice: String?) {
+        guard let folder = Bundle.main.url(forResource: "Sample", withExtension: nil),
+              let sample = try? SampleIsland.load(from: folder)
+        else { return showWelcome(notice: notice) }
+        show(PlayerViewController(assets: sample, importer: importer, notice: notice) { [weak self] assets in
+            self?.play(assets)
+        })
+    }
+
+    /// Only if the sample can't be read.
     private func showWelcome(notice: String?) {
         show(ImportViewController(importer: importer, isWelcome: true, notice: notice) { [weak self] assets in
             self?.play(assets)

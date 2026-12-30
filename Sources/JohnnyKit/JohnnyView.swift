@@ -8,7 +8,7 @@ import CastawayEngine
 import UIKit
 
 public final class JohnnyView: UIView {
-    private let story = StoryKeeper(defaults: .standard)
+    private var story = StoryKeeper(defaults: .standard)
     private var runner: ShowRunner?
     private var sound: SoundPlayer?
     private lazy var screen = PictureScreen(host: layer)
@@ -37,6 +37,7 @@ public final class JohnnyView: UIView {
 
     public func start(_ assets: InstalledAssets) {
         runner?.stop()
+        story = assets.isSample ? .forSample() : StoryKeeper(defaults: .standard)
         sound = SoundPlayer(folder: assets.directory)
         sound?.isMuted = isMuted
         let runner = ShowRunner(files: assets.files, sound: sound, story: story) { [weak self] picture in

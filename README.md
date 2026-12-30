@@ -21,7 +21,7 @@ It comes as a screensaver and as an app with a window, and shows the original
 You need an original copy of the screensaver.
 [It isn't included.](#you-must-supply-the-original-game-files)
 
-## Coming after 0.4.1
+## New in 0.4.2
 
 - The pictures and the sounds can be imported straight from the original
   installer, `johnnycastaway.exe`, and the sounds from `SCRANTIC.SCR`. There is
@@ -33,8 +33,13 @@ You need an original copy of the screensaver.
     place is 20 pixels lower than before. It used to move nearly every time.
   - Clouds come in all sizes, and some skies have none. Low tide is rarer.
   - The opening picture stays about a second and a half longer.
+  - Johnny also fishes at low tide, and low tide can come wherever the island is.
+  - On three of the story's days, the island isn't always in the same place.
+  - A new day of the story begins at 9 in the morning instead of at midnight.
 - The picture has [five looks](#the-looks) to choose from: with smoother edges
   in two ways, or like an old monitor.
+- Go back a story day with Shift-D, and pick the pretend date from a calendar.
+  The View menu has the story day and the date too.
 - The app has another new icon, pixel art of the island by day.
 
 ## New in 0.4.1
@@ -85,9 +90,8 @@ brew install --cask d4rkwyng/tap/johnny-castaway
 installs **both** the app and the screensaver. Launch **Johnny Castaway**
 from Applications once — on first run it asks for the
 [original screensaver](#you-must-supply-the-original-game-files):
-drag its files, their folder or a zip onto the window, or click
-**Choose Files…**. (Version 0.4.1 can't read the original installer yet, so
-[take the files out first](#you-must-supply-the-original-game-files).) That sets up the screensaver too. Then select
+drag its installer, its files, their folder or a zip onto the window, or click
+**Choose Files…**. That sets up the screensaver too. Then select
 **Johnny Castaway** in **System Settings → Screen Saver** (macOS 14 and 15,
 **Show All** under "Other"; macOS 12, **System Preferences → Desktop & Screen
 Saver**) or **System Settings → Wallpaper → Screen Saver**
@@ -100,7 +104,7 @@ brew trust --tap d4rkwyng/tap
 brew install --cask d4rkwyng/tap/johnny-castaway-saver
 ```
 
-Then import the resource files via the saver's **Options…** sheet.
+Then import the game files via the saver's **Options…** sheet.
 
 All zips (combined, app-only, saver-only) are on the
 [latest release](https://github.com/d4rkwyng/johnny-castaway-mac/releases/latest)
@@ -126,7 +130,7 @@ Johnny does his thing in a window. Press **H** for the key reference:
 | D | skip to the next story day (1–11) |
 | Shift-D | go back to the previous story day |
 | T | set date & time (preview holidays / night) |
-| C | smooth colors on / off; after 0.4.1, [the next look](#the-looks) |
+| C | change to [the next look](#the-looks) |
 | F | toggle fullscreen |
 | Q / Esc | quit |
 
@@ -144,22 +148,21 @@ swift run -c release JohnnyDemo scene FISHING 1   # one scene, over and over
 
 ### The looks
 
-Version 0.4.1 has two looks, **Original** and **Smooth Colors**. The other three
-come with the next version. All are made from the original artwork, and
-Original is what you get at first.
+There are five looks. All are made from the original artwork, and Original is
+what you get at first.
 
-| Look | Since | What it does |
-|---|---|---|
-| Original | always | the pixels of 1992, as they were drawn |
-| Smooth Colors | 0.4.1 | areas filled with a checkerboard of two colors get the one shade in between |
-| Crisp Edges | next version | also turns stairs into slanted edges, and keeps every line as thick as it was drawn |
-| Round Edges | next version | the same with longer, rounder curves |
-| Old Monitor | next version | the original pixels with scan lines and the soft glow of a monitor of the time |
+| Look | What it does |
+|---|---|
+| Original | the pixels of 1992, as they were drawn |
+| Smooth Colors | areas filled with a checkerboard of two colors get the one shade in between |
+| Crisp Edges | also turns stairs into slanted edges, and keeps every line as thick as it was drawn |
+| Round Edges | the same with longer, rounder curves |
+| Old Monitor | the original pixels with scan lines and the soft glow of a monitor of the time |
 
-In 0.4.1, turn Smooth Colors on or off with C or in the View menu, and for the
-screensaver in its **Options…** sheet. The next version has all five in the same
-places, and on iPhone and iPad under Look in the ⋯ menu. The last three need a
-graphics chip that supports Metal, which every Mac that runs macOS 12 has.
+Change the look with C or in the View menu, for the screensaver in its
+**Options…** sheet, and on iPhone and iPad under Look in the ⋯ menu. The last
+three need a graphics chip that supports Metal, which every Mac that runs
+macOS 12 has.
 
 ## iPhone and iPad
 
@@ -167,8 +170,10 @@ graphics chip that supports Metal, which every Mac that runs macOS 12 has.
 It isn't released yet: open the project in Xcode, choose your team under
 Signing & Capabilities, and run it on your device.
 
-On first run it asks for the [original screensaver](#you-must-supply-the-original-game-files).
-Choose its installer, its files, the folder they are in, or a zip, from the
+It opens with an empty island: our own pictures and sounds, drawn by
+`Scripts/make-sample.py`, with nobody on it. **Add the Original Files** brings
+the [original screensaver](#you-must-supply-the-original-game-files) and Johnny
+with it. Choose its installer, its files, the folder they are in, or a zip, from the
 Files app. If [sound](#sound) is missing, add it later with the speaker button.
 The app follows the device's silent mode. AirDrop and iCloud Drive both work for getting
 them there. Tap the picture for the controls: previous and next story day, pause,
@@ -233,9 +238,7 @@ RESOURCE.MAP and RESOURCE.001 in place, import just that file the same way; the
 pictures stay.
 
 Separate sound files work too: `sound0.wav` … `sound24.wav`, their folder or a
-zip. There is a set in the
-[JCOS repository](https://github.com/nivs1978/Johnny-Castaway-Open-Source/tree/master/JCOS/Resources).
-The original has no 11 or 13, and a missing file just stays silent. The
+zip. The original has no 11 or 13, and a missing file just stays silent. The
 screensaver's Options… sheet has a "Play sounds" toggle.
 
 ## Building
@@ -256,7 +259,7 @@ md5 Assets/RESOURCE.*                  # compare with the table above
 | `Sources/JohnnyKit` | shared by all three: runs the show, sound, the saved story, importing the files |
 | `Sources/JohnnyDemo` | the Mac app |
 | `Sources/JohnnySaver` | the screensaver |
-| `ios` | the iPhone and iPad app |
+| `ios` | the iPhone and iPad app, with the empty island it opens with |
 
 The engine is a Swift package of its own and knows nothing about the apps. Its
 tests need full Xcode:

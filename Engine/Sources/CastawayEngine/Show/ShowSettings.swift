@@ -11,6 +11,17 @@ public struct ShowSettings: Codable, Equatable, Sendable {
         case alwaysDay
         case alwaysNight
 
+        /// The hour when a new day of the story begins.
+        var startOfDay: Int {
+            switch self {
+            case .cycle(let start): return start
+            case .realNight(_, let to): return to
+            case .alwaysDay, .alwaysNight: return Self.usualStart
+            }
+        }
+
+        static let usualStart = 9
+
         func isNight(minuteOfDay: Int) -> Bool {
             switch self {
             case .alwaysDay: return false
@@ -34,7 +45,7 @@ public struct ShowSettings: Codable, Equatable, Sendable {
     }
 
     public var isSoundOn = true
-    public var light = Light.cycle(startHour: 9)
+    public var light = Light.cycle(startHour: Light.usualStart)
     /// nil to leave it to chance and to what the scenes need.
     public var tide: Tide?
     public var decoration = Decoration.byCalendar

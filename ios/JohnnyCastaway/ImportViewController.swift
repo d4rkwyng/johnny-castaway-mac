@@ -1,6 +1,6 @@
 //
-//  Johnny Castaway for iOS/iPadOS — first-run welcome and file import.
-//  Also shown as a sheet from the player to change the game files.
+//  Johnny Castaway for iOS/iPadOS — adding the original files, and changing them later.
+//  A sheet over the player.
 //
 
 import UIKit
@@ -43,13 +43,11 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
-        if !isWelcome {
-            navigationItem.leftBarButtonItem = UIBarButtonItem(
-                systemItem: .cancel, primaryAction: UIAction { [weak self] _ in
-                    self?.importer.discardPending()
-                    self?.dismiss(animated: true)
-                })
-        }
+        navigationItem.leftBarButtonItem = UIBarButtonItem(
+            systemItem: .cancel, primaryAction: UIAction { [weak self] _ in
+                self?.importer.discardPending()
+                self?.dismiss(animated: true)
+            })
         buildUI()
         updateRows()
         if let notice { setStatus(notice, isError: true) }
@@ -102,12 +100,12 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         icon.heightAnchor.constraint(equalTo: icon.widthAnchor).isActive = true
 
         let heading = label(
-            isWelcome ? "Welcome to Castaway" : isForSound ? "Add sound" : "Change the game files",
+            isWelcome ? "Bring the castaway" : isForSound ? "Add sound" : "Change the game files",
             .title1, .white, bold: true)
         heading.accessibilityTraits.insert(.header)
         let body = label(
             isWelcome
-                ? "Johnny needs the original 1992 screensaver. Choose its installer, "
+                ? "He comes from the original 1992 screensaver. Choose its installer, "
                     + "johnnycastaway.exe, which has everything. Or choose the folder or zip "
                     + "with RESOURCE.MAP, RESOURCE.001 and, for sound, SCRANTIC.SCR."
                 : isForSound
