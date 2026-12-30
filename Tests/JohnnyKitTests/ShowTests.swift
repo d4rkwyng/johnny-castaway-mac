@@ -172,10 +172,14 @@ private let originalFiles: GameFiles? = ProcessInfo.processInfo.environment["JC_
     @Test func timerWakesOncePerPicture() async throws {
         let runner = ShowRunner(files: try SyntheticGame().gameFiles(), sound: nil, story: Scratch().story) { _ in }
         runner.restart()
+        // Other tests can keep the main thread, and with it the timer, for long.
+        for _ in 0..<100 where runner.wakeUps == 0 { try await Task.sleep(nanoseconds: 50_000_000) }
+        let before = runner.wakeUps, start = ProcessInfo.processInfo.systemUptime
         try await Task.sleep(nanoseconds: 2_000_000_000)
+        let seconds = ProcessInfo.processInfo.systemUptime - start
         runner.stop()
         // 18 updates a second. A busy machine can only lower the number.
-        #expect(runner.wakeUps > 0 && runner.wakeUps <= 45)
+        #expect(before > 0 && Double(runner.wakeUps - before) <= seconds * 22.5)
     }
 
     /// A hidden window rests, and resting is not the same as being paused.
