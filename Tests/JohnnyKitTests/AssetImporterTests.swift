@@ -117,6 +117,33 @@ import Testing
         #expect(importer.damagedInstallMessage == nil)
     }
 
+    /// Files off a CD can't be written to, and Finder can lock files. A copy
+    /// that is locked as well could never be replaced or cleared away.
+    @Test func lockedAndLinkedFilesBecomePlainCopies() throws {
+        try SyntheticGame(marker: 1).write(to: folder("game"))
+        let map = folder("game/RESOURCE.MAP"), data = folder("game/RESOURCE.001")
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: map.path)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: data.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: data.path) }
+        try FileManager.default.createDirectory(at: folder("links"), withIntermediateDirectories: true)
+        for file in [map, data] {
+            try FileManager.default.createSymbolicLink(
+                at: folder("links/\(file.lastPathComponent)"), withDestinationURL: file)
+        }
+        for pick in ["game", "links", "game"] {
+            #expect(isInstalled(try importer.add([folder(pick)])))
+            #expect(importer.pendingFiles.isEmpty)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder("support").path) == ["JohnnyCastaway"])
+            for name in AssetImporter.requiredFiles {
+                let copy = importer.installDirectory.appendingPathComponent(name)
+                let found = try FileManager.default.attributesOfItem(atPath: copy.path)
+                #expect(found[.type] as? FileAttributeType == .typeRegular)
+                #expect(found[.immutable] as? Bool != true)
+                #expect(FileManager.default.isWritableFile(atPath: copy.path))
+            }
+        }
+    }
+
     @Test func unrelatedPickIsExplained() throws {
         try Data([1]).write(to: folder("holiday.jpg"))
         #expect(throws: ImportError.nothingFound) { _ = try importer.add([folder("holiday.jpg")]) }

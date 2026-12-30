@@ -46,13 +46,14 @@ public enum AssetLocator {
     /// too, like `importAssets(from:)`.
     @discardableResult
     public static func importAssets(picked urls: [URL]) throws -> Bool {
-        let staging = try gather(urls)
+        let staging = try gather(urls, acceptingSoundsAlone: containsAssets(processAppSupportDirectory))
         defer { try? FileManager.default.removeItem(at: staging) }
         return try importAssets(from: staging)
     }
 
-    /// Collects the picked game files into a temporary folder.
-    static func gather(_ urls: [URL]) throws -> URL {
+    /// Collects the picked game files into a temporary folder. Sounds alone
+    /// are enough only when there is a game to add them to.
+    static func gather(_ urls: [URL], acceptingSoundsAlone: Bool = false) throws -> URL {
         let fm = FileManager.default
         let staging = fm.temporaryDirectory.appendingPathComponent("JohnnyCastaway-\(UUID().uuidString)")
         do {
@@ -63,9 +64,10 @@ public enum AssetLocator {
                 guard fm.fileExists(atPath: url.path), containsAssets(folder) else { continue }
                 found.formUnion(try GameFileFinder.collect(from: [folder], into: staging))
             }
-            if let missing = requiredFiles.first(where: { !found.contains($0) }) {
-                throw found.isDisjoint(with: requiredFiles)
-                    ? ImportError.nothingFound : ImportError.missing(missing)
+            let isSoundOnly = found.isDisjoint(with: requiredFiles)
+            if isSoundOnly, !acceptingSoundsAlone { throw ImportError.nothingFound }
+            if !isSoundOnly, let missing = requiredFiles.first(where: { !found.contains($0) }) {
+                throw ImportError.missing(missing)
             }
             return staging
         } catch {
@@ -124,7 +126,8 @@ public enum AssetLocator {
         try install(from: source, into: processAppSupportDirectory)
         let shared = saverContainerDirectory
         if shared.standardizedFileURL != processAppSupportDirectory.standardizedFileURL {
-            do { try install(from: source, into: shared) } catch { return false }
+            // From our own copy, which is complete even if only sounds were added.
+            do { try install(from: processAppSupportDirectory, into: shared) } catch { return false }
         }
         return true
     }
@@ -133,6 +136,9 @@ public enum AssetLocator {
     /// `dest`, validates them with `GameFiles`, then
     /// swaps the staged directory into place atomically. On any failure
     /// the staging directory is removed and `dest` is left as it was.
+    ///
+    /// Sounds that `dest` has and `source` doesn't are kept, and so is the
+    /// game when `source` holds only sounds.
     ///
     /// No checksum check against the README's MD5s: those describe one
     /// specific release, while every original release (including
@@ -151,7 +157,7 @@ public enum AssetLocator {
         try fm.createDirectory(at: staging, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: staging) }
 
-        try copyAssets(from: source, to: staging)
+        try copyAssets(from: source, orFrom: dest, to: staging)
         _ = try GameFiles(folder: staging)
 
         if fm.fileExists(atPath: dest.path) {
@@ -168,26 +174,22 @@ public enum AssetLocator {
         }
     }
 
-    private static func copyAssets(from source: URL, to dest: URL) throws {
-        let fm = FileManager.default
-        try fm.createDirectory(at: dest, withIntermediateDirectories: true)
-
-        var names = requiredFiles
-        names += (0..<25).map { "sound\($0).wav" }
-
-        for name in names {
-            let from = source.appendingPathComponent(name)
-            guard fm.fileExists(atPath: from.path) else {
-                if requiredFiles.contains(name) {
-                    throw ImportError.missing(name)
-                }
-                continue
-            }
-            let to = dest.appendingPathComponent(name)
-            if fm.fileExists(atPath: to.path) {
-                try fm.removeItem(at: to)
-            }
-            try fm.copyItem(at: from, to: to)
+    private static func copyAssets(from source: URL, orFrom old: URL, to dest: URL) throws {
+        func has(_ folder: URL, _ name: String) -> Bool {
+            FileManager.default.fileExists(atPath: folder.appendingPathComponent(name).path)
+        }
+        // Both game files come from the same place. Two halves don't fit.
+        let isSoundOnly = !requiredFiles.contains { has(source, $0) }
+        for name in requiredFiles {
+            let folder = isSoundOnly ? old : source
+            guard has(folder, name) else { throw ImportError.missing(name) }
+            try GameFileFinder.copyContents(
+                of: folder.appendingPathComponent(name), to: dest.appendingPathComponent(name))
+        }
+        for name in (0..<25).map({ "sound\($0).wav" }) {
+            guard let folder = [source, old].first(where: { has($0, name) }) else { continue }
+            try GameFileFinder.copyContents(
+                of: folder.appendingPathComponent(name), to: dest.appendingPathComponent(name))
         }
     }
 }

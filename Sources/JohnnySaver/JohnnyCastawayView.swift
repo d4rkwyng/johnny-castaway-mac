@@ -26,6 +26,9 @@ public final class JohnnyCastawayView: ScreenSaverView {
     private var introPlayed = false
     private var soundPlayer: SoundPlayer?
     private var wasStarted = false
+    /// The one view that is heard. Each display has its own show, and the
+    /// sounds of two at once are only noise.
+    private static weak var soundOwner: JohnnyCastawayView?
     private var occlusionObserver: NSObjectProtocol?
 
     /// True while the actual screensaver session runs (as opposed to the
@@ -56,6 +59,7 @@ public final class JohnnyCastawayView: ScreenSaverView {
         layer?.backgroundColor = NSColor.black.cgColor
         layer?.contentsGravity = .resizeAspect
         layer?.magnificationFilter = .nearest
+        layerContentsRedrawPolicy = .never  // or AppKit may clear the picture
 
         animationTimeInterval = 1.0  // unused; ShowRunner has its own timer
 
@@ -148,6 +152,7 @@ public final class JohnnyCastawayView: ScreenSaverView {
     private func stopShow() {
         runner?.stop()
         runner = nil
+        if Self.soundOwner === self { Self.soundOwner = nil }
     }
 
     public override func stopAnimation() {
@@ -176,7 +181,9 @@ public final class JohnnyCastawayView: ScreenSaverView {
         // reliable signal that we're really screensaving is the
         // ScreenSaverEngine process / its didstart notification. Animate
         // as wallpaper, but never play audio under the user's desktop.
-        let sound = settings.soundEnabled ? SoundPlayer(folder: folder) : nil
+        if Self.soundOwner == nil { Self.soundOwner = self }
+        let isHeard = settings.soundEnabled && Self.soundOwner === self
+        let sound = isHeard ? SoundPlayer(folder: folder) : nil
         sound?.isMuted = !Self.screensaverEngineRunning
         soundPlayer = sound
 
@@ -187,6 +194,7 @@ public final class JohnnyCastawayView: ScreenSaverView {
             self?.layer?.contents = picture
         }
         introPlayed = true
+        runner.colorSpace = { [weak self] in self?.window?.colorSpace?.cgColorSpace }
         self.runner = runner
         runner.restart()
     }
@@ -234,10 +242,24 @@ public final class JohnnyCastawayView: ScreenSaverView {
     public override var hasConfigureSheet: Bool { true }
 
     public override var configureSheet: NSWindow? {
-        let sheet = ConfigureSheet()
-        self.configureSheetController = sheet
-        return sheet.window
+        // The host may ask more than once before it shows the sheet.
+        optionsSheet.refresh()
+        return optionsSheet.window
     }
 
-    private var configureSheetController: ConfigureSheet?
+    private lazy var optionsSheet: ConfigureSheet = {
+        let sheet = ConfigureSheet()
+        sheet.onImport = { [weak self] in self?.gameFilesChanged() }
+        return sheet
+    }()
+
+    /// Shows Johnny right after an import, instead of still asking for the files.
+    private func gameFilesChanged() {
+        if treatAsPreview {
+            showStaticPreview()
+        } else if wasStarted {
+            stopShow()
+            startShow()
+        }
+    }
 }

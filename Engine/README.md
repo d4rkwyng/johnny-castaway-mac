@@ -13,7 +13,7 @@ and neither must pictures made from them.
 let files = try GameFiles(folder: folder)       // throws an error with a readable text
 let show = Show(files: files, settings: settings, progress: savedProgress)
 
-// About 20 times a second or more, with the time since the last call:
+// After show.timeToNextUpdate seconds, with the time since the last call:
 let changes = show.advance(by: seconds)
 if changes.isPictureNew { layer.contents = show.picture.cgImage() }
 if let number = changes.sounds.last { play(number) }
@@ -23,7 +23,8 @@ save(show.progress)                              // Codable
 ```
 
 - The picture is 640 × 480, as palette numbers with 16 colors. `rgba()` and
-  `cgImage()` convert it.
+  `cgImage()` convert it. On a Mac, give `cgImage` the window's color space in
+  `ScreenColors`: that saves Core Animation from converting every picture.
 - `isPaused` stops time. Breaks of more than a quarter of a second between
   calls are left out, so nothing jumps after sleep.
 - `ShowSettings` has sound, day and night, tide, decorations, fades, and for tests a

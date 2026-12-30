@@ -17,7 +17,8 @@ public final class Show {
         public var now: () -> Date
         public var calendar: Calendar
 
-        public init(calendar: Calendar = .current, now: @escaping () -> Date = Date.init) {
+        /// The holidays are Gregorian dates, so that's the calendar to use.
+        public init(calendar: Calendar = Calendar(identifier: .gregorian), now: @escaping () -> Date = Date.init) {
             self.now = now
             self.calendar = calendar
         }
@@ -110,6 +111,11 @@ public final class Show {
             changes.isPictureNew = true
         }
         return changes
+    }
+
+    /// Seconds until the next update is due. A host can sleep until then.
+    public var timeToNextUpdate: Double {
+        max(0, Double(Timebase.updateMilliseconds) - unspentMilliseconds) / 1000
     }
 
     /// Moves the show on by exactly one update, 55 ms, whatever the time.

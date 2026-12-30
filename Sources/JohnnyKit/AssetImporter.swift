@@ -3,7 +3,7 @@
 //
 //  Finds and imports the user-supplied RESOURCE.MAP / RESOURCE.001
 //  (plus optional soundN.wav) into the app's Application Support.
-//  As on the Mac, files are staged and checked with
+//  As on the Mac (AssetLocator), files are staged and checked with
 //  the engine before they are swapped into place, so a
 //  wrong or corrupt file never replaces a working install. The README's
 //  MD5s are not checked: localized releases have their own files.

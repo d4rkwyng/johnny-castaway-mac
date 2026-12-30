@@ -135,15 +135,19 @@ public enum GameFileFinder {
         func copy(to dest: URL) throws {
             switch self {
             case .file(let url):
-                try coordinated(url) {
-                    try? FileManager.default.removeItem(at: dest)
-                    try FileManager.default.copyItem(at: $0, to: dest)
-                }
+                try coordinated(url) { try copyContents(of: $0, to: dest) }
             case .zipped(let archive, let entry, let zip):
                 guard let data = try? archive.contents(of: entry) else { throw ImportError.badZip(zip) }
                 try data.write(to: dest)
             }
         }
+    }
+
+    /// Copies what's in a file and nothing else. A real copy of a locked file
+    /// is locked too and can't be replaced later, and one of a link is a link.
+    static func copyContents(of file: URL, to dest: URL) throws {
+        try? FileManager.default.removeItem(at: dest)
+        try Data(contentsOf: file, options: .mappedIfSafe).write(to: dest)
     }
 
     /// The game files in one folder.

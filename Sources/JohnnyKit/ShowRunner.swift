@@ -10,8 +10,9 @@ import Foundation
 
 /// Use it from the main thread only.
 public final class ShowRunner {
-    /// How often to look whether the next picture is due.
-    private static let interval = 1.0 / 60
+    /// The shortest sleep between updates. Only high speeds get down to it,
+    /// and then several updates share one picture.
+    private static let shortestSleep = 1.0 / 60
 
     private let files: GameFiles
     private let scene: SceneID?
@@ -26,6 +27,9 @@ public final class ShowRunner {
     private var timer: Timer?
     private var lastTime = 0.0
     private var lastPicture: ShowPicture?
+    private var colors: ScreenColors?
+    /// How often the timer has fired, for tests.
+    private(set) var wakeUps = 0
     /// The title picture comes once, before the first session.
     private var introIsDue: Bool
     /// The story as last read from or written to `story`.
@@ -56,11 +60,27 @@ public final class ShowRunner {
         }
     }
 
-    public var speed = 1.0
+    /// Set while nobody can see the picture. The show rests, and goes on from
+    /// there afterwards. Unlike a pause, it isn't anybody's choice.
+    public var isHidden = false {
+        didSet {
+            guard isHidden != oldValue else { return }
+            if isHidden { sound?.silence() }
+            updateTimer()
+        }
+    }
+
+    public var speed = 1.0 {
+        didSet { scheduleNextTick() }
+    }
 
     /// Plays as if "now" were this much later, to see holidays and night
     /// scenes. The saved story stays as it is. Takes effect with `restart()`.
     public var dateOffset: TimeInterval?
+
+    /// The color space of the display that shows the pictures, asked for every
+    /// picture. Pictures in that space need no conversion on their way there.
+    public var colorSpace: (() -> CGColorSpace?)?
 
     public var isRunning: Bool { show != nil }
     public var storyDay: Int { (show?.progress ?? story.progress).chapter }
@@ -110,20 +130,30 @@ public final class ShowRunner {
     private func updateTimer() {
         timer?.invalidate()
         timer = nil
-        guard show != nil, !isPaused else { return }
+        guard show != nil, !isPaused, !isHidden else { return }
         lastTime = ProcessInfo.processInfo.systemUptime
-        let timer = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in self?.tick() }
+        // It never waits this long: each tick sets the time of the next.
+        let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in self?.tick() }
         timer.tolerance = 0.002
         // Common modes: also while a menu or an alert is open.
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+        scheduleNextTick()
+    }
+
+    /// Sleeps until the next update is due.
+    private func scheduleNextTick() {
+        guard let timer, let show else { return }
+        timer.fireDate = Date(timeIntervalSinceNow: max(show.timeToNextUpdate / speed, Self.shortestSleep))
     }
 
     private func tick() {
+        wakeUps += 1
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = now - lastTime
         lastTime = now
         advance(by: elapsed)
+        scheduleNextTick()
     }
 
     /// Moves on by real seconds; at a higher speed the show gets more of them.
@@ -148,10 +178,19 @@ public final class ShowRunner {
     /// Most updates change nothing on the screen, so nothing has to be redrawn.
     @discardableResult
     private func presentIfNew() -> Bool {
-        guard let picture = show?.picture, picture != lastPicture, let image = picture.cgImage() else { return false }
+        guard let picture = show?.picture, picture != lastPicture,
+              let image = picture.cgImage(colors: colors(for: picture)) else { return false }
         lastPicture = picture
         onPicture(image)
         return true
+    }
+
+    private func colors(for picture: ShowPicture) -> ScreenColors {
+        let space = colorSpace?()
+        if let colors, colors.palette == picture.palette, space == nil || colors.space == space { return colors }
+        let new = ScreenColors(palette: picture.palette, space: space)
+        colors = new
+        return new
     }
 
     // MARK: - The story

@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 @testable import CastawayEngine
 
@@ -65,6 +66,78 @@ final class DrawingTests: XCTestCase {
         canvas.draw(sheet, 7, at: .zero)
         canvas.draw(sheet, 0, at: Point(x: 20, y: 20), clip: Area(left: 21, top: 21, right: 22, bottom: 40))
         XCTAssertEqual([canvas[20, 21], canvas[21, 21], canvas[22, 21], canvas[21, 20]], [9, 4, 9, 9])
+    }
+
+    /// Whitecaps stay off what was added, and come back when it's gone.
+    func testPuttingBackAlsoUncoversTheSea() throws {
+        var stage = Stage(), dice = Dice(seed: 1)
+        stage.set(Scenery(files: try GameFixture.files(), setting: Setting(), dice: &dice))
+        let everything = Area(x: 0, y: 0, width: 640, height: 480), spot = Area(x: 5, y: 5, width: 2, height: 2)
+        XCTAssertEqual(stage.cover[5, 5], 0)
+        stage.remember(everything)
+        stage.keep([.box(spot, outline: 3, fill: 3, clip: Canvas.area)], in: everything)
+        XCTAssertEqual(stage.cover[5, 5], 1)
+        stage.putBack(everything)
+        XCTAssertEqual(stage.cover[5, 5], 0)
+    }
+
+    /// The picture for the screen has the same colors as the plain bytes.
+    func testTheScreenPictureHasTheRightColors() throws {
+        var palette: [PaletteColor] = []
+        for shade: UInt8 in 0..<16 {
+            palette.append(PaletteColor(red: shade * 16, green: 255 - shade, blue: shade * 3))
+        }
+        var pixels: [UInt8] = []
+        for y in 0..<480 {
+            for x in 0..<640 { pixels.append(UInt8((x + y) % 16)) }
+        }
+        let picture = ShowPicture(pixels: pixels, palette: palette)
+        let image = try XCTUnwrap(picture.cgImage())
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 640, height: 480, bitsPerComponent: 8, bytesPerRow: 640 * 4,
+            space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 640, height: 480))
+        let drawn = UnsafeRawBufferPointer(start: try XCTUnwrap(context.data), count: 640 * 480 * 4)
+        let plain = picture.rgba()
+        XCTAssertEqual(plain.count, drawn.count)
+        let wrong = plain.indices.filter { (index: Int) -> Bool in index % 4 != 3 && drawn[index] != plain[index] }
+        XCTAssertEqual(wrong.count, 0)
+
+        XCTAssertEqual(picture, ShowPicture(pixels: pixels, palette: palette))
+        XCTAssertNotEqual(picture, ShowPicture(pixels: pixels, palette: palette.reversed()))
+        XCTAssertNotEqual(picture, ShowPicture(pixels: Array(pixels.dropLast()) + [0], palette: palette))
+    }
+
+    /// Colors made for a display with another color space look the same.
+    func testColorsForADisplayLookTheSame() throws {
+        let palette: [PaletteColor] = [
+            PaletteColor(red: 255, green: 255, blue: 255), PaletteColor(red: 200, green: 40, blue: 40),
+            PaletteColor(red: 20, green: 160, blue: 90), PaletteColor(red: 0, green: 0, blue: 0),
+        ]
+        var pixels: [UInt8] = []
+        for index in 0..<(640 * 480) { pixels.append(UInt8(index % 4)) }
+        let picture = ShowPicture(pixels: pixels, palette: palette)
+        let wide = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))
+        let colors = ScreenColors(palette: palette, space: wide)
+        XCTAssertEqual(colors.space, wide)
+        let image = try XCTUnwrap(picture.cgImage(colors: colors))
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 640, height: 480, bitsPerComponent: 8, bytesPerRow: 640 * 4,
+            space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 640, height: 480))
+        let drawn = UnsafeRawBufferPointer(start: try XCTUnwrap(context.data), count: 16)
+        let plain = picture.rgba()
+        for index in 0..<16 where index % 4 != 3 {
+            XCTAssertEqual(Int(drawn[index]), Int(plain[index]), accuracy: 2)
+        }
+        // The plain red isn't the same number in the wider space.
+        let raw = try XCTUnwrap(image.dataProvider?.data as Data?)
+        XCTAssertNotEqual(raw[6], 200)
+
+        let gray = ScreenColors(palette: palette, space: CGColorSpaceCreateDeviceGray())
+        XCTAssertEqual(gray.space.model, .rgb)
     }
 
     func testDiceAreRepeatableAndFair() {
