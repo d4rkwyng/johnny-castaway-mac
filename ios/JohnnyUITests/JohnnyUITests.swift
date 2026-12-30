@@ -37,7 +37,22 @@ final class JohnnyUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 20)
             || app.otherElements.firstMatch.exists)
+        XCTAssertFalse(app.buttons["add-files"].exists)
         XCTAssertFalse(app.buttons["choose"].exists)
+    }
+
+    /// From the empty island, which is what a new install opens with, to the
+    /// screen that takes the files.
+    private func openImport() {
+        XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20), app.debugDescription)
+        app.buttons["add-files"].tap()
+        XCTAssertTrue(app.buttons["choose"].waitForExistence(timeout: 5), app.debugDescription)
+    }
+
+    /// After an import: the empty island is gone and the show is on.
+    private func waitForShow(timeout: TimeInterval = 20) {
+        XCTAssertTrue(app.buttons["add-files"].waitForNonExistence(timeout: timeout), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 10), app.debugDescription)
     }
 
     private func showControls() {
@@ -49,9 +64,88 @@ final class JohnnyUITests: XCTestCase {
 
     // MARK: - Welcome
 
+    /// Before there are files: a playing island with nobody on it.
+    func testEmptyIsland() {
+        app.launch()
+        XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20), app.debugDescription)
+        sleep(1)
+        snap("island-title")
+        sleep(12)
+        snap("island-portrait")
+        showControls()
+        XCTAssertTrue(app.buttons["Turn sound off"].exists)
+        XCTAssertFalse(app.buttons["Skip to next day"].exists)
+        XCTAssertTrue(app.buttons["add-files"].isHittable)
+        snap("island-controls")
+        app.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["Add the Original Files…"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(app.buttons["Start Story Over"].exists)
+        snap("island-menu")
+        app.buttons["About"].tap()
+        XCTAssertTrue(app.buttons["Privacy Policy"].waitForExistence(timeout: 5), app.debugDescription)
+        snap("about")
+        app.buttons["OK"].tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        snap("island-landscape")
+        XCTAssertTrue(app.buttons["add-files"].isHittable)
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+        openImport()
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["choose"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["add-files"].isHittable)
+    }
+
+    /// Many pictures of the empty island, to choose the App Store's from. Only
+    /// with TEST_RUNNER_JC_STORE_SHOTS=1, because it takes a few minutes.
+    func testStoreScreenshots() throws {
+        guard ProcessInfo.processInfo.environment["JC_STORE_SHOTS"] != nil else {
+            throw XCTSkip("JC_STORE_SHOTS not set")
+        }
+        app.launch()
+        XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20))
+        // Tapping the picture ends the hint. The controls then hide by themselves.
+        showControls()
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            let way = orientation == .portrait ? "portrait" : "landscape"
+            sleep(6)
+            for number in 0..<14 {
+                snap("store-\(way)-day-\(number)")
+                sleep(4)
+            }
+            showControls()
+            snap("store-\(way)-controls")
+            app.buttons["More"].tap()
+            sleep(1)
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Look'")).firstMatch.tap()
+            sleep(1)
+            snap("store-\(way)-looks")
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Original'")).firstMatch.tap()
+            for date in ["Night", "Christmas", "Halloween"] {
+                showControls()
+                app.buttons["More"].tap()
+                app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pretend'")).firstMatch.tap()
+                app.buttons[date].firstMatch.tap()
+                sleep(7)
+                for number in 0..<5 {
+                    snap("store-\(way)-\(date)-\(number)")
+                    sleep(4)
+                }
+            }
+            showControls()
+            app.buttons["More"].tap()
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pretend'")).firstMatch.tap()
+            app.buttons["Today"].firstMatch.tap()
+        }
+        XCUIDevice.shared.orientation = .portrait
+    }
+
     func testWelcomeAndHelp() {
         app.launch()
-        XCTAssertTrue(app.buttons["choose"].waitForExistence(timeout: 20))
+        openImport()
+        sleep(1)
         snap("welcome-portrait")
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(2)
@@ -59,7 +153,7 @@ final class JohnnyUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         sleep(1)
         app.buttons["How do I get the files?"].tap()
-        XCTAssertTrue(app.buttons["Open the Guide"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Open the Help Page"].waitForExistence(timeout: 5))
         sleep(1)
         snap("help")
         app.buttons["Done"].firstMatch.tap()
@@ -79,7 +173,11 @@ final class JohnnyUITests: XCTestCase {
         app.launchArguments += [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
-        XCTAssertTrue(app.buttons["choose"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20))
+        sleep(6)
+        snap("island-largest-text")
+        openImport()
+        sleep(1)
         snap("welcome-largest-text")
         for _ in 0..<6 where !app.buttons["How do I get the files?"].isHittable { app.swipeUp() }
         XCTAssertTrue(app.buttons["How do I get the files?"].isHittable)
@@ -93,7 +191,7 @@ final class JohnnyUITests: XCTestCase {
         guard ProcessInfo.processInfo.environment["JC_PICKER_FILES"] != nil else {
             throw XCTSkip("JC_PICKER_FILES not set")
         }
-        XCTAssertTrue(app.buttons["choose"].waitForExistence(timeout: 20))
+        if !app.buttons["choose"].waitForExistence(timeout: 3) { openImport() }
         app.buttons["choose"].tap()
         sleep(3)
         snap("picker-first")
@@ -124,7 +222,7 @@ final class JohnnyUITests: XCTestCase {
         let open = app.buttons["Open"].firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 5) && open.isEnabled, app.debugDescription)
         open.tap()
-        XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 20), app.debugDescription)
+        waitForShow()
         sleep(2)
         snap("playing-after-folder-import")
     }
@@ -135,7 +233,7 @@ final class JohnnyUITests: XCTestCase {
         pickFile("johnny")
         let open = app.buttons["Open"].firstMatch
         if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
-        XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 20), app.debugDescription)
+        waitForShow()
     }
 
     /// One file with everything, sound included.
@@ -149,7 +247,7 @@ final class JohnnyUITests: XCTestCase {
         pickFile("Setup")
         let open = app.buttons["Open"].firstMatch
         if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
-        XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 30), app.debugDescription)
+        waitForShow(timeout: 30)
         showControls()
         XCTAssertTrue(app.buttons["Turn sound off"].exists, app.debugDescription)
         snap("playing-from-installer")
@@ -179,7 +277,7 @@ final class JohnnyUITests: XCTestCase {
         app.buttons["choose"].tap()
         pickFile("RESOURCE.001")
         if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
-        XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 20), app.debugDescription)
+        waitForShow()
     }
 
     // MARK: - Player

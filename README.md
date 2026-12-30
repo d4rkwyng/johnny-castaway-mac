@@ -167,8 +167,10 @@ graphics chip that supports Metal, which every Mac that runs macOS 12 has.
 It isn't released yet: open the project in Xcode, choose your team under
 Signing & Capabilities, and run it on your device.
 
-On first run it asks for the [original screensaver](#you-must-supply-the-original-game-files).
-Choose its installer, its files, the folder they are in, or a zip, from the
+It opens with an empty island: our own pictures and sounds, drawn by
+`Scripts/make-sample.py`, with nobody on it. **Add the Original Files** brings
+the [original screensaver](#you-must-supply-the-original-game-files) and Johnny
+with it. Choose its installer, its files, the folder they are in, or a zip, from the
 Files app. If [sound](#sound) is missing, add it later with the speaker button.
 The app follows the device's silent mode. AirDrop and iCloud Drive both work for getting
 them there. Tap the picture for the controls: previous and next story day, pause,
@@ -256,7 +258,7 @@ md5 Assets/RESOURCE.*                  # compare with the table above
 | `Sources/JohnnyKit` | shared by all three: runs the show, sound, the saved story, importing the files |
 | `Sources/JohnnyDemo` | the Mac app |
 | `Sources/JohnnySaver` | the screensaver |
-| `ios` | the iPhone and iPad app |
+| `ios` | the iPhone and iPad app, with the empty island it opens with |
 
 The engine is a Swift package of its own and knows nothing about the apps. Its
 tests need full Xcode:

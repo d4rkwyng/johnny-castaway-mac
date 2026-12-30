@@ -16,6 +16,8 @@ import Foundation
 public struct InstalledAssets: Sendable {
     public let directory: URL
     public let files: GameFiles
+    /// The island that comes with the app, not somebody's game files.
+    public var isSample = false
 }
 
 /// Picks files up in one go or one at a time. Selecting several files in

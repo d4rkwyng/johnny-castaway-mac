@@ -5,8 +5,8 @@
 import UIKit
 
 final class HelpViewController: UIViewController {
-    static let guideURL = URL(string:
-        "https://github.com/d4rkwyng/johnny-castaway-mac#you-must-supply-the-original-game-files")!
+    static let guideURL = URL(string: "https://mindtricks.io/projects/johnny-castaway/pocket-castaway")!
+    static let privacyURL = URL(string: "https://mindtricks.io/projects/johnny-castaway/privacy")!
 
     private let sections: [(String, String)] = [
         ("If you use Johnny on your Mac",
@@ -56,7 +56,7 @@ final class HelpViewController: UIViewController {
             stack.setCustomSpacing(22, after: b)
         }
         var link = UIButton.Configuration.tinted()
-        link.title = "Open the Guide"
+        link.title = "Open the Help Page"
         link.image = UIImage(systemName: "safari")
         link.imagePadding = 8
         link.buttonSize = .large
