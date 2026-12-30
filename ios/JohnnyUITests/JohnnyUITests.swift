@@ -113,7 +113,7 @@ final class JohnnyUITests: XCTestCase {
             sleep(6)
             for number in 0..<14 {
                 snap("store-\(way)-day-\(number)")
-                sleep(4)
+                sleep(9)
             }
             showControls()
             snap("store-\(way)-controls")
@@ -131,7 +131,7 @@ final class JohnnyUITests: XCTestCase {
                 sleep(7)
                 for number in 0..<5 {
                     snap("store-\(way)-\(date)-\(number)")
-                    sleep(4)
+                    sleep(9)
                 }
             }
             showControls()
