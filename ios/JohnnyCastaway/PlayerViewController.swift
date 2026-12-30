@@ -28,7 +28,8 @@ final class PlayerViewController: UIViewController {
 
     private var userPaused = false
     private var isActive = true
-    private var preview = Preview.none
+    /// Nil for a date from the calendar.
+    private var preview: Preview? = Preview.none
 
     /// What the fast-forward button goes through, some of the Mac's steps.
     private static let speeds: [Double] = [1, 2, 5, 10]
@@ -134,6 +135,7 @@ final class PlayerViewController: UIViewController {
         pauseButton.accessibilityLabel = userPaused ? "Play" : "Pause"
 
         dayLabel.text = "Day \(johnny.storyDay) of \(StoryKeeper.dayCount)"
+            + (johnny.dateOffset == nil ? "" : " · \(pretendDateText)")
 
         let isFast = johnny.speed != 1
         let speed = "\(Int(johnny.speed))×"
@@ -277,12 +279,15 @@ final class PlayerViewController: UIViewController {
         ) { [weak self] _ in self?.replay { $0.restartStory() } }
         let dates = UIMenu(
             title: "Pretend It's…", image: UIImage(systemName: "calendar"),
-            children: Preview.allCases.map { option in
+            children: [UIMenu(options: .displayInline, children: Preview.allCases.map { option in
                 UIAction(title: option.title, state: option == preview ? .on : .off) { [weak self] _ in
                     self?.preview = option
                     self?.replay { $0.dateOffset = option.offset }
                 }
-            })
+            }), UIAction(
+                title: "Choose a Date…", subtitle: preview == nil ? pretendDateText : nil,
+                state: preview == nil ? .on : .off
+            ) { [weak self] _ in self?.chooseDate() }])
         let smooth = UIAction(
             title: "Smooth Colors", subtitle: "Blends the 1992 dot patterns",
             image: UIImage(systemName: "paintpalette"), state: johnny.blendsDithering ? .on : .off
@@ -364,6 +369,28 @@ final class PlayerViewController: UIViewController {
         let nav = UINavigationController(rootViewController: screen)
         nav.modalPresentationStyle = .formSheet
         nav.isModalInPresentation = true
+        present(nav, animated: true)
+    }
+
+    private var pretendDate: Date { Date().addingTimeInterval(johnny.dateOffset ?? 0) }
+
+    /// In the Gregorian calendar, like the holidays.
+    private var pretendDateText: String {
+        var style = Date.FormatStyle(date: .abbreviated, time: .shortened)
+        style.calendar = Calendar(identifier: .gregorian)
+        return pretendDate.formatted(style)
+    }
+
+    private func chooseDate() {
+        setControls(visible: false)
+        let screen = PretendDateViewController(
+            date: pretendDate, isPretending: johnny.dateOffset != nil
+        ) { [weak self] date in
+            self?.preview = date == nil ? Preview.none : nil
+            self?.replay { $0.dateOffset = date?.timeIntervalSinceNow }
+        }
+        let nav = UINavigationController(rootViewController: screen)
+        nav.modalPresentationStyle = .formSheet
         present(nav, animated: true)
     }
 

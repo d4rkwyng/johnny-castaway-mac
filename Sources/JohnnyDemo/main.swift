@@ -274,7 +274,7 @@ final class HelpOverlay: NSVisualEffectView {
 
 // MARK: - Date override prompt
 
-/// Accessory for the T-key alert: a date picker with holiday presets.
+/// Accessory for the T-key alert: a calendar and clock with holiday presets.
 final class DateOverrideAccessory: NSView {
     let picker = NSDatePicker()
     private let presets = NSPopUpButton()
@@ -283,7 +283,7 @@ final class DateOverrideAccessory: NSView {
     init(initial: Date) {
         super.init(frame: .zero)
 
-        picker.datePickerStyle = .textFieldAndStepper
+        picker.datePickerStyle = .clockAndCalendar
         picker.datePickerElements = [.yearMonthDay, .hourMinute]
         picker.dateValue = initial
         picker.sizeToFit()
@@ -312,11 +312,10 @@ final class DateOverrideAccessory: NSView {
         presets.action = #selector(presetPicked(_:))
         presets.sizeToFit()
 
-        let height = max(picker.frame.height, presets.frame.height)
-        picker.frame.origin = NSPoint(x: 0, y: (height - picker.frame.height) / 2)
-        presets.frame.origin = NSPoint(
-            x: picker.frame.maxX + 8, y: (height - presets.frame.height) / 2)
-        frame = NSRect(x: 0, y: 0, width: presets.frame.maxX, height: height)
+        presets.frame.origin = .zero
+        picker.frame.origin = NSPoint(x: 0, y: presets.frame.maxY + 8)
+        frame = NSRect(
+            x: 0, y: 0, width: max(picker.frame.width, presets.frame.width), height: picker.frame.maxY)
         addSubview(picker)
         addSubview(presets)
     }
@@ -498,6 +497,8 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         switch item.action {
         case #selector(showGameFiles): return gameFiles != nil
         case #selector(browseForAssets): return !isImporting
+        case #selector(showNextDay), #selector(showPreviousDay), #selector(promptDateOverride):
+            return runner != nil && scene == nil
         case #selector(toggleSmoothColors): item.state = smoothColors ? .on : .off; return true
         default: return true
         }
@@ -648,9 +649,12 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         restart()
     }
 
+    @objc func showNextDay() { changeDay(back: false) }
+    @objc func showPreviousDay() { changeDay(back: true) }
+
     /// T key: run the island on a different date and time — see the
     /// holidays and night scenes without waiting for the real calendar.
-    func promptDateOverride() {
+    @objc func promptDateOverride() {
         guard scene == nil else { return }
 
         let alert = NSAlert()
@@ -780,6 +784,13 @@ func buildMainMenu() -> NSMenu {
     viewItem.submenu = viewMenu
     viewMenu.addItem(NSMenuItem(
         title: "Smooth Colors", action: #selector(DemoAppDelegate.toggleSmoothColors), keyEquivalent: ""))
+    viewMenu.addItem(.separator())
+    viewMenu.addItem(NSMenuItem(
+        title: "Next Story Day", action: #selector(DemoAppDelegate.showNextDay), keyEquivalent: ""))
+    viewMenu.addItem(NSMenuItem(
+        title: "Previous Story Day", action: #selector(DemoAppDelegate.showPreviousDay), keyEquivalent: ""))
+    viewMenu.addItem(NSMenuItem(
+        title: "Set Date & Time…", action: #selector(DemoAppDelegate.promptDateOverride), keyEquivalent: ""))
 
     let windowItem = NSMenuItem()
     main.addItem(windowItem)

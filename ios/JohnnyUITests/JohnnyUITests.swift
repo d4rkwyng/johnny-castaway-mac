@@ -209,6 +209,39 @@ final class JohnnyUITests: XCTestCase {
         snap("no-sound")
     }
 
+    func testPretendingAnyDate() throws {
+        try launchPlaying()
+        func openCalendar() {
+            showControls()
+            app.buttons["More"].tap()
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pretend'")).firstMatch.tap()
+            let choose = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose a Date'")).firstMatch
+            XCTAssertTrue(choose.waitForExistence(timeout: 5), app.debugDescription)
+            choose.tap()
+            XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+            sleep(1)
+        }
+        let pretending = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' · '")).firstMatch
+
+        openCalendar()
+        XCTAssertFalse(app.buttons["Use the Real Date"].exists)
+        snap("calendar")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.datePickers.firstMatch.waitForNonExistence(timeout: 5))
+        showControls()
+        XCTAssertTrue(pretending.waitForExistence(timeout: 3), app.debugDescription)
+        snap("pretending")
+
+        openCalendar()
+        let real = app.buttons["Use the Real Date"]
+        for _ in 0..<4 where !real.isHittable { app.swipeUp() }
+        snap("calendar-pretending")
+        real.tap()
+        XCTAssertTrue(app.datePickers.firstMatch.waitForNonExistence(timeout: 5))
+        showControls()
+        XCTAssertFalse(pretending.exists)
+    }
+
     func testPlayerControls() throws {
         try launchPlaying()
         sleep(8)

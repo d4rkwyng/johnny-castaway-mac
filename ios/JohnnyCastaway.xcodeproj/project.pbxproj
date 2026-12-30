@@ -13,6 +13,7 @@
 		A10000000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000007; };
 		A10000000000000000000007 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008; };
 		A10000000000000000000008 /* HelpViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000009; };
+		A1000000000000000000002A /* PretendDateViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002A; };
 		A10000000000000000000009 /* JohnnyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000A; };
 		A1000000000000000000000A /* Licenses.txt in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000C; };
 /* End PBXBuildFile section */
@@ -32,6 +33,7 @@
 		A20000000000000000000007 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A20000000000000000000008 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A20000000000000000000009 /* HelpViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelpViewController.swift; sourceTree = "<group>"; };
+		A2000000000000000000002A /* PretendDateViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PretendDateViewController.swift; sourceTree = "<group>"; };
 		A2000000000000000000000A /* JohnnyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JohnnyUITests.swift; sourceTree = "<group>"; };
 		A2000000000000000000000B /* JohnnyUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = JohnnyUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A2000000000000000000000C /* Licenses.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = Licenses.txt; path = ../../Licenses.txt; sourceTree = "<group>"; };
