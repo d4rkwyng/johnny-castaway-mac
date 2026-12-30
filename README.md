@@ -18,6 +18,8 @@ It comes as a screensaver and as an app with a window, and shows the original
 640×480 pixel art crisply on Retina displays. An
 [iPhone and iPad app](#iphone-and-ipad) is in the works.
 
+Built by d4rkwyng with a mix of AI models. d4rkwyng is the only maintainer.
+
 You need an original copy of the screensaver.
 [It isn't included.](#you-must-supply-the-original-game-files)
 
