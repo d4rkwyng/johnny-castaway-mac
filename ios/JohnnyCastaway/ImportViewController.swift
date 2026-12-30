@@ -1,12 +1,11 @@
 //
 //  Johnny Castaway for iOS/iPadOS — first-run welcome and file import.
 //  Also shown as a sheet from the player to change the game files.
-//  GPL-3.0-or-later; see LICENSE.
 //
 
 import UIKit
 import UniformTypeIdentifiers
-import JohnnyEngineUIKit
+import JohnnyKit
 
 final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
     private let importer: AssetImporter

@@ -1,0 +1,13 @@
+{
+  "pins" : [
+    {
+      "identity" : "castaway-engine",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/d4rkwyng/castaway-engine",
+      "state" : {
+        "revision" : "aa7f78f9e67e095a9414dcacb6a851c1cc3c5f64"
+      }
+    }
+  ],
+  "version" : 2
+}

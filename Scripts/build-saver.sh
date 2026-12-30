@@ -19,9 +19,10 @@ done
 
 SAVER=dist.noindex/JohnnyCastaway.saver
 rm -rf "$SAVER" dist/JohnnyCastaway.saver  # dist/ is the old location
-mkdir -p "$SAVER/Contents/MacOS"
+mkdir -p "$SAVER/Contents/MacOS" "$SAVER/Contents/Resources"
 
 cp Sources/JohnnySaver/Info.plist "$SAVER/Contents/Info.plist"
+cp Licenses.txt "$SAVER/Contents/Resources/"
 
 # Version from the latest tag (v0.2.0 -> 0.2.0), used for both
 # CFBundleShortVersionString and CFBundleVersion. Same derivation as

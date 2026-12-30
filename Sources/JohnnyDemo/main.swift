@@ -1,20 +1,17 @@
 //
-//  Johnny Castaway for macOS — windowed app (also the demo/debug tool).
+//  Johnny Castaway for macOS — the windowed app.
 //
-//  Johnny [story]                          full screensaver loop (default)
-//  Johnny ttm <NAME.TTM>                   play one TTM script
-//  Johnny ads <NAME.ADS> <tag> [--island]  play one ADS scene
-//  Johnny list                             list playable resources
-//  Johnny --fullscreen                     start in fullscreen
+//  JohnnyDemo [story]             the whole show (default)
+//  JohnnyDemo scene <NAME> <n>    one scene, over and over
+//  JohnnyDemo list                lists the scenes
+//  JohnnyDemo --fullscreen        starts in fullscreen
 //
 //  Press H or ? in the app for the key reference.
 //
-//  GPL-3.0-or-later; see LICENSE.
-//
 
 import AppKit
-import JohnnyEngine
-import JohnnyEngineAppKit
+import CastawayEngine
+import JohnnyKit
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 
@@ -34,53 +31,38 @@ func locateAssets() -> URL? {
 let isWindowedLaunch = arguments.allSatisfy { $0.hasPrefix("-") || $0 == "story" }
 
 let assetDir = locateAssets()
-let library: ResourceLibrary? = assetDir.flatMap { try? ResourceLibrary.playable(directory: $0) }
-if library == nil, !isWindowedLaunch {
+let gameFiles: GameFiles? = assetDir.flatMap { try? GameFiles(folder: $0) }
+if gameFiles == nil, !isWindowedLaunch {
     fail("could not find RESOURCE.MAP/RESOURCE.001 (set JC_ASSET_DIR or put them in ./Assets)")
-}
-
-if arguments.first == "list", let library {
-    print("TTM scripts:")
-    for r in library.ttmResources {
-        print("  \(r.name)")
-    }
-    print("\nADS scenes:")
-    for r in library.adsResources {
-        print("  \(r.name)  tags: \(r.tags.map { "\($0.id) (\($0.text))" }.joined(separator: ", "))")
-    }
-    exit(0)
-}
-
-enum DemoMode {
-    case ttm(String)
-    case ads(String, UInt16, island: Bool)
-    case story
 }
 
 let positional = arguments.filter { !$0.hasPrefix("--") }
 let startFullscreen = arguments.contains("--fullscreen")
 
-let mode: DemoMode
+/// The only scene to play, or nil for the whole show.
+let onlyScene: SceneID?
 switch positional.first {
-case "ttm" where positional.count >= 2:
-    mode = .ttm(positional[1])
-case "ads" where positional.count >= 3:
-    guard let tag = UInt16(positional[2]) else { fail("bad tag number '\(positional[2])'") }
-    mode = .ads(positional[1], tag, island: arguments.contains("--island"))
+case "scene" where positional.count == 3:
+    guard let id = SceneID("\(positional[1]) \(positional[2])"), Show.allScenes.contains(id) else {
+        fail("There is no scene \(positional[1]) \(positional[2]). `list` shows them all.")
+    }
+    onlyScene = id
+case "list":
+    Show.allScenes.forEach { print($0) }
+    exit(0)
 case "story", nil:
-    mode = .story
+    onlyScene = nil
 default:
     fail("""
-    usage: Johnny [story] [--fullscreen]              full screensaver loop
-           Johnny ttm <NAME.TTM>                      single animation script
-           Johnny ads <NAME.ADS> <tag> [--island]     single scene
-           Johnny list                                list playable resources
+    usage: JohnnyDemo [story] [--fullscreen]    the whole show
+           JohnnyDemo scene <NAME> <number>     one scene, such as FISHING 1
+           JohnnyDemo list                      the scenes there are
     """)
 }
 
-// MARK: - Frame presentation
+// MARK: - Picture
 
-final class FrameView: NSView, FramePresenter {
+final class FrameView: NSView {
     override var isFlipped: Bool { true }
 
     override init(frame: NSRect) {
@@ -92,13 +74,6 @@ final class FrameView: NSView, FramePresenter {
     }
 
     required init?(coder: NSCoder) { fatalError() }
-
-    func present(_ frame: [Pixel]) {
-        let image = FrameImage.make(frame)
-        DispatchQueue.main.async { [weak self] in
-            self?.layer?.contents = image
-        }
-    }
 }
 
 // MARK: - First-run import (drop target)
@@ -241,7 +216,7 @@ final class HelpOverlay: NSVisualEffectView {
         let keys: [(String, String)] = [
             ("H or ?", "show / hide this help"),
             ("Space", "pause / resume"),
-            ("Return", "advance one frame (while paused)"),
+            ("Return", "advance one picture (while paused)"),
             ("- or +", "step speed down / up (0.25×–50×)"),
             ("M", "toggle 50× max speed"),
             ("D", "skip to the next story day (1–11)"),
@@ -298,7 +273,7 @@ final class DateOverrideAccessory: NSView {
         picker.dateValue = initial
         picker.sizeToFit()
 
-        let calendar = Calendar.story
+        let calendar = Calendar(identifier: .gregorian)
         let year = calendar.component(.year, from: Date())
         func date(month: Int, day: Int, hour: Int) -> Date? {
             calendar.date(from: DateComponents(
@@ -343,32 +318,25 @@ final class DateOverrideAccessory: NSView {
 // MARK: - App
 
 final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
-    let mode: DemoMode
-    // Nil until the first-run import succeeds (windowed launches only).
-    var library: ResourceLibrary?
-    var soundPlayer: WavSamplePlayer?
+    let scene: SceneID?
+    // Nil until the first-run import succeeds.
+    var gameFiles: GameFiles?
     var setupView: SetupDropView?
     // The story day persists across launches, like the real screensaver.
-    let storyStore = UserDefaultsStoryStore(defaults: .standard)
+    let story = StoryKeeper(defaults: .standard)
     var window: NSWindow!
     var frameView: FrameView!
     var helpOverlay: HelpOverlay?
-    var engineClock = RealTimeClock()
-    var engineThread: Thread?
+    var runner: ShowRunner?
     static let speedSteps: [Double] = [0.25, 0.5, 1, 2, 5, 10, 25, 50]
-    var paused = false
     var speed: Double = 1
     /// Pretend "now" is shifted by this much (T key) — previews holidays
     /// and night scenes without touching the persisted story day.
     var dateOverrideOffset: TimeInterval?
-    /// Bumped on every engine (re)start; a finishing thread only quits
-    /// the app if it is still the current generation (not replaced).
-    var engineGeneration = 0
 
-    init(mode: DemoMode, library: ResourceLibrary?, soundPlayer: WavSamplePlayer?) {
-        self.mode = mode
-        self.library = library
-        self.soundPlayer = soundPlayer
+    init(scene: SceneID?, gameFiles: GameFiles?) {
+        self.scene = scene
+        self.gameFiles = gameFiles
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -395,10 +363,10 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             window.toggleFullScreen(nil)
         }
 
-        if library == nil {
-            showSetupUI()
+        if let gameFiles, let assetDir {
+            start(gameFiles, in: assetDir)
         } else {
-            startEngine(skipIntro: false)
+            showSetupUI()
         }
     }
 
@@ -408,7 +376,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         // Files that are there but don't load: say why we ask again.
         let setup = SetupDropView(
             frame: frameView.bounds,
-            notice: locateAssets() == nil ? nil : EngineError.damagedInstallMessage)
+            notice: locateAssets() == nil ? nil : ImportError.damagedInstallMessage)
         setup.autoresizingMask = [.width, .height]
         setup.onURLsDropped = { [weak self] urls in self?.importAssets(picked: urls) }
         setup.onBrowse = { [weak self] in self?.browseForAssets() }
@@ -418,28 +386,21 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     }
 
     func importAssets(picked urls: [URL]) {
-        let isFirstImport = library == nil
+        let isFirstImport = gameFiles == nil
         let saverReady: Bool
         do {
             saverReady = try AssetLocator.importAssets(picked: urls)
-            guard let dir = locateAssets() else {
-                throw EngineError.fileNotFound("RESOURCE.MAP")
-            }
-            library = try ResourceLibrary.playable(directory: dir)
-            soundPlayer = WavSamplePlayer(directory: dir)
+            guard let dir = locateAssets() else { throw ImportError.missing("RESOURCE.MAP") }
+            let files = try GameFiles(folder: dir)
+            gameFiles = files
+            start(files, in: dir)
         } catch {
-            showImportError(EngineError.importMessage(for: error))
+            showImportError(ImportError.message(for: error))
             return
         }
         setupView?.removeFromSuperview()
         setupView = nil
-        if isFirstImport {
-            window.makeFirstResponder(frameView)
-            startEngine(skipIntro: false)
-        } else {
-            restartEngine()
-        }
-        updateTitle()
+        if isFirstImport { window.makeFirstResponder(frameView) }
         if isFirstImport, AssetLocator.isSaverInstalled { offerScreenSaver(ready: saverReady) }
     }
 
@@ -492,36 +453,16 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        item.action != #selector(showGameFiles) || library != nil
+        item.action != #selector(showGameFiles) || gameFiles != nil
     }
 
     func showImportError(_ message: String) {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Johnny can't use that"
-        alert.informativeText = library == nil
+        alert.informativeText = gameFiles == nil
             ? message : message + "\n\nThe files you already had are still in place."
         alert.beginSheetModal(for: window)
-    }
-
-    /// The app used to quit without a word when a scene couldn't be played.
-    func showPlaybackError() {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "Johnny got stuck"
-        alert.informativeText = "Something in the game files couldn't be played. "
-            + "Try again, or import the files again."
-        alert.addButton(withTitle: "Try Again")
-        alert.addButton(withTitle: "Import Game Files…")
-        alert.addButton(withTitle: "Quit")
-        alert.beginSheetModal(for: window) { [weak self] response in
-            switch response {
-            case .alertFirstButtonReturn: self?.restartEngine()
-            // Let the alert finish closing: the panel can't attach before that.
-            case .alertSecondButtonReturn: DispatchQueue.main.async { self?.browseForAssets() }
-            default: NSApp.terminate(nil)
-            }
-        }
     }
 
     static let overrideFormatter: DateFormatter = {
@@ -531,16 +472,18 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     }()
 
     func updateTitle() {
-        guard library != nil else { return }
+        guard let runner else { return }
         var title = "Johnny Castaway"
-        if case .story = mode {
-            title += " — day \(max(storyStore.currentDay, 1))"
+        if let scene {
+            title += " — \(scene)"
+        } else {
+            title += " — day \(runner.storyDay)"
         }
         if let offset = dateOverrideOffset {
             title += " — pretending it's "
                 + Self.overrideFormatter.string(from: Date().addingTimeInterval(offset))
         }
-        if paused { title += " (paused)" }
+        if runner.isPaused { title += " (paused)" }
         if speed != 1 {
             let label = speed == speed.rounded() ? "\(Int(speed))" : "\(speed)"
             title += " (\(label)×)"
@@ -557,7 +500,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         // Leave ⌘H, ⌘M and friends to the menus.
         if !event.modifierFlags.isDisjoint(with: [.command, .control, .option]) { return event }
         // During first-run import only window-level keys make sense.
-        if library == nil {
+        guard let runner else {
             switch event.charactersIgnoringModifiers?.lowercased() {
             case "f":
                 window.toggleFullScreen(nil)
@@ -574,12 +517,11 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             toggleHelp()
             return nil
         case " ":
-            paused.toggle()
-            engineClock.setPaused(paused)
+            runner.isPaused.toggle()
             updateTitle()
             return nil
         case "\r":
-            engineClock.step()
+            if runner.isPaused { runner.step() }
             return nil
         case "m":
             setSpeed(speed == 1 ? 50 : 1)
@@ -609,7 +551,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
 
     func setSpeed(_ newSpeed: Double) {
         speed = newSpeed
-        engineClock.speedMultiplier = newSpeed
+        runner?.speed = newSpeed
         updateTitle()
     }
 
@@ -643,17 +585,16 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     /// D key: advance Johnny's story to the next day (wraps 11 → 1) and
     /// restart the loop so the island reflects it immediately.
     func skipToNextDay() {
-        guard case .story = mode else { return }
+        guard scene == nil else { return }
 
-        storyStore.skipToNextDay()
-        restartEngine()
-        updateTitle()
+        story.skipToNextDay()
+        restart()
     }
 
     /// T key: run the island on a different date and time — see the
     /// holidays and night scenes without waiting for the real calendar.
     func promptDateOverride() {
-        guard case .story = mode else { return }
+        guard scene == nil else { return }
 
         let alert = NSAlert()
         alert.messageText = "Set Date & Time"
@@ -675,77 +616,27 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         default:
             return
         }
-        restartEngine()
-        updateTitle()
+        runner?.dateOffset = dateOverrideOffset
+        restart()
     }
 
-    func restartEngine() {
-        engineClock.cancel()
-        engineClock = RealTimeClock()
-        paused = false  // or the new scene would stay hidden until Space
-        engineClock.speedMultiplier = speed
-        startEngine(skipIntro: true)
+    func start(_ files: GameFiles, in folder: URL) {
+        runner?.stop()
+        let runner = ShowRunner(
+            files: files, sound: SoundPlayer(folder: folder), story: story, scene: scene
+        ) { [weak self] picture in
+            self?.frameView.layer?.contents = picture
+        }
+        runner.speed = speed
+        runner.dateOffset = dateOverrideOffset
+        runner.onStoryChange = { [weak self] in self?.updateTitle() }
+        self.runner = runner
+        runner.restart()
     }
 
-    func startEngine(skipIntro: Bool) {
-        guard let library else { return }
-        // With a date override, give the engine a throwaway copy of the
-        // story state so the pretend date can't corrupt the real arc.
-        let store: StoryStateStore
-        let dateProvider: @Sendable () -> Date
-        if let offset = dateOverrideOffset {
-            store = storyStore.previewCopy(on: Date().addingTimeInterval(offset))
-            dateProvider = { Date().addingTimeInterval(offset) }
-        } else {
-            store = storyStore
-            dateProvider = { Date() }
-        }
-
-        let engine = Engine(
-            library: library, clock: engineClock, presenter: frameView,
-            sound: soundPlayer, storyStore: store, dateProvider: dateProvider)
-        let mode = self.mode
-
-        engineGeneration += 1
-        let generation = engineGeneration
-        let thread = Thread { [weak self] in
-            var failed = false
-            do {
-                switch mode {
-                case .ttm(let name):
-                    engine.adsInit()
-                    engine.adsNoIsland()
-                    try engine.playSingleTtm(name)
-                case .ads(let name, let tag, let island):
-                    engine.adsInit()
-                    if island {
-                        try engine.adsInitIsland()
-                    } else {
-                        engine.adsNoIsland()
-                    }
-                    try engine.adsPlay(name, tag)
-                case .story:
-                    try engine.storyPlay(skipIntro: skipIntro)
-                }
-                print("scene finished")
-            } catch is EngineCancelled {
-                // shutdown or restart
-            } catch {
-                print("engine error: \(error)")
-                failed = true
-            }
-            DispatchQueue.main.async {
-                guard let self, self.engineGeneration == generation else { return }
-                if failed, case .story = mode {
-                    self.showPlaybackError()
-                } else {
-                    NSApp.terminate(nil)
-                }
-            }
-        }
-        thread.name = "JohnnyEngine"
-        thread.start()
-        engineThread = thread
+    func restart() {
+        runner?.isPaused = false  // or the new session would stay hidden until Space
+        runner?.restart()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -763,8 +654,8 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             string: """
             A native recreation of Screen Antics: Johnny Castaway \
             (© 1992 Sierra On-Line / Dynamix — not affiliated).
-            Engine ported from Jérémie Guillaume's jc_reborn.
-            GPL-3.0 — requires the original RESOURCE.MAP / RESOURCE.001.
+            Requires the original RESOURCE.MAP / RESOURCE.001.
+            Open source under the MIT license.
 
             Made by d4rkwyng
 
@@ -788,10 +679,6 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
 
     @objc func openRepo() { NSWorkspace.shared.open(AppLinks.repo) }
     @objc func reportIssue() { NSWorkspace.shared.open(AppLinks.newIssue) }
-
-    func applicationWillTerminate(_ notification: Notification) {
-        engineClock.cancel()
-    }
 }
 
 func buildMainMenu() -> NSMenu {
@@ -877,8 +764,6 @@ enum AppLinks {
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 app.mainMenu = buildMainMenu()
-let delegate = DemoAppDelegate(
-    mode: mode, library: library,
-    soundPlayer: assetDir.map { WavSamplePlayer(directory: $0) })
+let delegate = DemoAppDelegate(scene: onlyScene, gameFiles: gameFiles)
 app.delegate = delegate
 app.run()

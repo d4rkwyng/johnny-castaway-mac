@@ -3,7 +3,6 @@
 //
 //  Run with Scripts/ios-ui-tests.sh, which puts the game files where the
 //  tests expect them. Tests that need the original files skip without.
-//  GPL-3.0-or-later; see LICENSE.
 //
 
 import XCTest

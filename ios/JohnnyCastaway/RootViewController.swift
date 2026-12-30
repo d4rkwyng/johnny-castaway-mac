@@ -1,10 +1,9 @@
 //
 //  Johnny Castaway for iOS/iPadOS — chooses the welcome screen or the player.
-//  GPL-3.0-or-later; see LICENSE.
 //
 
 import UIKit
-import JohnnyEngineUIKit
+import JohnnyKit
 
 final class RootViewController: UIViewController {
     private let importer = AssetImporter()
@@ -73,7 +72,7 @@ final class RootViewController: UIViewController {
         if env["JC_RESET"] != nil {
             try? FileManager.default.removeItem(at: importer.installDirectory)
             importer.discardPending()
-            for key in ["storyCurrentDay", "storyLastDate", "soundOff", "controlsHintSeen"] {
+            for key in StoryKeeper.allKeys + ["soundOff", "controlsHintSeen"] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
         }

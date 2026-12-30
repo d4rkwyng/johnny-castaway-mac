@@ -1,6 +1,5 @@
 //
 //  Johnny Castaway for iOS/iPadOS — where the game files come from.
-//  GPL-3.0-or-later; see LICENSE.
 //
 
 import UIKit

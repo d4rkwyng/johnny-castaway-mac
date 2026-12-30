@@ -5,8 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Default to a release build: the story soak tests composite millions of
-# frames and are >100x slower unoptimized (33s vs. over an hour).
+# Default to a release build: with the original game files, the tests play
+# hours of the show, which takes far longer unoptimized.
 if [[ " $* " != *" -c "* && " $* " != *" --configuration "* ]]; then
     set -- -c release "$@"
 fi
