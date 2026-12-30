@@ -152,6 +152,27 @@ final class StoryTests: XCTestCase {
         XCTAssertGreaterThan(Set(places(SceneID("MARY", 5)).map(\.x)).count, 20)
     }
 
+    func testAChapterCanComeFirst() {
+        var settings = ShowSettings()
+        settings.playsChapterFirst = true
+        var progress = StoryProgress()
+        var dice = Dice(seed: 5)
+        for day in 1...11 {
+            progress.begin(day: day)
+            func plan() -> SessionPlan {
+                SessionPlanner(settings: settings, progress: progress, isNight: false, holiday: nil).plan(dice: &dice)
+            }
+            let first = plan()
+            XCTAssertEqual(first.chapter, day)
+            XCTAssertEqual(first.scenes.first?.id, Story.chapters[day - 1])
+            XCTAssertEqual(first.scenes.last?.is(.closes), true)
+            XCTAssertEqual(first.setting.isNight, day == 5, "day \(day)")
+            XCTAssertEqual(first.setting.raftStage, Story.raftStage(chapter: day))
+            progress.finishChapter(day: day)
+            XCTAssertNil(plan().chapter, "only once a day")
+        }
+    }
+
     func testAStoryDayBeginsWithDaylight() {
         XCTAssertEqual(ShowSettings().light.startOfDay, 9)
         XCTAssertEqual(ShowSettings.Light.cycle(startHour: 7).startOfDay, 7)

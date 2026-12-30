@@ -52,6 +52,9 @@ public struct ShowSettings: Codable, Equatable, Sendable {
     public var showsIntro = true
     /// Wipe to black between sessions, as the original does, instead of cutting.
     public var wipes = true
+    /// Starts a new day of the story with its chapter, instead of leaving to
+    /// chance when it comes. For people who only watch for a few minutes.
+    public var playsChapterFirst = false
 
     /// Plays this chapter, 1 to 11, in every session and leaves the saved
     /// progress alone.

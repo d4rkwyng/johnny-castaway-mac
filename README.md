@@ -180,6 +180,9 @@ them there. Tap the picture for the controls: previous and next story day, pause
 fast-forward (2×, 5×, 10×), sound, holidays and night, any date from a calendar, looks,
 and changing the game files.
 
+A new day of the story starts with that day's scene, so you don't miss it when you
+only watch for a few minutes. On the Mac it comes at a random moment, as in the original.
+
 `Scripts/ios-ui-tests.sh "iPhone 17" Assets` runs the UI tests in a simulator.
 
 ## You must supply the original game files
