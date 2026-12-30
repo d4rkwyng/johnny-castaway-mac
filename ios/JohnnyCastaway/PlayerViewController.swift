@@ -1,8 +1,9 @@
 //
 //  Johnny Castaway for iOS/iPadOS — full-screen player.
-//  Letterboxed 640x480 in any orientation or window size. The screen
-//  stays awake while Johnny plays; the show pauses when the app leaves
-//  the foreground. A tap shows the controls.
+//  Letterboxed 640x480 in any orientation or window size, except where it
+//  nearly fits and fills the screen (PictureFit). The screen stays awake
+//  while Johnny plays; the show pauses when the app leaves the foreground.
+//  A tap shows the controls.
 //
 
 import UIKit
@@ -16,6 +17,7 @@ final class PlayerViewController: UIViewController {
     private let bar = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
     private let hint = UILabel()
     private var pauseButton: UIButton!
+    private var speedButton: UIButton!
     private var soundButton: UIButton!
     private let menuButton = MenuButton(type: .system)
     private var hideTimer: Timer?
@@ -23,6 +25,9 @@ final class PlayerViewController: UIViewController {
     private var userPaused = false
     private var isActive = true
     private var preview = Preview.none
+
+    /// What the fast-forward button goes through, some of the Mac's steps.
+    private static let speeds: [Double] = [1, 2, 5, 10]
 
     /// Pretend dates, like the T key on the Mac.
     private enum Preview: CaseIterable {
@@ -122,10 +127,19 @@ final class PlayerViewController: UIViewController {
 
         pauseButton.configuration?.image = UIImage(systemName: userPaused ? "play.fill" : "pause.fill")
         pauseButton.accessibilityLabel = userPaused ? "Play" : "Pause"
-        soundButton.configuration?.image = UIImage(
-            systemName: johnny.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-        soundButton.accessibilityLabel = johnny.isMuted ? "Turn sound on" : "Turn sound off"
-        soundButton.isHidden = !johnny.hasSounds
+
+        let isFast = johnny.speed != 1
+        let speed = "\(Int(johnny.speed))×"
+        speedButton.configuration?.attributedTitle = isFast
+            ? AttributedString(speed, attributes: .init([.font: UIFont.systemFont(ofSize: 12, weight: .semibold)]))
+            : nil
+        speedButton.configuration?.baseForegroundColor = isFast ? .systemYellow : .white
+        speedButton.accessibilityValue = isFast ? speed : "Normal speed"
+
+        let isSilent = johnny.isMuted || !johnny.hasSounds
+        soundButton.configuration?.image = UIImage(systemName: isSilent ? "speaker.slash.fill" : "speaker.wave.2.fill")
+        soundButton.accessibilityLabel = !johnny.hasSounds ? "Add sound"
+            : johnny.isMuted ? "Turn sound on" : "Turn sound off"
     }
 
     @objc private func resign() { isActive = false; refresh() }
@@ -152,8 +166,22 @@ final class PlayerViewController: UIViewController {
             self.scheduleHide()
         })
         setUp(pauseButton, "pause.fill", "Pause")
+        speedButton = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in
+            guard let self else { return }
+            let next = Self.speeds.firstIndex(of: self.johnny.speed).map { $0 + 1 } ?? 0
+            self.johnny.speed = Self.speeds[next % Self.speeds.count]
+            // Asking for more speed also ends a pause.
+            self.userPaused = false
+            self.refresh()
+            self.scheduleHide()
+        })
+        setUp(speedButton, "forward.fill", "Fast forward")
+        speedButton.configuration?.imagePlacement = .top
+        speedButton.configuration?.imagePadding = 1
+        speedButton.configuration?.contentInsets = .zero
         soundButton = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in
             guard let self else { return }
+            guard self.johnny.hasSounds else { return self.explainSound() }
             self.johnny.isMuted.toggle()
             UserDefaults.standard.set(self.johnny.isMuted, forKey: "soundOff")
             self.refresh()
@@ -174,7 +202,7 @@ final class PlayerViewController: UIViewController {
             UIDeferredMenuElement.uncached { [weak self] done in done(self?.menuItems() ?? []) },
         ])
 
-        let stack = UIStackView(arrangedSubviews: [pauseButton, soundButton, menuButton])
+        let stack = UIStackView(arrangedSubviews: [pauseButton, speedButton, soundButton, menuButton])
         stack.translatesAutoresizingMaskIntoConstraints = false
         bar.contentView.addSubview(stack)
         bar.layer.cornerRadius = 26
@@ -285,6 +313,28 @@ final class PlayerViewController: UIViewController {
         nav.modalPresentationStyle = .formSheet
         nav.isModalInPresentation = true
         present(nav, animated: true)
+    }
+
+    /// The two game files play without sound, and nothing else says why.
+    private func explainSound() {
+        hideTimer?.invalidate()
+        let alert = UIAlertController(
+            title: "Johnny Has No Sound Yet",
+            message: """
+            RESOURCE.MAP and RESOURCE.001 hold only pictures. The sounds are \
+            separate files, sound0.wav to sound24.wav. Choose them, their \
+            folder or a zip.
+            """,
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Add Sound Files…", style: .default) { [weak self] _ in
+            self?.changeFiles()
+        })
+        alert.addAction(UIAlertAction(title: "Open the Guide", style: .default) { [weak self] _ in
+            UIApplication.shared.open(HelpViewController.soundGuideURL)
+            self?.scheduleHide()
+        })
+        alert.addAction(UIAlertAction(title: "Not Now", style: .cancel) { [weak self] _ in self?.scheduleHide() })
+        present(alert, animated: true)
     }
 
     private func showAbout() {

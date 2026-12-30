@@ -116,8 +116,8 @@ Signing & Capabilities, and run it on your device.
 
 On first run it asks for the same two files. Choose them, the folder they
 are in, or a zip, from the Files app. AirDrop and iCloud Drive both work for getting
-them there. Tap the picture for the controls: pause, sound, next story day,
-holidays and night, and changing the game files.
+them there. Tap the picture for the controls: pause, fast-forward (2×, 5×, 10×), sound,
+next story day, holidays and night, and changing the game files.
 
 `Scripts/ios-ui-tests.sh "iPhone 17" Assets` runs the UI tests in a simulator.
 
