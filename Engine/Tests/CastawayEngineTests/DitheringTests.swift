@@ -49,6 +49,12 @@ final class DitheringTests: XCTestCase {
             [".........", ".........", ".........", ".........", ".........", ".xxxxxxx.", "........."])
     }
 
+    func testAColumnOfDotsCounts() {
+        XCTAssertEqual(
+            found("1112", "1111", "1112", "1111", "1112", "1111", "1112", "1111"),
+            ["...x", "...x", "...x", "...x", "...x", "...x", "...x", "...."])
+    }
+
     func testPicturesTooSmallForAPattern() {
         XCTAssertEqual(found("12", "21"), ["..", ".."])
         XCTAssertEqual(Dithering.pairs(in: [], width: 0, height: 0), [])
