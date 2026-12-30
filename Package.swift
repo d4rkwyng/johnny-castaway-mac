@@ -21,7 +21,7 @@ let package = Package(
         // Reads the original game files and plays the show.
         .package(
             url: "https://github.com/d4rkwyng/castaway-engine",
-            revision: "aa7f78f9e67e095a9414dcacb6a851c1cc3c5f64"),
+            revision: "fe17bafb1fced71ed3770bf1c5a61a1c8de5e06c"),
     ],
     targets: [
         // What the Mac app, the screensaver and the iOS app share: running
