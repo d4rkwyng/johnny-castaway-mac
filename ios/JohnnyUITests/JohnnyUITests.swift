@@ -13,7 +13,13 @@ final class JohnnyUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app.launchEnvironment["JC_RESET"] = "1"
-        XCUIDevice.shared.orientation = .portrait
+        // Let a rotation finish before the app starts. On the iOS 26.0
+        // simulator, starting it in the middle can leave its screen black
+        // or crash SpringBoard.
+        if XCUIDevice.shared.orientation != .portrait {
+            XCUIDevice.shared.orientation = .portrait
+            sleep(2)
+        }
     }
 
     private func snap(_ name: String) {
