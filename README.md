@@ -31,6 +31,8 @@ You need two files from an original copy of the screensaver.
 - Importing the game files again works when they came from a locked file, and it
   keeps the sounds you had. Sounds can also be added on their own.
 - With several displays, only one plays sound.
+- The open sea is still again, as in the original. Only the waves around the
+  island move.
 
 ## New in 0.4.0
 
