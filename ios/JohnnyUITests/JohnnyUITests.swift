@@ -200,6 +200,8 @@ final class JohnnyUITests: XCTestCase {
             item(look).tap()
             sleep(1)
             snap("look-\(look)-chosen")
+            // Or the controls may hide just as the next round taps them.
+            XCTAssertTrue(app.buttons["More"].waitForNonExistence(timeout: 12))
             last = look
         }
         // A new size has to be drawn again.
