@@ -25,6 +25,14 @@ Consulted:
   the sea.
 - The same recordings for where the island is, how many clouds there are, how
   sessions begin and end, how fast he walks, and when sounds play.
+- Recordings of the story, of scene endings, of rarer scenes and of three
+  holidays, for where the island is, low tide, decorations and how a start
+  looks: https://www.youtube.com/watch?v=bQvYlkRqnSQ,
+  https://www.youtube.com/watch?v=fuOkfZagnBU,
+  https://www.youtube.com/watch?v=N0StB96_-7c,
+  https://www.youtube.com/watch?v=jUg1CPeAFVU,
+  https://www.youtube.com/watch?v=SAbrEzVCUts and
+  https://www.youtube.com/watch?v=wiUxKxBqbHA.
 - Pictures made by this engine, compared with that description.
 
 Not opened, searched for or copied from:

@@ -74,8 +74,8 @@ jobs:
             `JohnnyCastaway-${{ github.ref_name }}.zip` contains both.
 
             Easiest install (app + screensaver, then launch the app once to
-            import your resource files):
+            import your game files):
             `brew install --cask d4rkwyng/tap/johnny-castaway`
 
-            **You must supply your own RESOURCE.MAP / RESOURCE.001** from an
-            original copy of the screensaver — see the README.
+            **You must supply your own copy of the original screensaver**, such
+            as its installer, johnnycastaway.exe. See the README.
