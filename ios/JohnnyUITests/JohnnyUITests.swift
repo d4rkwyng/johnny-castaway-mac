@@ -281,7 +281,8 @@ final class JohnnyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Day 1 of 11"].waitForExistence(timeout: 3))
 
         XCUIDevice.shared.orientation = .landscapeLeft
-        sleep(3)
+        // The bar would go in the middle of the next step.
+        XCTAssertTrue(app.buttons["More"].waitForNonExistence(timeout: 12))
         snap("player-landscape")
         showControls()
         app.buttons["More"].tap()

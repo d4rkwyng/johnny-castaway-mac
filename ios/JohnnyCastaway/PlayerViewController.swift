@@ -18,6 +18,7 @@ final class PlayerViewController: UIViewController {
     private let hint = UILabel()
     /// Above the bar, so that changing the day shows at once.
     private let dayLabel = UILabel()
+    private let dayPill = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
     private var previousDayButton: UIButton!
     private var nextDayButton: UIButton!
     private var pauseButton: UIButton!
@@ -250,12 +251,15 @@ final class PlayerViewController: UIViewController {
         dayLabel.font = .preferredFont(forTextStyle: .callout)
         dayLabel.adjustsFontForContentSizeCategory = true
         dayLabel.textColor = .white
-        dayLabel.shadowColor = .black
-        dayLabel.shadowOffset = CGSize(width: 0, height: 1)
-        dayLabel.alpha = 0
-        dayLabel.isHidden = true
         dayLabel.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(dayLabel)
+        dayPill.contentView.addSubview(dayLabel)
+        dayPill.layer.cornerRadius = 14
+        dayPill.layer.cornerCurve = .continuous
+        dayPill.clipsToBounds = true
+        dayPill.alpha = 0
+        dayPill.isHidden = true
+        dayPill.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(dayPill)
 
         let safe = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
@@ -265,8 +269,13 @@ final class PlayerViewController: UIViewController {
             stack.trailingAnchor.constraint(equalTo: bar.contentView.trailingAnchor, constant: -8),
             bar.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
             bar.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor, constant: 8),
-            dayLabel.centerXAnchor.constraint(equalTo: bar.centerXAnchor),
-            dayLabel.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -8),
+            dayLabel.topAnchor.constraint(equalTo: dayPill.contentView.topAnchor, constant: 4),
+            dayLabel.bottomAnchor.constraint(equalTo: dayPill.contentView.bottomAnchor, constant: -4),
+            dayLabel.leadingAnchor.constraint(equalTo: dayPill.contentView.leadingAnchor, constant: 12),
+            dayLabel.trailingAnchor.constraint(equalTo: dayPill.contentView.trailingAnchor, constant: -12),
+            dayPill.centerXAnchor.constraint(equalTo: bar.centerXAnchor),
+            dayPill.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -8),
+            dayPill.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor, constant: 8),
             bar.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -16),
             hint.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
             hint.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -24),
@@ -330,15 +339,15 @@ final class PlayerViewController: UIViewController {
             // The story may have moved on since.
             refresh()
             bar.isHidden = false
-            dayLabel.isHidden = false
+            dayPill.isHidden = false
         }
         UIView.animate(withDuration: 0.2, delay: 0, options: .beginFromCurrentState) {
             self.bar.alpha = visible ? 1 : 0
-            self.dayLabel.alpha = visible ? 1 : 0
+            self.dayPill.alpha = visible ? 1 : 0
         } completion: { finished in
             guard finished else { return }
             self.bar.isHidden = !visible
-            self.dayLabel.isHidden = !visible
+            self.dayPill.isHidden = !visible
         }
         if visible { scheduleHide() } else { hideTimer?.invalidate() }
     }
@@ -367,6 +376,7 @@ final class PlayerViewController: UIViewController {
             self.refresh()
         }
         let nav = UINavigationController(rootViewController: screen)
+        nav.overrideUserInterfaceStyle = .dark  // for the title too
         nav.modalPresentationStyle = .formSheet
         nav.isModalInPresentation = true
         present(nav, animated: true)
@@ -390,6 +400,7 @@ final class PlayerViewController: UIViewController {
             self?.replay { $0.dateOffset = date?.timeIntervalSinceNow }
         }
         let nav = UINavigationController(rootViewController: screen)
+        nav.overrideUserInterfaceStyle = .dark  // for the title too
         nav.modalPresentationStyle = .formSheet
         present(nav, animated: true)
     }
@@ -409,7 +420,9 @@ final class PlayerViewController: UIViewController {
             UIApplication.shared.open(URL(string: "https://github.com/d4rkwyng/johnny-castaway-mac")!)
         })
         alert.addAction(UIAlertAction(title: "License", style: .default) { [weak self] _ in
-            self?.present(UINavigationController(rootViewController: LicenseViewController()), animated: true)
+            let nav = UINavigationController(rootViewController: LicenseViewController())
+            nav.overrideUserInterfaceStyle = .dark
+            self?.present(nav, animated: true)
         })
         alert.addAction(UIAlertAction(title: "OK", style: .cancel))
         present(alert, animated: true)

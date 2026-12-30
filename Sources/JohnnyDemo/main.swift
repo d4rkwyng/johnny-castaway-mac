@@ -277,6 +277,8 @@ final class HelpOverlay: NSVisualEffectView {
 /// Accessory for the T-key alert: a calendar and clock with holiday presets.
 final class DateOverrideAccessory: NSView {
     let picker = NSDatePicker()
+    /// The same date to type in, for a year that is far away.
+    private let field = NSDatePicker()
     private let presets = NSPopUpButton()
     private var presetDates: [Date?] = [nil]
 
@@ -287,6 +289,14 @@ final class DateOverrideAccessory: NSView {
         picker.datePickerElements = [.yearMonthDay, .hourMinute]
         picker.dateValue = initial
         picker.sizeToFit()
+        field.datePickerStyle = .textFieldAndStepper
+        field.datePickerElements = picker.datePickerElements
+        field.dateValue = initial
+        field.sizeToFit()
+        for one in [picker, field] {
+            one.target = self
+            one.action = #selector(datePicked(_:))
+        }
 
         let calendar = Calendar(identifier: .gregorian)
         let year = calendar.component(.year, from: Date())
@@ -313,10 +323,12 @@ final class DateOverrideAccessory: NSView {
         presets.sizeToFit()
 
         presets.frame.origin = .zero
-        picker.frame.origin = NSPoint(x: 0, y: presets.frame.maxY + 8)
+        field.frame.origin = NSPoint(x: 0, y: presets.frame.maxY + 8)
+        picker.frame.origin = NSPoint(x: 0, y: field.frame.maxY + 8)
         frame = NSRect(
-            x: 0, y: 0, width: max(picker.frame.width, presets.frame.width), height: picker.frame.maxY)
+            x: 0, y: 0, width: max(picker.frame.width, field.frame.width, presets.frame.width), height: picker.frame.maxY)
         addSubview(picker)
+        addSubview(field)
         addSubview(presets)
     }
 
@@ -325,7 +337,13 @@ final class DateOverrideAccessory: NSView {
     @objc private func presetPicked(_ sender: NSPopUpButton) {
         if let date = presetDates[sender.indexOfSelectedItem] {
             picker.dateValue = date
+            field.dateValue = date
         }
+    }
+
+    @objc private func datePicked(_ sender: NSDatePicker) {
+        picker.dateValue = sender.dateValue
+        field.dateValue = sender.dateValue
     }
 }
 
