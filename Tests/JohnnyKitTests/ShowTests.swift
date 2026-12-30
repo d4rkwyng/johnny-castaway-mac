@@ -221,7 +221,7 @@ private let originalFiles: GameFiles? = ProcessInfo.processInfo.environment["JC_
 @MainActor @Suite(.enabled(if: originalFiles != nil)) struct OriginalFilesTests {
     private func colors(_ image: CGImage) -> Int {
         guard let data = image.dataProvider?.data as Data? else { return 0 }
-        return Set(data).count
+        return data.withUnsafeBytes { Set($0.bindMemory(to: UInt32.self)).count }
     }
 
     @Test func stillPictureShowsTheIsland() throws {

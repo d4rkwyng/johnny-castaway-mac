@@ -83,8 +83,14 @@ final class DrawingTests: XCTestCase {
 
     /// The picture for the screen has the same colors as the plain bytes.
     func testTheScreenPictureHasTheRightColors() throws {
-        let palette = (0..<16).map { PaletteColor(red: UInt8($0 * 16), green: UInt8(255 - $0), blue: UInt8($0 * 3)) }
-        let pixels = (0..<(640 * 480)).map { UInt8(($0 / 640 + $0) % 16) }
+        var palette: [PaletteColor] = []
+        for shade: UInt8 in 0..<16 {
+            palette.append(PaletteColor(red: shade * 16, green: 255 - shade, blue: shade * 3))
+        }
+        var pixels: [UInt8] = []
+        for y in 0..<480 {
+            for x in 0..<640 { pixels.append(UInt8((x + y) % 16)) }
+        }
         let picture = ShowPicture(pixels: pixels, palette: palette)
         let image = try XCTUnwrap(picture.cgImage())
         let context = try XCTUnwrap(CGContext(
@@ -94,7 +100,9 @@ final class DrawingTests: XCTestCase {
         context.draw(image, in: CGRect(x: 0, y: 0, width: 640, height: 480))
         let drawn = UnsafeRawBufferPointer(start: try XCTUnwrap(context.data), count: 640 * 480 * 4)
         let plain = picture.rgba()
-        XCTAssert((0..<plain.count).allSatisfy { $0 % 4 == 3 || drawn[$0] == plain[$0] })
+        XCTAssertEqual(plain.count, drawn.count)
+        let wrong = plain.indices.filter { (index: Int) -> Bool in index % 4 != 3 && drawn[index] != plain[index] }
+        XCTAssertEqual(wrong.count, 0)
 
         XCTAssertEqual(picture, ShowPicture(pixels: pixels, palette: palette))
         XCTAssertNotEqual(picture, ShowPicture(pixels: pixels, palette: palette.reversed()))
