@@ -39,8 +39,11 @@ struct SyntheticGame {
             Self.piece("TT3", Self.packed(Self.words(0x1111, 1, 0x0FF0))),
             Self.group("TTI", [Self.piece("TAG", Self.words(0))]),
         ].flatMap { $0 }))
-        // Parts 1 to 16: each plays that section once.
-        let script = (1...16).flatMap { Self.words($0, 0x2005, 1, 1, 1, 0, 0xFFFF) }
+        // Parts 1 to 16: each plays that section once and ends.
+        let script = (1...16).flatMap { part in
+            Self.words(part, 0x1330, 1, 1, 0x2005, 1, 1, 1, 0, 0x1510)
+                + Self.words(0x1350, 1, 1, 0xF010, 0xFFFF, 0x1510, 0xFFFF)
+        }
         for name in Self.scenes {
             entries.append((name, Self.group("ADS", [
                 Self.piece("RES", Self.words(1, 1) + Array("TEST.TTM\0".utf8)),
