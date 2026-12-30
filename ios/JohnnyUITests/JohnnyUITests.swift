@@ -180,6 +180,23 @@ final class JohnnyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["More"].waitForNonExistence(timeout: 12))
     }
 
+    func testSmoothColors() throws {
+        try launchPlaying()
+        sleep(8)
+        snap("colors-original")
+        for (wasOn, name) in [(false, "colors-smooth"), (true, "colors-original-again")] {
+            showControls()
+            app.buttons["More"].tap()
+            let smooth = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Smooth Colors'")).firstMatch
+            XCTAssertTrue(smooth.waitForExistence(timeout: 5), app.debugDescription)
+            XCTAssertEqual(smooth.isSelected, wasOn)
+            if wasOn { snap("colors-menu") }
+            smooth.tap()
+            sleep(1)
+            snap(name)
+        }
+    }
+
     func testPlayerControls() throws {
         try launchPlaying()
         sleep(8)

@@ -29,6 +29,7 @@ public final class JohnnyView: UIView {
             self?.layer.contents = picture
         }
         runner.isPaused = isPaused
+        runner.blendsDithering = blendsDithering
         runner.dateOffset = dateOffset
         self.runner = runner
         runner.restart()
@@ -45,6 +46,11 @@ public final class JohnnyView: UIView {
 
     public var isMuted = false {
         didSet { sound?.isMuted = isMuted }
+    }
+
+    /// Shows dithered areas as smooth colors.
+    public var blendsDithering = false {
+        didSet { runner?.blendsDithering = blendsDithering }
     }
 
     /// Plays as if "now" were this much later: shows holidays and night

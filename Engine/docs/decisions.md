@@ -37,6 +37,12 @@ when nothing has moved for 90 seconds.
 two. If it goes back further, the clock had been wrong, and the story carries on
 from the new date instead of waiting for the old one to come round again.
 
+**Blending the dithering.** The artwork mixes shades from checkerboards of two of
+its 16 colors. Blending works on the finished picture, so it needs to know
+nothing about sprites. It takes at least two by three alternating pixels, because
+two by two also occur where a thin diagonal line crosses a plain area. The colors
+are averaged as light, which is what the eye does with the checkerboard.
+
 **Random numbers are our own.** Swift doesn't promise the same results from
 version to version, and tests need the same show for the same seed. The sea has
 its own series, so it doesn't influence what scenes do.

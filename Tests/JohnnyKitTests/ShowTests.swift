@@ -201,6 +201,21 @@ private let originalFiles: GameFiles? = ProcessInfo.processInfo.environment["JC_
         #expect(pictures == 0 && !runner.isRunning)
     }
 
+    /// Smooth colors change the picture at once, also during a pause.
+    @Test func smoothColorsNeedNoNewPicture() throws {
+        var pictures: [CGImage] = []
+        let runner = runner(Scratch(), try SyntheticGame().gameFiles()) { pictures.append($0) }
+        runner.blendsDithering = true
+        #expect(pictures.isEmpty)
+        runner.restart()
+        runner.step()
+        let count = pictures.count
+        runner.blendsDithering = true
+        #expect(pictures.count == count)
+        runner.blendsDithering = false
+        #expect(count > 0 && pictures.count == count + 1)
+    }
+
     /// A real timer moves the show on, and a pause stops it.
     @Test func timerRunsUntilPaused() async throws {
         var pictures = 0

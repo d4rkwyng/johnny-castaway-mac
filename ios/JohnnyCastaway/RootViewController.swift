@@ -72,7 +72,7 @@ final class RootViewController: UIViewController {
         if env["JC_RESET"] != nil {
             try? FileManager.default.removeItem(at: importer.installDirectory)
             importer.discardPending()
-            for key in StoryKeeper.allKeys + ["soundOff", "controlsHintSeen"] {
+            for key in StoryKeeper.allKeys + ["soundOff", "smoothColors", "controlsHintSeen"] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
         }
