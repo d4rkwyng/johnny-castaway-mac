@@ -289,6 +289,8 @@ only the Command Line Tools are installed; with full Xcode, plain
 Original game © 1992–1993 Sierra On-Line / Dynamix. This project contains no
 original assets and is not affiliated with Sierra, Dynamix, or Activision.
 
+Built by d4rkwyng with a mix of AI models. d4rkwyng is the only maintainer.
+
 ## License
 
 [MIT](LICENSE), and so is the engine. Versions up to 0.3.0 contain the port of
