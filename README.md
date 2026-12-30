@@ -26,9 +26,6 @@ You need an original copy of the screensaver.
 - The pictures and the sounds can be imported straight from the original
   installer, `johnnycastaway.exe`, and the sounds from `SCRANTIC.SCR`. There is
   nothing to unpack, and no separate sound download.
-
-## New since 0.4.1
-
 - The picture has [five looks](#the-looks) to choose from: with smoother edges
   in two ways, or like an old monitor.
 
