@@ -81,18 +81,21 @@ final class DitheringTests: XCTestCase {
 
     #if canImport(CoreGraphics)
     func testScreenPictureMatchesTheBytes() throws {
-        let palette = (0..<16).map { PaletteColor(red: UInt8($0) * 17, green: 255 - UInt8($0) * 9, blue: 40) }
+        var palette: [PaletteColor] = []
+        for shade: UInt8 in 0..<16 { palette.append(PaletteColor(red: shade * 17, green: 255 - shade * 9, blue: 40)) }
         let pixels = pattern { x in UInt8(x / 40) }
         let picture = ShowPicture(pixels: pixels, palette: palette)
         let image = try XCTUnwrap(picture.cgImage(colors: ScreenColors(palette: palette, blendsDithering: true)))
         let raw = [UInt8](try XCTUnwrap(image.dataProvider?.data as Data?))
         let plain = picture.rgba(blendsDithering: true)
         XCTAssertNotEqual(plain, picture.rgba())
-        // Blue comes first here.
-        let wrong = stride(from: 0, to: plain.count, by: 4).filter {
-            raw[$0] != plain[$0 + 2] || raw[$0 + 1] != plain[$0 + 1] || raw[$0 + 2] != plain[$0]
+        // Blue comes first in the picture for the screen.
+        var wrong = 0
+        for index in stride(from: 0, to: plain.count, by: 4) {
+            let shown: [UInt8] = [raw[index + 2], raw[index + 1], raw[index]]
+            if shown != Array(plain[index..<(index + 3)]) { wrong += 1 }
         }
-        XCTAssertEqual(wrong.count, 0)
+        XCTAssertEqual(wrong, 0)
     }
     #endif
 
