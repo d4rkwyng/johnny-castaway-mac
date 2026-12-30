@@ -14,7 +14,7 @@ import Testing
         let name = "test.jc-saver-\(UUID().uuidString)"
         defer {
             let defaults = ScreenSaverDefaults(forModuleWithName: name)
-            for key in ["soundEnabled", "smoothColors"] + StoryKeeper.allKeys {
+            for key in ["soundEnabled"] + PictureLook.allKeys + StoryKeeper.allKeys {
                 defaults?.removeObject(forKey: key)
             }
             defaults?.synchronize()
@@ -25,14 +25,14 @@ import Testing
     @Test func optionsAreThereNextTime() {
         withModule { name in
             #expect(SaverSettings(moduleName: name).soundEnabled)
-            #expect(!SaverSettings(moduleName: name).smoothColors)
+            #expect(SaverSettings(moduleName: name).look == .original)
 
             let settings = SaverSettings(moduleName: name)
             settings.soundEnabled = false
-            settings.smoothColors = true
+            settings.look = .smoothColors
 
             #expect(!SaverSettings(moduleName: name).soundEnabled)
-            #expect(SaverSettings(moduleName: name).smoothColors)
+            #expect(SaverSettings(moduleName: name).look == .smoothColors)
         }
     }
 

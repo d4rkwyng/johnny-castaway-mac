@@ -11,12 +11,15 @@ public final class JohnnyView: UIView {
     private let story = StoryKeeper(defaults: .standard)
     private var runner: ShowRunner?
     private var sound: SoundPlayer?
+    private lazy var screen = PictureScreen(host: layer)
 
     public override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .black
-        layer.contentsGravity = .resizeAspect
-        layer.magnificationFilter = .nearest   // crisp pixels, like the Mac saver
+        // The graphics chip is off limits in the background, so a new size
+        // from there has to be drawn again.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(redraw), name: UIApplication.didBecomeActiveNotification, object: nil)
         isOpaque = true
         clipsToBounds = true
     }
@@ -25,18 +28,21 @@ public final class JohnnyView: UIView {
 
     public override func layoutSubviews() {
         super.layoutSubviews()
-        layer.contentsGravity = PictureFit.fills(bounds.size) ? .resizeAspectFill : .resizeAspect
+        screen.scale = traitCollection.displayScale
+        screen.fills = PictureFit.fills(bounds.size)
+        screen.layoutChanged()
     }
+
+    @objc private func redraw() { screen.redraw() }
 
     public func start(_ assets: InstalledAssets) {
         runner?.stop()
         sound = SoundPlayer(folder: assets.directory)
         sound?.isMuted = isMuted
         let runner = ShowRunner(files: assets.files, sound: sound, story: story) { [weak self] picture in
-            self?.layer.contents = picture
+            self?.screen.show(picture)
         }
         runner.isPaused = isPaused
-        runner.blendsDithering = blendsDithering
         runner.dateOffset = dateOffset
         runner.speed = speed
         self.runner = runner
@@ -61,9 +67,9 @@ public final class JohnnyView: UIView {
         didSet { sound?.isMuted = isMuted }
     }
 
-    /// Shows dithered areas as smooth colors.
-    public var blendsDithering = false {
-        didSet { runner?.blendsDithering = blendsDithering }
+    public var look: PictureLook {
+        get { screen.look }
+        set { screen.look = newValue }
     }
 
     /// Plays as if "now" were this much later: shows holidays and night

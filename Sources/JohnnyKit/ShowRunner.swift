@@ -5,7 +5,6 @@
 //
 
 import CastawayEngine
-import CoreGraphics
 import Foundation
 
 /// Use it from the main thread only.
@@ -18,7 +17,7 @@ public final class ShowRunner {
     private let scene: SceneID?
     private let sound: SoundPlayer?
     private let story: StoryKeeper
-    private let onPicture: (CGImage) -> Void
+    private let onPicture: (ShowPicture) -> Void
 
     /// Called when the story day may have changed.
     public var onStoryChange: (() -> Void)?
@@ -27,7 +26,6 @@ public final class ShowRunner {
     private var timer: Timer?
     private var lastTime = 0.0
     private var lastPicture: ShowPicture?
-    private var colors: ScreenColors?
     /// How often the timer has fired, for tests.
     private(set) var wakeUps = 0
     /// The title picture comes once, before the first session.
@@ -38,7 +36,7 @@ public final class ShowRunner {
     /// `scene` plays only that scene, over and over.
     public init(
         files: GameFiles, sound: SoundPlayer?, story: StoryKeeper, scene: SceneID? = nil, showsIntro: Bool = true,
-        onPicture: @escaping (CGImage) -> Void
+        onPicture: @escaping (ShowPicture) -> Void
     ) {
         self.files = files
         self.sound = sound
@@ -77,19 +75,6 @@ public final class ShowRunner {
     /// Plays as if "now" were this much later, to see holidays and night
     /// scenes. The saved story stays as it is. Takes effect with `restart()`.
     public var dateOffset: TimeInterval?
-
-    /// The color space of the display that shows the pictures, asked for every
-    /// picture. Pictures in that space need no conversion on their way there.
-    public var colorSpace: (() -> CGColorSpace?)?
-
-    /// Shows the artwork's checkerboards of two colors as the shade in between.
-    /// Changes the picture at once, also during a pause.
-    public var blendsDithering = false {
-        didSet {
-            guard blendsDithering != oldValue, let lastPicture else { return }
-            present(lastPicture)
-        }
-    }
 
     public var isRunning: Bool { show != nil }
     public var storyDay: Int { (show?.progress ?? story.progress).chapter }
@@ -188,24 +173,9 @@ public final class ShowRunner {
     @discardableResult
     private func presentIfNew() -> Bool {
         guard let picture = show?.picture, picture != lastPicture else { return false }
-        return present(picture)
-    }
-
-    @discardableResult
-    private func present(_ picture: ShowPicture) -> Bool {
-        guard let image = picture.cgImage(colors: colors(for: picture)) else { return false }
         lastPicture = picture
-        onPicture(image)
+        onPicture(picture)
         return true
-    }
-
-    private func colors(for picture: ShowPicture) -> ScreenColors {
-        let space = colorSpace?()
-        if let colors, colors.palette == picture.palette, colors.blendsDithering == blendsDithering,
-           space == nil || colors.space == space { return colors }
-        let new = ScreenColors(palette: picture.palette, space: space, blendsDithering: blendsDithering)
-        colors = new
-        return new
     }
 
     // MARK: - The story
@@ -231,14 +201,13 @@ public final class ShowRunner {
 
 extension GameFiles {
     /// A picture of the island with Johnny, for a preview that doesn't move.
-    public func stillPicture(blendsDithering: Bool = false) -> CGImage? {
+    public func stillPicture() -> ShowPicture {
         var settings = ShowSettings()
         settings.showsIntro = false
         settings.fades = false
         settings.forcedScene = SceneID("BUILDING", 1)
         let show = Show(files: self, seed: 1, settings: settings)
         for _ in 0..<40 { show.step() }
-        let picture = show.picture
-        return picture.cgImage(colors: ScreenColors(palette: picture.palette, blendsDithering: blendsDithering))
+        return show.picture
     }
 }

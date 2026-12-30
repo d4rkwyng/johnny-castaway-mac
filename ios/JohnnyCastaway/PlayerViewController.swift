@@ -82,7 +82,7 @@ final class PlayerViewController: UIViewController {
         super.viewDidLoad()
         overrideUserInterfaceStyle = .dark
         johnny.isMuted = UserDefaults.standard.bool(forKey: "soundOff")
-        johnny.blendsDithering = UserDefaults.standard.bool(forKey: "smoothColors")
+        johnny.look = PictureLook.saved(in: .standard)
 
         buildControls()
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
@@ -297,15 +297,15 @@ final class PlayerViewController: UIViewController {
                 title: "Choose a Date…", subtitle: preview == nil ? pretendDateText : nil,
                 state: preview == nil ? .on : .off
             ) { [weak self] _ in self?.chooseDate() }])
-        let smooth = UIAction(
-            title: "Smooth Colors", subtitle: "Blends the 1992 dot patterns",
-            image: UIImage(systemName: "paintpalette"), state: johnny.blendsDithering ? .on : .off
-        ) { [weak self] _ in
-            guard let self else { return }
-            self.johnny.blendsDithering.toggle()
-            UserDefaults.standard.set(self.johnny.blendsDithering, forKey: "smoothColors")
-            self.scheduleHide()
-        }
+        let looks = UIMenu(
+            title: "Look", subtitle: johnny.look.title, image: UIImage(systemName: "paintpalette"),
+            children: PictureLook.available.map { look in
+                UIAction(title: look.title, subtitle: look.summary, state: look == johnny.look ? .on : .off) { [weak self] _ in
+                    self?.johnny.look = look
+                    look.save(in: .standard)
+                    self?.scheduleHide()
+                }
+            })
         let files = UIAction(
             title: "Game Files…", image: UIImage(systemName: "folder")
         ) { [weak self] _ in self?.changeFiles() }
@@ -314,7 +314,7 @@ final class PlayerViewController: UIViewController {
         ) { [weak self] _ in self?.showAbout() }
         return [
             UIMenu(options: .displayInline, children: [startOver, dates]),
-            UIMenu(options: .displayInline, children: [smooth]),
+            UIMenu(options: .displayInline, children: [looks]),
             UIMenu(options: .displayInline, children: [files, about]),
         ]
     }

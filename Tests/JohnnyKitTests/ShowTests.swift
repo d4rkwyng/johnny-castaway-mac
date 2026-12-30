@@ -4,7 +4,6 @@
 //
 
 import CastawayEngine
-import CoreGraphics
 import Foundation
 import Testing
 @testable import JohnnyKit
@@ -95,7 +94,7 @@ private let originalFiles: GameFiles? = ProcessInfo.processInfo.environment["JC_
 /// On the main thread, because that is where a runner belongs.
 @MainActor @Suite struct ShowRunnerTests {
     private func runner(
-        _ scratch: Scratch, _ files: GameFiles, scene: SceneID? = nil, onPicture: @escaping (CGImage) -> Void = { _ in }
+        _ scratch: Scratch, _ files: GameFiles, scene: SceneID? = nil, onPicture: @escaping (ShowPicture) -> Void = { _ in }
     ) -> ShowRunner {
         // Paused, so only the test moves it on.
         let runner = ShowRunner(
@@ -215,21 +214,6 @@ private let originalFiles: GameFiles? = ProcessInfo.processInfo.environment["JC_
         #expect(pictures == 0 && !runner.isRunning)
     }
 
-    /// Smooth colors change the picture at once, also during a pause.
-    @Test func smoothColorsNeedNoNewPicture() throws {
-        var pictures: [CGImage] = []
-        let runner = runner(Scratch(), try SyntheticGame().gameFiles()) { pictures.append($0) }
-        runner.blendsDithering = true
-        #expect(pictures.isEmpty)
-        runner.restart()
-        runner.step()
-        let count = pictures.count
-        runner.blendsDithering = true
-        #expect(pictures.count == count)
-        runner.blendsDithering = false
-        #expect(count > 0 && pictures.count == count + 1)
-    }
-
     /// A real timer moves the show on, and a pause stops it.
     @Test func timerRunsUntilPaused() async throws {
         var pictures = 0
@@ -248,15 +232,9 @@ private let originalFiles: GameFiles? = ProcessInfo.processInfo.environment["JC_
 
 /// With the original game files.
 @MainActor @Suite(.enabled(if: originalFiles != nil)) struct OriginalFilesTests {
-    private func colors(_ image: CGImage) -> Int {
-        guard let data = image.dataProvider?.data as Data? else { return 0 }
-        return data.withUnsafeBytes { Set($0.bindMemory(to: UInt32.self)).count }
-    }
-
     @Test func stillPictureShowsTheIsland() throws {
         let picture = try #require(originalFiles?.stillPicture())
-        #expect(picture.width == 640 && picture.height == 480)
-        #expect(colors(picture) > 8)
+        #expect(Set(picture.pixels).count > 8)
     }
 
     @Test func eachStepWhilePausedChangesThePicture() throws {
