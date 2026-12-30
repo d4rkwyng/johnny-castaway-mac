@@ -161,27 +161,23 @@ func drawIcon(_ ctx: CGContext, pixels: Int, fullBleed: Bool = false) {
     let plate = fullBleed
         ? CGRect(x: 0, y: 0, width: 1024, height: 1024)
         : CGRect(x: 97, y: 97, width: 830, height: 830)
-    let squircle = squirclePath(in: plate, cornerBox: 261)
-
-    if !fullBleed {
-        // Apple's template puts a soft drop shadow under the plate, and
-        // Tahoe's legacy-icon check appears to expect it.
-        ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: -6), blur: 14,
-                      color: rgb(0x000000, 0.30))
-        ctx.addPath(squircle)
-        ctx.setFillColor(rgb(0xFFFFFF))
-        ctx.fillPath()
-        ctx.restoreGState()
-
-        ctx.addPath(squircle)
-        ctx.clip()
+    ctx.interpolationQuality = .high
+    if fullBleed {
+        ctx.draw(picture, in: plate)
+        return
     }
 
+    // Apple's template puts a soft drop shadow under the plate, and Tahoe's
+    // legacy-icon check appears to expect it. The layer casts the shadow of
+    // the clipped picture, so no backing color shows around the edge.
+    ctx.setShadow(offset: CGSize(width: 0, height: -6), blur: 14, color: rgb(0x000000, 0.30))
+    ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+    ctx.addPath(squirclePath(in: plate, cornerBox: 261))
+    ctx.clip()
     // Fills the whole plate so the silhouette is exactly the squircle
     // (gaps would re-trigger the legacy treatment).
-    ctx.interpolationQuality = .high
     ctx.draw(picture, in: plate)
+    ctx.endTransparencyLayer()
 }
 
 func renderPNG(pixels: Int, to url: URL, fullBleed: Bool = false) throws {
