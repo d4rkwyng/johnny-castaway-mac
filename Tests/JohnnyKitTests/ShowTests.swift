@@ -66,6 +66,16 @@ private let originalFiles: GameFiles? = ProcessInfo.processInfo.environment["JC_
         story.skipToNextDay()
         #expect(story.progress.chapter == 1)
     }
+
+    @Test func goingBackWrapsBeforeDay1() {
+        let story = Scratch().story
+        story.progress = StoryKeeper.beginning(ofDay: 2)
+        story.goBackADay()
+        #expect(story.progress.chapter == 1)
+        story.goBackADay()
+        #expect(story.progress.chapter == 11)
+        #expect(!story.progress.isSeen)
+    }
 }
 
 @Suite struct SoundTests {

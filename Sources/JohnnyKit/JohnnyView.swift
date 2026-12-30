@@ -84,6 +84,11 @@ public final class JohnnyView: UIView {
         runner?.restart()
     }
 
+    public func goBackADay() {
+        story.goBackADay()
+        runner?.restart()
+    }
+
     public func restartStory() {
         story.restart()
         runner?.restart()

@@ -237,6 +237,20 @@ final class JohnnyUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Skip to Next Day'")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
 
+        func dayInMenu(_ day: Int) -> XCUIElement {
+            app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS 'Day \(day) of 11'")).firstMatch
+        }
+        showControls()
+        app.buttons["More"].tap()
+        XCTAssertTrue(dayInMenu(2).waitForExistence(timeout: 5), app.debugDescription)
+        app.buttons["Go Back a Day"].tap()
+        showControls()
+        app.buttons["More"].tap()
+        XCTAssertTrue(dayInMenu(1).waitForExistence(timeout: 5), app.debugDescription)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+        XCTAssertTrue(app.buttons["Go Back a Day"].waitForNonExistence(timeout: 5))
+
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(3)
         snap("player-landscape")

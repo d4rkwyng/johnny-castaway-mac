@@ -92,6 +92,7 @@ Johnny does his thing in a window. Press **H** for the key reference:
 | − / + | step speed down / up (0.25×–50×) |
 | M | toggle 50× max speed |
 | D | skip to the next story day (1–11) |
+| Shift-D | go back to the previous story day |
 | T | set date & time (preview holidays / night) |
 | C | smooth colors on / off |
 | F | toggle fullscreen |
@@ -125,7 +126,7 @@ are in, or a zip, from the Files app. For sound, put the
 [sound files](#sound) in the same folder or zip, or add them later under
 Game Files… in the player's ⋯ menu. The app follows the device's silent mode. AirDrop and iCloud Drive both work for getting
 them there. Tap the picture for the controls: pause, fast-forward (2×, 5×, 10×), sound,
-next story day, holidays and night, smooth colors,
+next and previous story day, holidays and night, smooth colors,
 and changing the game files.
 
 `Scripts/ios-ui-tests.sh "iPhone 17" Assets` runs the UI tests in a simulator.

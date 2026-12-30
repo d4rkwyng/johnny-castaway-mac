@@ -233,6 +233,7 @@ final class HelpOverlay: NSVisualEffectView {
             ("- or +", "step speed down / up (0.25×–50×)"),
             ("M", "toggle 50× max speed"),
             ("D", "skip to the next story day (1–11)"),
+            ("Shift-D", "go back to the previous story day"),
             ("T", "set date & time (holidays, night)"),
             ("C", "smooth colors on / off"),
             ("F", "toggle fullscreen"),
@@ -579,7 +580,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             stepSpeed(by: 1)
             return nil
         case "d":
-            skipToNextDay()
+            changeDay(back: event.modifierFlags.contains(.shift))
             return nil
         case "t":
             promptDateOverride()
@@ -637,12 +638,13 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         helpOverlay = overlay
     }
 
-    /// D key: advance Johnny's story to the next day (wraps 11 → 1) and
-    /// restart the loop so the island reflects it immediately.
-    func skipToNextDay() {
+    /// D and Shift-D: move Johnny's story to the next or the previous day
+    /// (days 11 and 1 are neighbors) and restart the loop so the island
+    /// reflects it immediately.
+    func changeDay(back: Bool) {
         guard scene == nil else { return }
 
-        story.skipToNextDay()
+        if back { story.goBackADay() } else { story.skipToNextDay() }
         restart()
     }
 

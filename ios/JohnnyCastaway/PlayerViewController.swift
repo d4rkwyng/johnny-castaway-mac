@@ -243,6 +243,9 @@ final class PlayerViewController: UIViewController {
             title: "Skip to Next Day", subtitle: "Day \(johnny.storyDay) of 11",
             image: UIImage(systemName: "forward.end")
         ) { [weak self] _ in self?.replay { $0.skipToNextDay() } }
+        let previousDay = UIAction(
+            title: "Go Back a Day", image: UIImage(systemName: "backward.end")
+        ) { [weak self] _ in self?.replay { $0.goBackADay() } }
         let startOver = UIAction(
             title: "Start Story Over", image: UIImage(systemName: "arrow.counterclockwise")
         ) { [weak self] _ in self?.replay { $0.restartStory() } }
@@ -270,7 +273,7 @@ final class PlayerViewController: UIViewController {
             title: "About", image: UIImage(systemName: "info.circle")
         ) { [weak self] _ in self?.showAbout() }
         return [
-            UIMenu(options: .displayInline, children: [nextDay, startOver, dates]),
+            UIMenu(options: .displayInline, children: [nextDay, previousDay, startOver, dates]),
             UIMenu(options: .displayInline, children: [smooth]),
             UIMenu(options: .displayInline, children: [files, about]),
         ]
