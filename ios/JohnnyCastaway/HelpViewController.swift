@@ -7,7 +7,6 @@ import UIKit
 final class HelpViewController: UIViewController {
     static let guideURL = URL(string:
         "https://github.com/d4rkwyng/johnny-castaway-mac#you-must-supply-the-original-game-files")!
-    static let soundGuideURL = URL(string: "https://github.com/d4rkwyng/johnny-castaway-mac#sound")!
 
     private let sections: [(String, String)] = [
         ("If you use Johnny on your Mac",

@@ -181,7 +181,7 @@ final class PlayerViewController: UIViewController {
         speedButton.configuration?.contentInsets = .zero
         soundButton = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in
             guard let self else { return }
-            guard self.johnny.hasSounds else { return self.explainSound() }
+            guard self.johnny.hasSounds else { return self.changeFiles(forSound: true) }
             self.johnny.isMuted.toggle()
             UserDefaults.standard.set(self.johnny.isMuted, forKey: "soundOff")
             self.refresh()
@@ -300,9 +300,13 @@ final class PlayerViewController: UIViewController {
 
     // MARK: - Sheets
 
-    private func changeFiles() {
+    /// `forSound` when the files so far have none: the two game files play
+    /// silently, and nothing else says why.
+    private func changeFiles(forSound: Bool = false) {
         setControls(visible: false)
-        let screen = ImportViewController(importer: importer, isWelcome: false) { [weak self] assets in
+        let screen = ImportViewController(
+            importer: importer, isWelcome: false, isForSound: forSound
+        ) { [weak self] assets in
             guard let self else { return }
             self.dismiss(animated: true)
             self.assets = assets
@@ -313,28 +317,6 @@ final class PlayerViewController: UIViewController {
         nav.modalPresentationStyle = .formSheet
         nav.isModalInPresentation = true
         present(nav, animated: true)
-    }
-
-    /// The two game files play without sound, and nothing else says why.
-    private func explainSound() {
-        hideTimer?.invalidate()
-        let alert = UIAlertController(
-            title: "Johnny Has No Sound Yet",
-            message: """
-            RESOURCE.MAP and RESOURCE.001 hold only pictures. The sounds are \
-            separate files, sound0.wav to sound24.wav. Choose them, their \
-            folder or a zip.
-            """,
-            preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Add Sound Files…", style: .default) { [weak self] _ in
-            self?.changeFiles()
-        })
-        alert.addAction(UIAlertAction(title: "Open the Guide", style: .default) { [weak self] _ in
-            UIApplication.shared.open(HelpViewController.soundGuideURL)
-            self?.scheduleHide()
-        })
-        alert.addAction(UIAlertAction(title: "Not Now", style: .cancel) { [weak self] _ in self?.scheduleHide() })
-        present(alert, animated: true)
     }
 
     private func showAbout() {

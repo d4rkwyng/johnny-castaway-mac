@@ -186,10 +186,10 @@ final class JohnnyUITests: XCTestCase {
         showControls()
         guard app.buttons["Add sound"].exists else { throw XCTSkip("the test files come with sound") }
         app.buttons["Add sound"].tap()
-        XCTAssertTrue(app.buttons["Add Sound Files…"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Add sound"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["choose"].isHittable)
+        sleep(1)
         snap("no-sound")
-        app.buttons["Add Sound Files…"].tap()
-        XCTAssertTrue(app.buttons["choose"].waitForExistence(timeout: 5))
     }
 
     func testPlayerControls() throws {

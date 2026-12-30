@@ -4,8 +4,10 @@ import Testing
 
 @Suite struct PictureFitTests {
     @Test(arguments: [
-        CGSize(width: 2576, height: 1812),  // iPhone Duo, inner display
-        CGSize(width: 2388, height: 1668),  // iPad Pro 11-inch
+        CGSize(width: 2853, height: 2007),  // iPhone Duo, open
+        CGSize(width: 2034, height: 1398),  // iPhone Duo, folded
+        CGSize(width: 2420, height: 1668),  // iPad Pro 11-inch (M5)
+        CGSize(width: 2388, height: 1668),  // iPad Pro 11-inch, older
         CGSize(width: 2360, height: 1640),  // iPad Air 11-inch
     ])
     func fillsScreensThatAreAlmostTheRightShape(_ size: CGSize) {
