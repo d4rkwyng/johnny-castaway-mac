@@ -235,9 +235,7 @@ RESOURCE.MAP and RESOURCE.001 in place, import just that file the same way; the
 pictures stay.
 
 Separate sound files work too: `sound0.wav` … `sound24.wav`, their folder or a
-zip. There is a set in the
-[JCOS repository](https://github.com/nivs1978/Johnny-Castaway-Open-Source/tree/master/JCOS/Resources).
-The original has no 11 or 13, and a missing file just stays silent. The
+zip. The original has no 11 or 13, and a missing file just stays silent. The
 screensaver's Options… sheet has a "Play sounds" toggle.
 
 ## Building
