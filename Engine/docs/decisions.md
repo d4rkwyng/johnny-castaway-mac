@@ -95,3 +95,9 @@ there at once. The opening picture stays for 3.6 seconds and ends with the circl
 **How fast he walks.** One picture every 122 ms over 35 pictures on Windows 3.1,
 and 126 ms over 62 in a recording from a later Windows. Counted like a script
 frame of 7 ticks it comes to 126 ms. It was 110 ms before.
+
+**Which sounds play when.** In a recording with sound, each
+sound was told apart by its loudness and pitch over time. The two coconut scenes,
+fishing on both sides and the start of the fire play the same sounds in the same
+order as here. Where nothing is left to chance, they come within 0.3 seconds, or
+0.6 seconds by the end of the longest one.
