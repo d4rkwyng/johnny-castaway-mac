@@ -136,7 +136,7 @@ final class PlayerViewController: UIViewController {
         if assets.isSample {
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
                 self?.invitationIsNew = false
-                self?.updateInvitation(controls: self?.bar.isHidden == false)
+                self?.updateInvitation(controls: self?.controlsShown == true)
             }
         }
         if Self.controlsStay {
@@ -365,7 +365,7 @@ final class PlayerViewController: UIViewController {
         let hides = room < 130
         if invitationText.isHidden != hides {
             invitationText.isHidden = hides
-            updateInvitation(controls: !bar.isHidden)
+            updateInvitation(controls: controlsShown)
         }
     }
 
