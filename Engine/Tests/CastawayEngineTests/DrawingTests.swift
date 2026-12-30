@@ -67,6 +67,19 @@ final class DrawingTests: XCTestCase {
         XCTAssertEqual([canvas[20, 21], canvas[21, 21], canvas[22, 21], canvas[21, 20]], [9, 4, 9, 9])
     }
 
+    /// Whitecaps stay off what was added, and come back when it's gone.
+    func testPuttingBackAlsoUncoversTheSea() throws {
+        var stage = Stage(), dice = Dice(seed: 1)
+        stage.set(Scenery(files: try GameFixture.files(), setting: Setting(), dice: &dice))
+        let everything = Area(x: 0, y: 0, width: 640, height: 480), spot = Area(x: 5, y: 5, width: 2, height: 2)
+        XCTAssertEqual(stage.cover[5, 5], 0)
+        stage.remember(everything)
+        stage.keep([.box(spot, outline: 3, fill: 3, clip: Canvas.area)], in: everything)
+        XCTAssertEqual(stage.cover[5, 5], 1)
+        stage.putBack(everything)
+        XCTAssertEqual(stage.cover[5, 5], 0)
+    }
+
     func testDiceAreRepeatableAndFair() {
         var one = Dice(seed: 5), two = Dice(seed: 5)
         XCTAssertEqual((0..<50).map { _ in one.next() }, (0..<50).map { _ in two.next() })

@@ -13,7 +13,7 @@ and neither must pictures made from them.
 let files = try GameFiles(folder: folder)       // throws an error with a readable text
 let show = Show(files: files, settings: settings, progress: savedProgress)
 
-// About 20 times a second or more, with the time since the last call:
+// After show.timeToNextUpdate seconds, with the time since the last call:
 let changes = show.advance(by: seconds)
 if changes.isPictureNew { layer.contents = show.picture.cgImage() }
 if let number = changes.sounds.last { play(number) }

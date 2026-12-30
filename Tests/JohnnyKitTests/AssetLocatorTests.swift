@@ -56,8 +56,8 @@ import Testing
             from: try makeSource("v2", map: Self.validMap, data: Self.data(0x02)), into: dest)
 
         #expect(try contents(dest.appendingPathComponent("RESOURCE.001")) == Self.data(0x02))
-        // Whole directory swapped: the old sound file is gone too.
-        #expect(!FileManager.default.fileExists(atPath: dest.appendingPathComponent("sound0.wav").path))
+        // The sound files were added by hand, and a new pair doesn't undo that.
+        #expect(FileManager.default.fileExists(atPath: dest.appendingPathComponent("sound0.wav").path))
         // No staging directories left behind.
         let leftovers = try FileManager.default.contentsOfDirectory(atPath: root.path)
             .filter { $0.hasPrefix(".") }
@@ -105,6 +105,23 @@ import Testing
         let dest = root.appendingPathComponent("installed")
         #expect(throws: (any Error).self) { try AssetLocator.install(from: bad, into: dest) }
         #expect(!FileManager.default.fileExists(atPath: dest.path))
+    }
+
+    /// Sounds can come later, on their own, but not without a game.
+    @Test func soundsAloneJoinAnInstall() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let dest = root.appendingPathComponent("installed")
+        let sounds = root.appendingPathComponent("sounds")
+        try FileManager.default.createDirectory(at: sounds, withIntermediateDirectories: true)
+        try Data([9]).write(to: sounds.appendingPathComponent("sound3.wav"))
+        #expect(throws: (any Error).self) { try AssetLocator.install(from: sounds, into: dest) }
+
+        try AssetLocator.install(from: try makeSource("game", map: Self.validMap, data: Self.data(4)), into: dest)
+        let staging = try AssetLocator.gather([sounds], acceptingSoundsAlone: true)
+        defer { try? FileManager.default.removeItem(at: staging) }
+        try AssetLocator.install(from: staging, into: dest)
+        #expect(try contents(dest.appendingPathComponent("RESOURCE.001")) == Self.data(4))
+        #expect(try contents(dest.appendingPathComponent("sound3.wav")) == [9])
     }
 
     /// The folder, one above it, both files, or either file alone.

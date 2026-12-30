@@ -36,7 +36,7 @@ if gameFiles == nil, !isWindowedLaunch {
     fail("could not find RESOURCE.MAP/RESOURCE.001 (set JC_ASSET_DIR or put them in ./Assets)")
 }
 
-let positional = arguments.filter { !$0.hasPrefix("--") }
+let positional = arguments.filter { !$0.hasPrefix("-") }
 let startFullscreen = arguments.contains("--fullscreen")
 
 /// The only scene to play, or nil for the whole show.
@@ -71,6 +71,7 @@ final class FrameView: NSView {
         layer?.magnificationFilter = .nearest
         layer?.contentsGravity = .resizeAspect  // letterbox, never stretch
         layer?.backgroundColor = NSColor.black.cgColor
+        layerContentsRedrawPolicy = .never  // or AppKit may clear the picture
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -85,6 +86,17 @@ final class SetupDropView: NSView {
     var onBrowse: (() -> Void)?
 
     private let dropZone = NSView()
+    private let dropHint = NSTextField(labelWithString: SetupDropView.dropText)
+    private let browseButton = NSButton(title: "Choose Files…", target: nil, action: nil)
+    private static let dropText = "Drop the files, their folder or a zip here"
+
+    /// While files are being copied and checked, nothing else can be chosen.
+    var isBusy = false {
+        didSet {
+            browseButton.isEnabled = !isBusy
+            dropHint.stringValue = isBusy ? "Importing…" : Self.dropText
+        }
+    }
 
     init(frame: NSRect, notice: String?) {
         super.init(frame: frame)
@@ -120,7 +132,6 @@ final class SetupDropView: NSView {
         noticeLabel.preferredMaxLayoutWidth = 430
         noticeLabel.isHidden = notice == nil
 
-        let dropHint = NSTextField(labelWithString: "Drop the files, their folder or a zip here")
         dropHint.font = .systemFont(ofSize: 14, weight: .medium)
         dropHint.textColor = NSColor(white: 0.9, alpha: 1)
         dropHint.alignment = .center
@@ -140,10 +151,11 @@ final class SetupDropView: NSView {
             dropZone.heightAnchor.constraint(equalToConstant: 88),
         ])
 
-        let browse = NSButton(title: "Choose Files…", target: self, action: #selector(browse(_:)))
-        browse.keyEquivalent = "\r"
+        browseButton.target = self
+        browseButton.action = #selector(browse(_:))
+        browseButton.keyEquivalent = "\r"
         let help = NSButton(title: "How to Get the Files", target: self, action: #selector(openHelp(_:)))
-        let buttons = NSStackView(views: [browse, help])
+        let buttons = NSStackView(views: [browseButton, help])
         buttons.orientation = .horizontal
         buttons.spacing = 12
 
@@ -178,6 +190,7 @@ final class SetupDropView: NSView {
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard !isBusy else { return [] }
         setHighlighted(true)
         return .copy
     }
@@ -328,6 +341,9 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     var frameView: FrameView!
     var helpOverlay: HelpOverlay?
     var runner: ShowRunner?
+    /// Minimized, or covered by other windows.
+    var isWindowHidden = false
+    var isImporting = false
     static let speedSteps: [Double] = [0.25, 0.5, 1, 2, 5, 10, 25, 50]
     var speed: Double = 1
     /// Pretend "now" is shifted by this much (T key) — previews holidays
@@ -354,6 +370,14 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         updateTitle()
+
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            self.isWindowHidden = !self.window.occlusionState.contains(.visible)
+            self.runner?.isHidden = self.isWindowHidden
+        }
 
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             self?.handleKey(event) ?? event
@@ -386,26 +410,40 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     }
 
     func importAssets(picked urls: [URL]) {
+        guard !isImporting else { return }
+        isImporting = true
+        setupView?.isBusy = true
+        // Off the main thread: files in iCloud have to download first.
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { () throws -> (URL, GameFiles, Bool) in
+                let saverReady = try AssetLocator.importAssets(picked: urls)
+                guard let dir = locateAssets() else { throw ImportError.missing("RESOURCE.MAP") }
+                return (dir, try GameFiles(folder: dir), saverReady)
+            }
+            DispatchQueue.main.async { [weak self] in self?.finishImport(result) }
+        }
+    }
+
+    private func finishImport(_ result: Result<(URL, GameFiles, Bool), Error>) {
+        isImporting = false
+        setupView?.isBusy = false
         let isFirstImport = gameFiles == nil
-        let saverReady: Bool
-        do {
-            saverReady = try AssetLocator.importAssets(picked: urls)
-            guard let dir = locateAssets() else { throw ImportError.missing("RESOURCE.MAP") }
-            let files = try GameFiles(folder: dir)
+        switch result {
+        case .failure(let error):
+            showImportError(ImportError.message(for: error))
+        case .success(let (dir, files, saverReady)):
             gameFiles = files
             start(files, in: dir)
-        } catch {
-            showImportError(ImportError.message(for: error))
-            return
+            setupView?.removeFromSuperview()
+            setupView = nil
+            if isFirstImport { window.makeFirstResponder(frameView) }
+            // Later imports need a word only if the screensaver was left out.
+            if AssetLocator.isSaverInstalled, isFirstImport || !saverReady { offerScreenSaver(ready: saverReady) }
         }
-        setupView?.removeFromSuperview()
-        setupView = nil
-        if isFirstImport { window.makeFirstResponder(frameView) }
-        if isFirstImport, AssetLocator.isSaverInstalled { offerScreenSaver(ready: saverReady) }
     }
 
     @objc func browseForAssets() {
-        guard window.attachedSheet == nil else { return }
+        guard window.attachedSheet == nil, !isImporting else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = true
@@ -453,7 +491,11 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        item.action != #selector(showGameFiles) || gameFiles != nil
+        switch item.action {
+        case #selector(showGameFiles): return gameFiles != nil
+        case #selector(browseForAssets): return !isImporting
+        default: return true
+        }
     }
 
     func showImportError(_ message: String) {
@@ -629,6 +671,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         }
         runner.speed = speed
         runner.dateOffset = dateOverrideOffset
+        runner.isHidden = isWindowHidden
         runner.onStoryChange = { [weak self] in self?.updateTitle() }
         self.runner = runner
         runner.restart()

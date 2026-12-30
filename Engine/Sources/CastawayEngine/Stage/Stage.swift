@@ -8,11 +8,11 @@ struct Stage {
 
     private(set) var picture = Canvas(filledWith: black)
     private var background = Canvas(filledWith: black)
-    private var cover = Canvas(filledWith: 1)
+    private(set) var cover = Canvas(filledWith: 1)
     /// 0 except where scripts have added something to the background. Waves
     /// and the raft stay behind that.
     private var added = Canvas(filledWith: 0)
-    private var memory: (background: Canvas, added: Canvas)?
+    private var memory: (background: Canvas, added: Canvas, cover: Canvas)?
     private(set) var scenery: Scenery?
     /// What has been drawn since the background was laid down.
     private(set) var strokes: [Stroke] = []
@@ -91,12 +91,13 @@ struct Stage {
     }
 
     /// Notes how the background is now, so that part of it can come back.
-    mutating func remember(_ area: Area) { memory = (background, added) }
+    mutating func remember(_ area: Area) { memory = (background, added, cover) }
 
     mutating func putBack(_ area: Area) {
         guard let memory else { return }
         background.copy(area, from: memory.background)
         added.copy(area, from: memory.added)
+        cover.copy(area, from: memory.cover)
     }
 
     mutating func drawDecoration() { scenery?.drawDecoration(on: &picture, onlyWhereZero: added) }
