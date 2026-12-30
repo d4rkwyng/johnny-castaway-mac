@@ -84,6 +84,15 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         return label
     }
 
+    /// For buttons whose text needs two lines when it is large.
+    private static let centered = UIConfigurationTextAttributesTransformer { incoming in
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        var outgoing = incoming
+        outgoing.paragraphStyle = style
+        return outgoing
+    }
+
     private func buildUI() {
         icon.contentMode = .scaleAspectFit
         icon.layer.cornerCurve = .continuous
@@ -129,7 +138,7 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         var choose = UIButton.Configuration.filled()
         choose.title = Self.chooseTitle
         choose.buttonSize = .large
-        choose.titleAlignment = .center  // for large text, on two lines
+        choose.titleTextAttributesTransformer = Self.centered
         choose.cornerStyle = .large
         choose.imagePadding = 8
         chooseButton = UIButton(configuration: choose, primaryAction: UIAction { [weak self] _ in
@@ -139,7 +148,7 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
 
         var help = UIButton.Configuration.plain()
         help.title = "How do I get the files?"
-        help.titleAlignment = .center
+        help.titleTextAttributesTransformer = Self.centered
         let helpButton = UIButton(configuration: help, primaryAction: UIAction { [weak self] _ in
             let nav = UINavigationController(rootViewController: HelpViewController())
             nav.modalPresentationStyle = .formSheet
