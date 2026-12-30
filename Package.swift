@@ -34,6 +34,6 @@ let package = Package(
 
         // Made-up game files; no copyrighted bytes. Tests that need the
         // original files are skipped unless JC_ASSET_DIR points at them.
-        .testTarget(name: "JohnnyKitTests", dependencies: ["JohnnyKit", engine]),
+        .testTarget(name: "JohnnyKitTests", dependencies: ["JohnnyKit", "JohnnySaver", engine]),
     ]
 )

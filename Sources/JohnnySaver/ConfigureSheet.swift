@@ -14,8 +14,12 @@ import ScreenSaver
 struct SaverSettings {
     static let moduleName = "net.cyduck.JohnnyCastaway"
 
-    var defaults: UserDefaults? {
-        ScreenSaverDefaults(forModuleWithName: Self.moduleName)
+    /// One object for reading and writing: ScreenSaverDefaults keeps a new
+    /// value to itself until synchronize() is called on that same object.
+    let defaults: UserDefaults?
+
+    init(moduleName: String = Self.moduleName) {
+        defaults = ScreenSaverDefaults(forModuleWithName: moduleName)
     }
 
     var soundEnabled: Bool {
@@ -37,7 +41,6 @@ struct SaverSettings {
     func resetStory() {
         guard let defaults else { return }
         StoryKeeper(defaults: defaults).restart()
-        defaults.synchronize()
     }
 }
 
@@ -53,7 +56,7 @@ final class ConfigureSheet: NSObject {
         checkboxWithTitle: "Play sounds", target: nil, action: nil)
     private let smoothCheckbox = NSButton(
         checkboxWithTitle: "Smooth colors (blends the original dot patterns)", target: nil, action: nil)
-    private let settings = SaverSettings()
+    private var settings = SaverSettings()
 
     override init() {
         window = NSWindow(
@@ -68,6 +71,7 @@ final class ConfigureSheet: NSObject {
 
     /// Shows how things are now. The sheet is kept between openings.
     func refresh() {
+        settings = SaverSettings()
         soundCheckbox.state = settings.soundEnabled ? .on : .off
         smoothCheckbox.state = settings.smoothColors ? .on : .off
         refreshStatus()
