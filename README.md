@@ -18,8 +18,14 @@ It comes as a screensaver and as an app with a window, and shows the original
 640×480 pixel art crisply on Retina displays. An
 [iPhone and iPad app](#iphone-and-ipad) is in the works.
 
-You need two files from an original copy of the screensaver.
-[They aren't included.](#you-must-supply-the-original-game-files)
+You need an original copy of the screensaver.
+[It isn't included.](#you-must-supply-the-original-game-files)
+
+## Coming after 0.4.1
+
+- The pictures and the sounds can be imported straight from the original
+  installer, `johnnycastaway.exe`, and the sounds from `SCRANTIC.SCR`. There is
+  nothing to unpack, and no separate sound download.
 
 ## New in 0.4.1
 
@@ -159,6 +165,22 @@ copy of the screensaver. Any of these will do:
   scripts, SCRANTIC.SCR the sounds. Choose all three, their folder or a zip.
 - **RESOURCE.MAP and RESOURCE.001 alone.** Johnny then plays silently until you
   [add the sounds](#sound).
+
+<details>
+<summary>Version 0.4.1 and earlier can't read the programs. Take the files out first.</summary>
+
+```sh
+brew install sevenzip upx
+7zz x johnnycastaway.exe -oextracted
+cd extracted && upx -d "Screen Antics.scr"
+7zz x "Screen Antics.scr" -opayload .rsrc/1043/RCDATA/SCREENANTICSMAPFILE .rsrc/1043/RCDATA/SCREENANTICSDATAFILE
+cp payload/.rsrc/1043/RCDATA/SCREENANTICSMAPFILE  RESOURCE.MAP
+cp payload/.rsrc/1043/RCDATA/SCREENANTICSDATAFILE RESOURCE.001
+```
+
+For sound in those versions, use the [separate sound files](#sound).
+
+</details>
 
 The app only reads these programs. It never runs them. The original 1992
 floppy disk can't be used directly, because its installer has the files
