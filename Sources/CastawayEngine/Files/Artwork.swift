@@ -23,6 +23,8 @@ struct SpriteSheet: Sendable {
 
     let sprites: [Sprite]
     let pixels: [UInt8]
+    /// True for things that pass between the island and the viewer.
+    var passesInFront = false
 
     subscript(number: Int) -> Sprite? {
         sprites.indices.contains(number) ? sprites[number] : nil

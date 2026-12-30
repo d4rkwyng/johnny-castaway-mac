@@ -55,6 +55,12 @@ final class StoryTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(StoryProgress.self, from: odd).chapter, 11)
     }
 
+    func testHeInvitesHerOnlyAfterHisMessage() {
+        // Day 6: the picture of himself and Suzy in the bottle. Day 7: the
+        // mermaid leaves in tears. Day 8: he sails away.
+        XCTAssertEqual(Story.chapters[5...7], [SceneID("JOHNNY", 3), SceneID("MARY", 4), SceneID("MARY", 5)])
+    }
+
     func testTheRaftGrows() {
         XCTAssertEqual((1...11).map(Story.raftStage), [1, 1, 2, 3, 4, 5, 5, nil, nil, nil, nil])
     }

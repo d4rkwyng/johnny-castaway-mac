@@ -11,6 +11,9 @@ Consulted:
   that description.
 - Published general knowledge: LZW packing, run lengths, the SplitMix64
   random number function, Apple's and Swift's documentation.
+- The days of the story as told on https://johnny-castaway.com/story.html, a
+  page by people who watched the original, passed on as a list of facts. The
+  order of days 6 and 7 and the longer sessions come from it.
 - Pictures made by this engine, compared with that description.
 
 Not opened, searched for or copied from:

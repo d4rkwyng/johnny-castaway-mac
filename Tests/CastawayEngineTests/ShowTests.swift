@@ -133,6 +133,56 @@ final class ShowTests: XCTestCase {
         for (one, next) in zip(chapters, chapters.dropFirst()) { XCTAssert(next == one || next == one % 11 + 1) }
     }
 
+    func testThePassingShipHidesTheDecoration() throws {
+        let files = try GameFixture.files()
+        func pictures(_ decoration: ShowSettings.Decoration) -> [[UInt8]] {
+            var settings = plainSettings(scene: SceneID("VISITOR", 3))
+            settings.decoration = decoration
+            let show = Show(files: files, seed: 1, settings: settings, clock: TestClock().clock)
+            var pictures: [[UInt8]] = []
+            repeat {
+                show.step()
+                pictures.append(show.picture.pixels)
+            } while show.currentScene != nil && pictures.count < 1000
+            return pictures
+        }
+        let plain = pictures(.none)
+        for holiday in Holiday.allCases {
+            let decorated = pictures(.always(holiday))
+            XCTAssertEqual(decorated.count, plain.count)
+            XCTAssertNotEqual(decorated[0], plain[0], "\(holiday)")
+            // The ship hides it and it stays hidden behind the ship's side,
+            // apart from a gap two pixels wide that the scripts leave there.
+            let visible = zip(decorated, plain).map { pair in zip(pair.0, pair.1).reduce(0) { $0 + ($1.0 == $1.1 ? 0 : 1) } }
+            let arrival = visible.dropFirst(visible.count / 2)
+            let first = try XCTUnwrap(arrival.firstIndex { $0 < visible[0] / 2 }, "\(holiday)")
+            let gone = try XCTUnwrap(arrival.firstIndex { $0 <= visible[0] / 20 }, "\(holiday)")
+            XCTAssertLessThan(gone - first, 60, "\(holiday)")
+            XCTAssert(visible[gone...].allSatisfy { $0 <= visible[0] / 20 }, "\(holiday)")
+        }
+    }
+
+    func testSessionsLastAFewMinutes() throws {
+        let files = try GameFixture.files()
+        for hour in [12, 0] {
+            let clock = TestClock(hour: hour)
+            let show = Show(files: files, seed: 4, settings: plainSettings(), clock: clock.clock)
+            var lengths = [0], scenes: [SceneID] = []
+            while lengths.count <= 60 {
+                show.step()
+                if show.sessionScenes != scenes {
+                    scenes = show.sessionScenes
+                    lengths.append(0)
+                }
+                lengths[lengths.count - 1] += 1
+            }
+            let minutes = lengths.dropFirst().dropLast().map { Double($0) * 0.055 / 60 }
+            let average = minutes.reduce(0, +) / Double(minutes.count)
+            print("Sessions at \(hour): \(average) minutes on average, \(minutes.min()!) to \(minutes.max()!).")
+            XCTAssert((2.5...5).contains(average), "\(hour): \(average)")
+        }
+    }
+
     func testAnUpdateIsQuick() throws {
         let show = Show(files: try GameFixture.files(), seed: 2, clock: TestClock().clock)
         let start = Date()

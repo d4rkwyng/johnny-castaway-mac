@@ -13,6 +13,8 @@ and random times therefore happen exactly once.
 instruction names a rectangle. Copying all that's visible in it would also
 freeze waves and other figures that happen to be there. Waves, the raft and the
 decoration stay behind what scripts have added, such as the side of the tanker.
+The tanker itself also passes in front of the decoration, which otherwise is in
+front of everything on the island.
 
 **How long frames last.** `SectionPlayer` counts a frame's time from the moment
 the last frame gave way, or from its own first showing if it sets a new pace.
@@ -43,3 +45,11 @@ its own series, so it doesn't influence what scenes do.
 standing one goes. MARY 4 and WALKSTUF 2 draw loose boards next to it and need
 it. WALKSTUF 2 isn't chosen on days without a raft. This follows from what the
 scripts draw. Nobody has compared it with the original on screen.
+
+**How long a session is.** Three to six scenes and a closing one, about three
+minutes. People who watched the original remember a special event about every
+five minutes, which is a memory and not a measurement. Longer sessions have a
+price: the island stays put for a session, and the more scenes there are, the
+less often a place other than the usual one suits them all. The chance of a
+chapter is set per session, so that the story keeps its pace. To change this,
+change `openers` in `SessionPlanner` and the chance in `chapterToPlay`.

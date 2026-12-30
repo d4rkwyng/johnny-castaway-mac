@@ -11,6 +11,8 @@ struct SessionPlan: Sendable {
 
 struct SessionPlanner {
     static let lowTideShift = -120...0
+    /// How many scenes come before the closing one, if enough of them fit.
+    static let openers = 3...6
 
     let settings: ShowSettings
     let progress: StoryProgress
@@ -33,7 +35,7 @@ struct SessionPlanner {
         let story = chapter.map(Story.scene)
         var scenes: [Scene] = story.map { [$0] } ?? []
 
-        let openers = dice.number(in: 1...4)
+        let openers = dice.number(in: Self.openers)
         if story?.is(.closes) != true { add(closing: true, to: &scenes, dice: &dice) }
         for _ in 0..<openers { add(closing: false, to: &scenes, dice: &dice) }
 
@@ -56,7 +58,7 @@ struct SessionPlanner {
         guard !progress.isSeen else { return nil }
         // The date is at its best in the dark.
         let isWellTimed = isNight && Story.chapters[progress.chapter - 1] == SceneID("MARY", 1)
-        return dice.oneIn(isWellTimed ? 4 : 10) ? progress.chapter : nil
+        return dice.oneIn(isWellTimed ? 2 : 6) ? progress.chapter : nil
     }
 
     // MARK: Choosing

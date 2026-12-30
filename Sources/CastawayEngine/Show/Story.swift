@@ -57,7 +57,7 @@ public struct StoryProgress: Codable, Equatable, Sendable {
 enum Story {
     static let chapters: [SceneID] = [
         SceneID("MARY", 2), SceneID("JOHNNY", 2), SceneID("SUZY", 1), SceneID("MARY", 3), SceneID("MARY", 1),
-        SceneID("MARY", 4), SceneID("JOHNNY", 3), SceneID("MARY", 5), SceneID("SUZY", 2), SceneID("JOHNNY", 6),
+        SceneID("JOHNNY", 3), SceneID("MARY", 4), SceneID("MARY", 5), SceneID("SUZY", 2), SceneID("JOHNNY", 6),
         SceneID("JOHNNY", 1),
     ]
 

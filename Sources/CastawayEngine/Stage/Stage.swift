@@ -99,5 +99,13 @@ struct Stage {
         added.copy(area, from: memory.added)
     }
 
-    mutating func drawDecoration() { scenery?.drawDecoration(on: &picture, onlyWhereZero: added) }
+    /// The decoration is in front of everything on the island, but not of a
+    /// ship that passes nearer by.
+    mutating func drawDecoration() {
+        guard scenery?.setting.holiday != nil else { return }
+        scenery?.drawDecoration(on: &picture, onlyWhereZero: added)
+        for stroke in strokes {
+            if case .sprite(let sheet, _, _, _, _) = stroke, sheet.passesInFront { Self.draw(stroke, on: &picture) }
+        }
+    }
 }
