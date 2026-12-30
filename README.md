@@ -18,8 +18,6 @@ It comes as a screensaver and as an app with a window, and shows the original
 640×480 pixel art crisply on Retina displays. An
 [iPhone and iPad app](#iphone-and-ipad) is in the works.
 
-Built by d4rkwyng with a mix of AI models. d4rkwyng is the only maintainer.
-
 You need an original copy of the screensaver.
 [It isn't included.](#you-must-supply-the-original-game-files)
 
@@ -278,6 +276,11 @@ only the Command Line Tools are installed; with full Xcode, plain
 
 Original game © 1992–1993 Sierra On-Line / Dynamix. This project contains no
 original assets and is not affiliated with Sierra, Dynamix, or Activision.
+
+## How Johnny Castaway is built
+
+Johnny Castaway is built with a combination of AI models, under d4rkwyng's
+direction, with tests before release. d4rkwyng is the only maintainer.
 
 ## License
 
