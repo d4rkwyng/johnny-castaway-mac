@@ -235,8 +235,8 @@ let tmp = FileManager.default.temporaryDirectory
 try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
 defer { try? FileManager.default.removeItem(at: tmp) }
 
-// No 16 and 32 px pictures: at those sizes macOS 27 doesn't recognize the
-// rounded shape and shrinks them onto a gray plate. Without them it scales
+// No 16 and 32 px pictures: at those sizes macOS 26 and 27 don't recognize the
+// rounded shape and shrink them onto a gray plate. Without them macOS scales
 // the 64 px picture down and shows it as it is.
 for (points, scale) in [(32, 2), (128, 1), (128, 2),
                         (256, 1), (256, 2), (512, 1), (512, 2)] {
