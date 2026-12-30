@@ -35,6 +35,7 @@ You need an original copy of the screensaver.
   - The opening picture stays about a second and a half longer.
 - The picture has [five looks](#the-looks) to choose from: with smoother edges
   in two ways, or like an old monitor.
+- The app has another new icon, pixel art of the island by day.
 
 ## New in 0.4.1
 
