@@ -27,18 +27,47 @@ public struct ShowPicture: Equatable, Sendable {
         }
     }
 
+    /// Compares the memory as a whole. Hosts do this for every picture.
+    public static func == (a: ShowPicture, b: ShowPicture) -> Bool {
+        guard a.palette == b.palette, a.pixels.count == b.pixels.count else { return false }
+        return a.pixels.withUnsafeBytes { one in
+            b.pixels.withUnsafeBytes { two in
+                one.baseAddress == two.baseAddress || memcmp(one.baseAddress!, two.baseAddress!, one.count) == 0
+            }
+        }
+    }
+
     #if canImport(CoreGraphics)
+    private static let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
+
     /// The same picture for Core Animation or Core Graphics.
+    ///
+    /// In full color, in the layout that Core Animation takes as it is. It
+    /// also accepts palette numbers, but converts them itself, and that takes
+    /// several times longer than all the rest of the show.
     public func cgImage() -> CGImage? {
-        let table = palette.flatMap { [$0.red, $0.green, $0.blue] }
-        guard let base = CGColorSpace(name: CGColorSpace.sRGB),
-              let space = CGColorSpace(indexedBaseSpace: base, last: palette.count - 1, colorTable: table),
-              let provider = CGDataProvider(data: Data(pixels) as CFData)
-        else { return nil }
+        let table = (0..<16).map { number -> UInt32 in
+            guard palette.indices.contains(number) else { return 0xFF00_0000 }
+            let color = palette[number]
+            return 0xFF00_0000 | UInt32(color.red) << 16 | UInt32(color.green) << 8 | UInt32(color.blue)
+        }
+        let byteCount = pixels.count * 4
+        guard let space = Self.colorSpace, let data = CFDataCreateMutable(nil, byteCount) else { return nil }
+        CFDataSetLength(data, byteCount)
+        guard let bytes = CFDataGetMutableBytePtr(data) else { return nil }
+        bytes.withMemoryRebound(to: UInt32.self, capacity: pixels.count) { target in
+            table.withUnsafeBufferPointer { colors in
+                pixels.withUnsafeBufferPointer { source in
+                    for index in source.indices { target[index] = colors[Int(source[index] & 0xF)].littleEndian }
+                }
+            }
+        }
+        guard let provider = CGDataProvider(data: data) else { return nil }
         return CGImage(
-            width: Self.width, height: Self.height, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: Self.width,
-            space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: provider,
-            decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+            width: Self.width, height: Self.height, bitsPerComponent: 8, bitsPerPixel: 32,
+            bytesPerRow: Self.width * 4, space: space,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue).union(.byteOrder32Little),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
     #endif
 }

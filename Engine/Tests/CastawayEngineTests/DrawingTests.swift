@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 @testable import CastawayEngine
 
@@ -78,6 +79,26 @@ final class DrawingTests: XCTestCase {
         XCTAssertEqual(stage.cover[5, 5], 1)
         stage.putBack(everything)
         XCTAssertEqual(stage.cover[5, 5], 0)
+    }
+
+    /// The picture for the screen has the same colors as the plain bytes.
+    func testTheScreenPictureHasTheRightColors() throws {
+        let palette = (0..<16).map { PaletteColor(red: UInt8($0 * 16), green: UInt8(255 - $0), blue: UInt8($0 * 3)) }
+        let pixels = (0..<(640 * 480)).map { UInt8(($0 / 640 + $0) % 16) }
+        let picture = ShowPicture(pixels: pixels, palette: palette)
+        let image = try XCTUnwrap(picture.cgImage())
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 640, height: 480, bitsPerComponent: 8, bytesPerRow: 640 * 4,
+            space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 640, height: 480))
+        let drawn = UnsafeRawBufferPointer(start: try XCTUnwrap(context.data), count: 640 * 480 * 4)
+        let plain = picture.rgba()
+        XCTAssert((0..<plain.count).allSatisfy { $0 % 4 == 3 || drawn[$0] == plain[$0] })
+
+        XCTAssertEqual(picture, ShowPicture(pixels: pixels, palette: palette))
+        XCTAssertNotEqual(picture, ShowPicture(pixels: pixels, palette: palette.reversed()))
+        XCTAssertNotEqual(picture, ShowPicture(pixels: Array(pixels.dropLast()) + [0], palette: palette))
     }
 
     func testDiceAreRepeatableAndFair() {
