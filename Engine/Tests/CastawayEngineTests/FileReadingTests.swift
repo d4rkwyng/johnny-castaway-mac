@@ -31,7 +31,7 @@ final class FileReadingTests: XCTestCase {
     }
 
     func testAResetSkipsToTheNextGroupAndCarriesTheLastTextOver() throws {
-        let codes = [65, 66, 256] + [0, 0, 0, 0, 0] + [67, 68, 257]
+        let codes: [Int] = [65, 66, 256] + [0, 0, 0, 0, 0] + [67, 68, 257]
         // After the reset "BC" is entry 256 and "CD" is entry 257.
         XCTAssertEqual(try Unpacker.unpack(packCodes(codes, size: 6)[...]), Array("ABCDCD".utf8))
     }
