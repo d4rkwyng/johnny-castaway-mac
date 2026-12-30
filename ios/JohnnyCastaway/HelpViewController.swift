@@ -12,16 +12,18 @@ final class HelpViewController: UIViewController {
         ("If you use Johnny on your Mac",
          "In the Mac app, choose File > Show Game Files in Finder. AirDrop RESOURCE.MAP and "
             + "RESOURCE.001 to this device, or copy them to iCloud Drive."),
-        ("If you have the original screensaver",
-         "RESOURCE.MAP and RESOURCE.001 are in its folder on the disk or old PC. If you only have "
-            + "an installer, the guide shows how to take the files out on a computer."),
+        ("If you have the original installer",
+         "johnnycastaway.exe holds everything, sound included. Copy it to this device as it is."),
+        ("If you have the disk or an old PC",
+         "Copy the screensaver's folder from the PC: RESOURCE.MAP and RESOURCE.001 are the pictures, "
+            + "and SCRANTIC.SCR or SCRANTIC.EXE holds the sounds. The 1992 disk itself has them "
+            + "compressed, so install it on an old PC first."),
         ("Then, on this device",
-         "Tap Choose Files and pick both files, the folder they are in, or a zip of it. "
-            + "You can also pick them one at a time. They are copied into this app and stay on this device."),
-        ("For sound",
-         "RESOURCE.MAP and RESOURCE.001 hold no sound. It comes from separate files, sound0.wav to "
-            + "sound24.wav; the guide says where to find them. Keep them in the same folder or zip, or "
-            + "add them later: tap the picture, then More > Game Files."),
+         "Tap Choose Files and pick the installer, the files, the folder they are in, or a zip of it. "
+            + "They are copied into this app and stay on this device."),
+        ("If there is no sound",
+         "RESOURCE.MAP and RESOURCE.001 hold none. Tap the picture, then the speaker, and choose "
+            + "johnnycastaway.exe, SCRANTIC.SCR, or separate files named sound0.wav to sound24.wav."),
         ("Why aren't they included?",
          "The artwork is still copyrighted, so everyone brings their own copy."),
     ]

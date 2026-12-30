@@ -14,7 +14,7 @@ struct ZipArchive {
         fileprivate let isEncrypted: Bool
         fileprivate let crc: UInt32
         fileprivate let compressedSize: Int
-        fileprivate let size: Int
+        let size: Int
         fileprivate let headerOffset: Int
     }
 

@@ -88,7 +88,7 @@ final class SetupDropView: NSView {
     private let dropZone = NSView()
     private let dropHint = NSTextField(labelWithString: SetupDropView.dropText)
     private let browseButton = NSButton(title: "Choose Files…", target: nil, action: nil)
-    private static let dropText = "Drop the files, their folder or a zip here"
+    private static let dropText = "Drop the installer, the files, their folder or a zip here"
 
     /// While files are being copied and checked, nothing else can be chosen.
     var isBusy = false {
@@ -117,8 +117,9 @@ final class SetupDropView: NSView {
         title.alignment = .center
 
         let body = NSTextField(wrappingLabelWithString:
-            "Johnny needs two files from the original 1992 screensaver, "
-            + "RESOURCE.MAP and RESOURCE.001.")
+            "Johnny needs the original 1992 screensaver: its installer, "
+            + "johnnycastaway.exe, or its files RESOURCE.MAP, RESOURCE.001 "
+            + "and, for sound, SCRANTIC.SCR.")
         body.font = .systemFont(ofSize: 13)
         body.textColor = NSColor(white: 0.8, alpha: 1)
         body.alignment = .center
@@ -451,7 +452,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         panel.canChooseDirectories = true
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = true
-        panel.message = "Choose RESOURCE.MAP and RESOURCE.001, their folder or a zip"
+        panel.message = "Choose johnnycastaway.exe, or the folder or zip with RESOURCE.MAP and RESOURCE.001"
         panel.prompt = "Import"
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .OK else { return }

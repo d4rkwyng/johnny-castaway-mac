@@ -98,13 +98,14 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         heading.accessibilityTraits.insert(.header)
         let body = label(
             isWelcome
-                ? "Johnny needs two files from the original 1992 screensaver, "
-                    + "RESOURCE.MAP and RESOURCE.001. Choose them, their folder or a zip. "
-                    + "For sound, include the sound files too."
+                ? "Johnny needs the original 1992 screensaver. Choose its installer, "
+                    + "johnnycastaway.exe, which has everything. Or choose the folder or zip "
+                    + "with RESOURCE.MAP, RESOURCE.001 and, for sound, SCRANTIC.SCR."
                 : isForSound
-                ? "RESOURCE.MAP and RESOURCE.001 hold no sound. It comes from separate files, "
-                    + "sound0.wav to sound24.wav. Choose them, their folder or a zip."
-                : "Choose a new RESOURCE.MAP and RESOURCE.001, or add the sound files.",
+                ? "The sounds are in the original screensaver. Choose its installer, "
+                    + "johnnycastaway.exe, or its program, SCRANTIC.SCR. "
+                    + "Separate sound files, sound0.wav to sound24.wav, work too."
+                : "Choose the original installer, a new RESOURCE.MAP and RESOURCE.001, or the sounds.",
             .body, .secondaryLabel)
 
         for name in AssetImporter.requiredFiles {

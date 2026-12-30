@@ -52,9 +52,9 @@ brew install --cask d4rkwyng/tap/johnny-castaway
 ```
 
 installs **both** the app and the screensaver. Launch **Johnny Castaway**
-from Applications once — on first run it asks for your
-RESOURCE.MAP/RESOURCE.001 ([see below](#you-must-supply-the-original-game-files)):
-drag the files, their folder or a zip onto the window, or click
+from Applications once — on first run it asks for the
+[original screensaver](#you-must-supply-the-original-game-files):
+drag its installer, its files, their folder or a zip onto the window, or click
 **Choose Files…**. That sets up the screensaver too. Then select
 **Johnny Castaway** in **System Settings → Screen Saver** (macOS 14 and 15,
 **Show All** under "Other"; macOS 12, **System Preferences → Desktop & Screen
@@ -120,10 +120,10 @@ swift run -c release JohnnyDemo scene FISHING 1   # one scene, over and over
 It isn't released yet: open the project in Xcode, choose your team under
 Signing & Capabilities, and run it on your device.
 
-On first run it asks for the same two files. Choose them, the folder they
-are in, or a zip, from the Files app. For sound, put the
-[sound files](#sound) in the same folder or zip, or add them later under
-Game Files… in the player's ⋯ menu. The app follows the device's silent mode. AirDrop and iCloud Drive both work for getting
+On first run it asks for the [original screensaver](#you-must-supply-the-original-game-files).
+Choose its installer, its files, the folder they are in, or a zip, from the
+Files app. If [sound](#sound) is missing, add it later with the speaker button.
+The app follows the device's silent mode. AirDrop and iCloud Drive both work for getting
 them there. Tap the picture for the controls: pause, fast-forward (2×, 5×, 10×), sound,
 next story day, holidays and night, smooth colors,
 and changing the game files.
@@ -133,43 +133,46 @@ and changing the game files.
 ## You must supply the original game files
 
 The original artwork and animation scripts are **still copyrighted by
-Sierra/Dynamix** and are not included in this repository. You need the two
-resource files from an original copy of the screensaver. They hold no audio:
-without the separate [sound files](#sound), Johnny plays silently.
+Sierra/Dynamix** and are not included in this repository. You need your own
+copy of the screensaver. Any of these will do:
+
+- **The installer of the later Windows re-release**, `johnnycastaway.exe`
+  (1,357,166 bytes, sometimes named `Setup.exe`). It holds the pictures and the
+  sounds. Choose it as it is; there is nothing to unpack.
+- **The installed screensaver**, from an old PC: RESOURCE.MAP, RESOURCE.001 and
+  SCRANTIC.SCR (or SCRANTIC.EXE). The first two hold the pictures and the
+  scripts, SCRANTIC.SCR the sounds. Choose all three, their folder or a zip.
+- **RESOURCE.MAP and RESOURCE.001 alone.** Johnny then plays silently until you
+  [add the sounds](#sound).
+
+The app only reads these programs. It never runs them. The original 1992
+floppy disk can't be used directly, because its installer has the files
+compressed (their names end in `$`). Install it on an old PC or in an emulator
+first.
+
+These are the RESOURCE files of the 1993 disk and the later re-release:
 
 | File         | Size (bytes) | MD5                                |
 |--------------|--------------|------------------------------------|
 | RESOURCE.MAP | 1,461        | `374e6d05c5e0acd88fb5af748948c899` |
 | RESOURCE.001 | 1,175,645    | `8bb6c99e9129806b5089a39d24228a36` |
 
-They ship with every release of the original product, including the 2005
-re-release installer (`Setup.exe`, a Nullsoft installer), where they are
-embedded as PE resources inside the bundled `Screen Antics.scr` (UPX-packed):
-
-```sh
-brew install sevenzip upx
-7zz x Setup.exe -oextracted
-cd extracted && upx -d "Screen Antics.scr"
-7zz x "Screen Antics.scr" -opayload .rsrc/1043/RCDATA/SCREENANTICSMAPFILE .rsrc/1043/RCDATA/SCREENANTICSDATAFILE
-cp payload/.rsrc/1043/RCDATA/SCREENANTICSMAPFILE  RESOURCE.MAP
-cp payload/.rsrc/1043/RCDATA/SCREENANTICSDATAFILE RESOURCE.001
-```
-
-For development, drop them into `Assets/` at the repo root (gitignored).
-The app imports them on first launch (drag & drop or Choose Files…);
+For development, drop them into `Assets/` at the repo root (gitignored), with
+`johnnycastaway.exe` next to them to test that import too.
+The app imports the files on first launch (drag & drop or Choose Files…);
 the screensaver alone can import them through its **Options…** sheet.
 
 ### Sound
 
-The resource containers hold no audio — the original played separate WAV
-samples. Both the app and the saver look for `sound0.wav` … `sound24.wav`
-next to RESOURCE.MAP and play them when present (the import copies them
-too; the saver's Options… sheet has a "Play sounds" toggle). A set is in the
-[JCOS repository](https://github.com/nivs1978/Johnny-Castaway-Open-Source/tree/master/JCOS/Resources).
-It has no `sound11.wav` or `sound13.wav`; a missing file just stays silent.
+The sounds are inside the original program, SCRANTIC.SCR, and in the
+`johnnycastaway.exe` installer. Importing either one adds them. If you already have
+RESOURCE.MAP and RESOURCE.001 in place, import just that file the same way; the
+pictures stay.
 
-To add sound after the game files, import the WAV files, their folder or a zip
-of them the same way. The game files you already have stay in place.
+Separate sound files, such as the set in
+[JCOS](https://github.com/nivs1978/Johnny-Castaway-Open-Source/tree/master/JCOS/Resources), work too: `sound0.wav` … `sound24.wav`, their folder or a
+zip. The original has no 11 or 13, and a missing file just stays silent. The
+screensaver's Options… sheet has a "Play sounds" toggle.
 
 ## Building
 
