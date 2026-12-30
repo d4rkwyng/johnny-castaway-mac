@@ -194,6 +194,7 @@ public final class JohnnyCastawayView: ScreenSaverView {
             self?.layer?.contents = picture
         }
         introPlayed = true
+        runner.colorSpace = { [weak self] in self?.window?.colorSpace?.cgColorSpace }
         self.runner = runner
         runner.restart()
     }

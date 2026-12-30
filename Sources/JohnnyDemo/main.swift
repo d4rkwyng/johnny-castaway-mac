@@ -669,6 +669,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         ) { [weak self] picture in
             self?.frameView.layer?.contents = picture
         }
+        runner.colorSpace = { [weak self] in self?.frameView.window?.colorSpace?.cgColorSpace }
         runner.speed = speed
         runner.dateOffset = dateOverrideOffset
         runner.isHidden = isWindowHidden

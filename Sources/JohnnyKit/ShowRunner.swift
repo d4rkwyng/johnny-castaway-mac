@@ -27,6 +27,7 @@ public final class ShowRunner {
     private var timer: Timer?
     private var lastTime = 0.0
     private var lastPicture: ShowPicture?
+    private var colors: ScreenColors?
     /// How often the timer has fired, for tests.
     private(set) var wakeUps = 0
     /// The title picture comes once, before the first session.
@@ -76,6 +77,10 @@ public final class ShowRunner {
     /// Plays as if "now" were this much later, to see holidays and night
     /// scenes. The saved story stays as it is. Takes effect with `restart()`.
     public var dateOffset: TimeInterval?
+
+    /// The color space of the display that shows the pictures, asked for every
+    /// picture. Pictures in that space need no conversion on their way there.
+    public var colorSpace: (() -> CGColorSpace?)?
 
     public var isRunning: Bool { show != nil }
     public var storyDay: Int { (show?.progress ?? story.progress).chapter }
@@ -173,10 +178,19 @@ public final class ShowRunner {
     /// Most updates change nothing on the screen, so nothing has to be redrawn.
     @discardableResult
     private func presentIfNew() -> Bool {
-        guard let picture = show?.picture, picture != lastPicture, let image = picture.cgImage() else { return false }
+        guard let picture = show?.picture, picture != lastPicture,
+              let image = picture.cgImage(colors: colors(for: picture)) else { return false }
         lastPicture = picture
         onPicture(image)
         return true
+    }
+
+    private func colors(for picture: ShowPicture) -> ScreenColors {
+        let space = colorSpace?()
+        if let colors, colors.palette == picture.palette, space == nil || colors.space == space { return colors }
+        let new = ScreenColors(palette: picture.palette, space: space)
+        colors = new
+        return new
     }
 
     // MARK: - The story
