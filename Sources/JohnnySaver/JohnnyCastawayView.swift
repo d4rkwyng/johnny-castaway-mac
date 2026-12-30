@@ -195,6 +195,7 @@ public final class JohnnyCastawayView: ScreenSaverView {
         }
         introPlayed = true
         runner.colorSpace = { [weak self] in self?.window?.colorSpace?.cgColorSpace }
+        runner.blendsDithering = settings.smoothColors
         self.runner = runner
         runner.restart()
     }
@@ -205,7 +206,7 @@ public final class JohnnyCastawayView: ScreenSaverView {
         // A cheap static card — never run the whole show inside
         // System Settings, where instances leak.
         if let folder = AssetLocator.find(), let files = try? GameFiles(folder: folder) {
-            layer?.contents = files.stillPicture()
+            layer?.contents = files.stillPicture(blendsDithering: SaverSettings().smoothColors)
         } else {
             showMissingAssetsMessage()
         }
@@ -250,8 +251,17 @@ public final class JohnnyCastawayView: ScreenSaverView {
     private lazy var optionsSheet: ConfigureSheet = {
         let sheet = ConfigureSheet()
         sheet.onImport = { [weak self] in self?.gameFilesChanged() }
+        sheet.onSmoothColorsChange = { [weak self] in self?.smoothColorsChanged() }
         return sheet
     }()
+
+    private func smoothColorsChanged() {
+        if let runner {
+            runner.blendsDithering = SaverSettings().smoothColors
+        } else if treatAsPreview {
+            showStaticPreview()
+        }
+    }
 
     /// Shows Johnny right after an import, instead of still asking for the files.
     private func gameFilesChanged() {

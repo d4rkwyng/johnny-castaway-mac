@@ -26,6 +26,14 @@ struct SaverSettings {
         }
     }
 
+    var smoothColors: Bool {
+        get { defaults?.bool(forKey: "smoothColors") ?? false }
+        nonmutating set {
+            defaults?.set(newValue, forKey: "smoothColors")
+            defaults?.synchronize()
+        }
+    }
+
     func resetStory() {
         guard let defaults else { return }
         StoryKeeper(defaults: defaults).restart()
@@ -38,10 +46,13 @@ final class ConfigureSheet: NSObject {
     let window: NSWindow
     /// Called after new game files are in place.
     var onImport: (() -> Void)?
+    var onSmoothColorsChange: (() -> Void)?
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
     private let importButton = NSButton(title: "Import Game Files…", target: nil, action: nil)
     private let soundCheckbox = NSButton(
         checkboxWithTitle: "Play sounds", target: nil, action: nil)
+    private let smoothCheckbox = NSButton(
+        checkboxWithTitle: "Smooth colors (blends the original dot patterns)", target: nil, action: nil)
     private let settings = SaverSettings()
 
     override init() {
@@ -58,6 +69,7 @@ final class ConfigureSheet: NSObject {
     /// Shows how things are now. The sheet is kept between openings.
     func refresh() {
         soundCheckbox.state = settings.soundEnabled ? .on : .off
+        smoothCheckbox.state = settings.smoothColors ? .on : .off
         refreshStatus()
     }
 
@@ -67,6 +79,8 @@ final class ConfigureSheet: NSObject {
 
         soundCheckbox.target = self
         soundCheckbox.action = #selector(toggleSound(_:))
+        smoothCheckbox.target = self
+        smoothCheckbox.action = #selector(toggleSmoothColors(_:))
         importButton.target = self
         importButton.action = #selector(importAssets(_:))
         let resetButton = NSButton(
@@ -79,7 +93,7 @@ final class ConfigureSheet: NSObject {
         statusLabel.preferredMaxLayoutWidth = 380
 
         let stack = NSStackView(views: [
-            title, statusLabel, importButton, soundCheckbox, resetButton, doneButton,
+            title, statusLabel, importButton, soundCheckbox, smoothCheckbox, resetButton, doneButton,
         ])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -120,6 +134,11 @@ final class ConfigureSheet: NSObject {
 
     @objc private func toggleSound(_ sender: NSButton) {
         settings.soundEnabled = sender.state == .on
+    }
+
+    @objc private func toggleSmoothColors(_ sender: NSButton) {
+        settings.smoothColors = sender.state == .on
+        onSmoothColorsChange?()
     }
 
     @objc private func importAssets(_ sender: NSButton) {

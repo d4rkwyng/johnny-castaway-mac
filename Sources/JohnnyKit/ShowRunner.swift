@@ -82,6 +82,15 @@ public final class ShowRunner {
     /// picture. Pictures in that space need no conversion on their way there.
     public var colorSpace: (() -> CGColorSpace?)?
 
+    /// Shows the artwork's checkerboards of two colors as the shade in between.
+    /// Changes the picture at once, also during a pause.
+    public var blendsDithering = false {
+        didSet {
+            guard blendsDithering != oldValue, let lastPicture else { return }
+            present(lastPicture)
+        }
+    }
+
     public var isRunning: Bool { show != nil }
     public var storyDay: Int { (show?.progress ?? story.progress).chapter }
 
@@ -178,8 +187,13 @@ public final class ShowRunner {
     /// Most updates change nothing on the screen, so nothing has to be redrawn.
     @discardableResult
     private func presentIfNew() -> Bool {
-        guard let picture = show?.picture, picture != lastPicture,
-              let image = picture.cgImage(colors: colors(for: picture)) else { return false }
+        guard let picture = show?.picture, picture != lastPicture else { return false }
+        return present(picture)
+    }
+
+    @discardableResult
+    private func present(_ picture: ShowPicture) -> Bool {
+        guard let image = picture.cgImage(colors: colors(for: picture)) else { return false }
         lastPicture = picture
         onPicture(image)
         return true
@@ -187,8 +201,9 @@ public final class ShowRunner {
 
     private func colors(for picture: ShowPicture) -> ScreenColors {
         let space = colorSpace?()
-        if let colors, colors.palette == picture.palette, space == nil || colors.space == space { return colors }
-        let new = ScreenColors(palette: picture.palette, space: space)
+        if let colors, colors.palette == picture.palette, colors.blendsDithering == blendsDithering,
+           space == nil || colors.space == space { return colors }
+        let new = ScreenColors(palette: picture.palette, space: space, blendsDithering: blendsDithering)
         colors = new
         return new
     }
@@ -216,13 +231,14 @@ public final class ShowRunner {
 
 extension GameFiles {
     /// A picture of the island with Johnny, for a preview that doesn't move.
-    public func stillPicture() -> CGImage? {
+    public func stillPicture(blendsDithering: Bool = false) -> CGImage? {
         var settings = ShowSettings()
         settings.showsIntro = false
         settings.fades = false
         settings.forcedScene = SceneID("BUILDING", 1)
         let show = Show(files: self, seed: 1, settings: settings)
         for _ in 0..<40 { show.step() }
-        return show.picture.cgImage()
+        let picture = show.picture
+        return picture.cgImage(colors: ScreenColors(palette: picture.palette, blendsDithering: blendsDithering))
     }
 }

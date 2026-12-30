@@ -234,6 +234,7 @@ final class HelpOverlay: NSVisualEffectView {
             ("M", "toggle 50× max speed"),
             ("D", "skip to the next story day (1–11)"),
             ("T", "set date & time (holidays, night)"),
+            ("C", "smooth colors on / off"),
             ("F", "toggle fullscreen"),
             ("Q or Esc", "quit"),
         ]
@@ -349,6 +350,8 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     /// Pretend "now" is shifted by this much (T key) — previews holidays
     /// and night scenes without touching the persisted story day.
     var dateOverrideOffset: TimeInterval?
+    /// Dithered areas as smooth colors.
+    var smoothColors = UserDefaults.standard.bool(forKey: "smoothColors")
 
     init(scene: SceneID?, gameFiles: GameFiles?) {
         self.scene = scene
@@ -494,6 +497,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         switch item.action {
         case #selector(showGameFiles): return gameFiles != nil
         case #selector(browseForAssets): return !isImporting
+        case #selector(toggleSmoothColors): item.state = smoothColors ? .on : .off; return true
         default: return true
         }
     }
@@ -580,6 +584,9 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         case "t":
             promptDateOverride()
             return nil
+        case "c":
+            toggleSmoothColors()
+            return nil
         case "f":
             window.toggleFullScreen(nil)
             return nil
@@ -595,6 +602,12 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         speed = newSpeed
         runner?.speed = newSpeed
         updateTitle()
+    }
+
+    @objc func toggleSmoothColors() {
+        smoothColors.toggle()
+        UserDefaults.standard.set(smoothColors, forKey: "smoothColors")
+        runner?.blendsDithering = smoothColors
     }
 
     /// -/+ keys: walk the speed ladder one step at a time.
@@ -671,6 +684,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         }
         runner.colorSpace = { [weak self] in self?.frameView.window?.colorSpace?.cgColorSpace }
         runner.speed = speed
+        runner.blendsDithering = smoothColors
         runner.dateOffset = dateOverrideOffset
         runner.isHidden = isWindowHidden
         runner.onStoryChange = { [weak self] in self?.updateTitle() }
@@ -757,6 +771,13 @@ func buildMainMenu() -> NSMenu {
     fileMenu.addItem(.separator())
     fileMenu.addItem(NSMenuItem(
         title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+
+    let viewItem = NSMenuItem()
+    main.addItem(viewItem)
+    let viewMenu = NSMenu(title: "View")
+    viewItem.submenu = viewMenu
+    viewMenu.addItem(NSMenuItem(
+        title: "Smooth Colors", action: #selector(DemoAppDelegate.toggleSmoothColors), keyEquivalent: ""))
 
     let windowItem = NSMenuItem()
     main.addItem(windowItem)

@@ -25,6 +25,8 @@ save(show.progress)                              // Codable
 - The picture is 640 × 480, as palette numbers with 16 colors. `rgba()` and
   `cgImage()` convert it. On a Mac, give `cgImage` the window's color space in
   `ScreenColors`: that saves Core Animation from converting every picture.
+- Both take `blendsDithering`, which shows checkerboards of two colors as the
+  shade in between.
 - `isPaused` stops time. Breaks of more than a quarter of a second between
   calls are left out, so nothing jumps after sleep.
 - `ShowSettings` has sound, day and night, tide, decorations, fades, and for tests a
