@@ -43,6 +43,8 @@ public final class JohnnyView: UIView {
         let runner = ShowRunner(files: assets.files, sound: sound, story: story) { [weak self] picture in
             self?.screen.show(picture)
         }
+        // People look at a phone for minutes, not hours. The sample has no story.
+        runner.playsStoryFirst = !assets.isSample
         runner.isPaused = isPaused
         runner.dateOffset = dateOffset
         runner.speed = speed
