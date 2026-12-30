@@ -15,6 +15,7 @@ public final class PictureScreen {
     private var picture: ShowPicture?
     private var colors: ScreenColors?
     private var painter: LookPainter?
+    private var waitsForShaders = false
 
     /// The color space of the display, asked for every picture. Plain pictures
     /// in that space need no conversion on their way there.
@@ -72,6 +73,17 @@ public final class PictureScreen {
     }
 
     private func paint(_ picture: ShowPicture) -> Bool {
+        guard LookShop.isReady else {
+            // Until then the show goes on without the edges.
+            if !waitsForShaders {
+                waitsForShaders = true
+                LookShop.prepare { [weak self] in
+                    self?.waitsForShaders = false
+                    self?.redraw()
+                }
+            }
+            return false
+        }
         if painter == nil { painter = LookPainter() }
         guard let painter, host.bounds.width >= 1, host.bounds.height >= 1 else { return false }
         CATransaction.begin()

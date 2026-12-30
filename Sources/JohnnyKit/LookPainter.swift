@@ -8,7 +8,28 @@ import QuartzCore
 
 /// The compiled shaders, shared by all views.
 final class LookShop {
+    /// The first use compiles the shaders, which can take seconds.
     static let shared = LookShop()
+
+    /// Whether `shared` answers at once. For the main thread, like `prepare`.
+    private(set) static var isReady = false
+    private static var waiting: [() -> Void] = []
+
+    /// Compiles the shaders in the background, and then calls `then` on the
+    /// main thread.
+    static func prepare(then: @escaping () -> Void) {
+        waiting.append(then)
+        guard waiting.count == 1 else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = shared
+            DispatchQueue.main.async {
+                isReady = true
+                let calls = waiting
+                waiting = []
+                calls.forEach { $0() }
+            }
+        }
+    }
 
     enum Pass: String, CaseIterable {
         case mmpx, scalefxMetric = "scalefx_metric", scalefxStrength = "scalefx_strength"

@@ -186,6 +186,20 @@ import Testing
         #expect(host.contents == nil && host.sublayers == nil)
     }
 
+    /// The plain picture stays until the shaders are compiled.
+    @Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil)) func metalLookTakesOver() async throws {
+        let host = CALayer()
+        host.bounds = CGRect(x: 0, y: 0, width: 320, height: 240)
+        let screen = PictureScreen(host: host)
+        screen.look = .crispEdges
+        screen.show(picture)
+        #expect(host.contents != nil || host.sublayers?.count == 1)
+        for _ in 0..<600 where host.sublayers == nil { try await Task.sleep(nanoseconds: 50_000_000) }
+        #expect(host.sublayers?.count == 1 && host.contents == nil)
+        screen.look = .original
+        #expect(host.sublayers?.isEmpty != false && host.contents != nil)
+    }
+
     /// Before the view has a size, there's still something to see.
     @Test func noSizeYet() {
         let host = CALayer()
