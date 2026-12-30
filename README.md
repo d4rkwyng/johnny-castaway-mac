@@ -21,6 +21,11 @@ It comes as a screensaver and as an app with a window, and shows the original
 You need two files from an original copy of the screensaver.
 [They aren't included.](#you-must-supply-the-original-game-files)
 
+## New since 0.4.1
+
+- The picture has [five looks](#the-looks) to choose from: with smoother edges
+  in two ways, or like an old monitor.
+
 ## New in 0.4.1
 
 - **Smooth colors**, off at first, turns the artwork's dot patterns into even
@@ -30,6 +35,8 @@ You need two files from an original copy of the screensaver.
   window is hidden.
 - Importing the game files again works when they came from a locked file, and it
   keeps the sounds you had. Sounds can also be added on their own.
+- The screensaver remembers its options and how far the story is. It used to
+  forget both.
 - With several displays, only one plays sound.
 - The open sea is still again, as in the original. Only the waves around the
   island move.
@@ -114,6 +121,16 @@ Johnny does his thing in a window. Press **H** for the key reference:
 Game Files in Finder** finds them, for example to copy them to an iPhone or
 iPad.
 
+Other modes:
+
+```sh
+swift run -c release JohnnyDemo --fullscreen   # start fullscreen
+swift run -c release JohnnyDemo list           # list the scenes
+swift run -c release JohnnyDemo scene FISHING 1   # one scene, over and over
+```
+
+### The looks
+
 There are five looks, all made from the original artwork:
 
 | Look | What it does |
@@ -127,14 +144,6 @@ There are five looks, all made from the original artwork:
 Change it with C or in the View menu, for the screensaver in its **Options…**
 sheet, and on iPhone and iPad under Look in the ⋯ menu. The last three need a
 graphics chip that supports Metal, which every Mac that runs macOS 12 has.
-
-Other modes:
-
-```sh
-swift run -c release JohnnyDemo --fullscreen   # start fullscreen
-swift run -c release JohnnyDemo list           # list the scenes
-swift run -c release JohnnyDemo scene FISHING 1   # one scene, over and over
-```
 
 ## iPhone and iPad
 
