@@ -20,8 +20,9 @@ Consulted:
   https://www.youtube.com/watch?v=3zn85ueJVhE and
   https://www.youtube.com/watch?v=r10WuRo7c50. The session length, the number of
   clouds and the ship's session without a decoration come from it.
-- The same recordings, and https://www.youtube.com/watch?v=g2ZLxtqJuKE for the
-  night, for what moves on the sea.
+- The first, third and fourth of these recordings, and
+  https://www.youtube.com/watch?v=g2ZLxtqJuKE for the night, for what moves on
+  the sea.
 - Pictures made by this engine, compared with that description.
 
 Not opened, searched for or copied from:
