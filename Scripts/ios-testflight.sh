@@ -78,7 +78,7 @@ PLIST
         -authenticationKeyIssuerID "$ASC_ISSUER_ID"
     ;;
 *)
-    sed -n '2,20p' "$SELF"
+    sed -n '2,18p' "$SELF"
     exit 2
     ;;
 esac
