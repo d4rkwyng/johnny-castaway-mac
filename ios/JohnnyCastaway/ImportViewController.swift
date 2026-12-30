@@ -129,6 +129,7 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         var choose = UIButton.Configuration.filled()
         choose.title = Self.chooseTitle
         choose.buttonSize = .large
+        choose.titleAlignment = .center  // for large text, on two lines
         choose.cornerStyle = .large
         choose.imagePadding = 8
         chooseButton = UIButton(configuration: choose, primaryAction: UIAction { [weak self] _ in
@@ -138,6 +139,7 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
 
         var help = UIButton.Configuration.plain()
         help.title = "How do I get the files?"
+        help.titleAlignment = .center
         let helpButton = UIButton(configuration: help, primaryAction: UIAction { [weak self] _ in
             let nav = UINavigationController(rootViewController: HelpViewController())
             nav.modalPresentationStyle = .formSheet
