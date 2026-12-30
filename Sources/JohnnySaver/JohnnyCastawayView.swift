@@ -56,10 +56,8 @@ public final class JohnnyCastawayView: ScreenSaverView {
 
     private func commonInit() {
         wantsLayer = true
-        layer?.backgroundColor = NSColor.black.cgColor
-        layer?.contentsGravity = .resizeAspect
-        layer?.magnificationFilter = .nearest
         layerContentsRedrawPolicy = .never  // or AppKit may clear the picture
+        screen.colorSpace = { [weak self] in self?.window?.colorSpace?.cgColorSpace }
 
         animationTimeInterval = 1.0  // unused; ShowRunner has its own timer
 
@@ -99,6 +97,23 @@ public final class JohnnyCastawayView: ScreenSaverView {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             exit(0)
         }
+    }
+
+    private lazy var screen = PictureScreen(host: layer!)
+
+    public override func layout() {
+        super.layout()
+        updateScreen()
+    }
+
+    public override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        updateScreen()
+    }
+
+    private func updateScreen() {
+        screen.scale = window?.backingScaleFactor
+        screen.layoutChanged()
     }
 
     // MARK: - Animation lifecycle
@@ -191,11 +206,11 @@ public final class JohnnyCastawayView: ScreenSaverView {
             files: files, sound: sound, story: StoryKeeper(defaults: settings.defaults ?? .standard),
             showsIntro: !introPlayed
         ) { [weak self] picture in
-            self?.layer?.contents = picture
+            self?.screen.show(picture)
         }
         introPlayed = true
-        runner.colorSpace = { [weak self] in self?.window?.colorSpace?.cgColorSpace }
-        runner.blendsDithering = settings.smoothColors
+        screen.look = settings.look
+        screen.scale = window?.backingScaleFactor
         self.runner = runner
         runner.restart()
     }
@@ -206,7 +221,9 @@ public final class JohnnyCastawayView: ScreenSaverView {
         // A cheap static card — never run the whole show inside
         // System Settings, where instances leak.
         if let folder = AssetLocator.find(), let files = try? GameFiles(folder: folder) {
-            layer?.contents = files.stillPicture(blendsDithering: SaverSettings().smoothColors)
+            screen.look = SaverSettings().look
+            screen.scale = window?.backingScaleFactor
+            screen.show(files.stillPicture())
         } else {
             showMissingAssetsMessage()
         }
@@ -234,6 +251,7 @@ public final class JohnnyCastawayView: ScreenSaverView {
             return true
         }
         DispatchQueue.main.async { [weak self] in
+            self?.screen.clear()
             self?.layer?.contents = image
         }
     }
@@ -251,17 +269,9 @@ public final class JohnnyCastawayView: ScreenSaverView {
     private lazy var optionsSheet: ConfigureSheet = {
         let sheet = ConfigureSheet()
         sheet.onImport = { [weak self] in self?.gameFilesChanged() }
-        sheet.onSmoothColorsChange = { [weak self] in self?.smoothColorsChanged() }
+        sheet.onLookChange = { [weak self] in self?.screen.look = SaverSettings().look }
         return sheet
     }()
-
-    private func smoothColorsChanged() {
-        if let runner {
-            runner.blendsDithering = SaverSettings().smoothColors
-        } else if treatAsPreview {
-            showStaticPreview()
-        }
-    }
 
     /// Shows Johnny right after an import, instead of still asking for the files.
     private func gameFilesChanged() {
