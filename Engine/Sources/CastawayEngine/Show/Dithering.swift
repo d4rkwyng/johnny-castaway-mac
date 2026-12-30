@@ -11,30 +11,32 @@ enum Dithering {
         }
         return [UInt8](unsafeUninitializedCapacity: pixels.count) { pairs, filled in
             pixels.withUnsafeBufferPointer { source in
-                for index in source.indices { pairs[index] = source[index] & 0xF | source[index] << 4 }
                 let search = Search(source: source, pairs: pairs, width: width, height: height)
                 search.findCheckerboards()
-                search.findDottedLines()
-                search.takeInStragglers()
+                let dots = search.leftoverDots()
+                search.findDottedLines(among: dots)
+                search.takeInStragglers(among: dots)
             }
             filled = pixels.count
         }
     }
 
+    /// This runs for every picture, so the loops over all pixels do the same
+    /// simple steps for each of them, which the compiler turns into fast code.
     private struct Search {
         let source: UnsafeBufferPointer<UInt8>
         let pairs: UnsafeMutableBufferPointer<UInt8>
         let width: Int
         let height: Int
 
-        /// Two by two alternating pixels also occur where a thin diagonal line
-        /// crosses a plain area. Two by three don't, so outlines and lettering
-        /// stay as they are.
+        /// Fills in all pairs. Two by two alternating pixels also occur where a
+        /// thin diagonal line crosses a plain area. Two by three don't, so
+        /// outlines and lettering stay as they are.
         func findCheckerboards() {
             // 1 where a pixel and those to the right and below alternate, with a
-            // border of 0 on the left and at the top to save checks for it.
-            let line = width + 1
-            let corners = [UInt8](unsafeUninitializedCapacity: line * (height + 1)) { corners, filled in
+            // border of 0 on all sides to save checks for it.
+            let line = width + 2, size = line * (height + 2)
+            let corners = [UInt8](unsafeUninitializedCapacity: size) { corners, filled in
                 corners.initialize(repeating: 0)
                 for y in 0..<(height - 1) {
                     let row = y * width, below = row + width, target = (y + 1) * line + 1
@@ -45,83 +47,91 @@ enum Dithering {
                         corners[target + x] = isOther & isFalling & isRising
                     }
                 }
-                filled = corners.count
+                filled = size
             }
-            corners.withUnsafeBufferPointer { corners in
-                for y in 0..<(height - 1) {
-                    for x in 0..<(width - 1) {
-                        let corner = (y + 1) * line + x + 1
-                        guard corners[corner] != 0,
-                              corners[corner - 1] | corners[corner + 1] | corners[corner - line]
-                                | corners[corner + line] != 0
-                        else { continue }
-                        let index = y * width + x
-                        let one = source[index] & 0xF, two = source[index + 1] & 0xF
-                        pairs[index] = two << 4 | one
-                        pairs[index + 1] = one << 4 | two
-                        pairs[index + width] = one << 4 | two
-                        pairs[index + width + 1] = two << 4 | one
+            // Only those that have another one next to them.
+            let good = [UInt8](unsafeUninitializedCapacity: size) { good, filled in
+                good.initialize(repeating: 0)
+                corners.withUnsafeBufferPointer { corners in
+                    for index in line..<(size - line) {
+                        good[index] = corners[index] & (corners[index - 1] | corners[index + 1]
+                            | corners[index - line] | corners[index + line])
+                    }
+                }
+                filled = size
+            }
+            good.withUnsafeBufferPointer { good in
+                for y in 0..<height {
+                    let row = y * width, corner = (y + 1) * line + 1
+                    for x in 0..<width {
+                        let index = row + x, own = source[index] & 0xF
+                        // At the ends of a row these are never used.
+                        let right = source[min(index + 1, source.count - 1)] & 0xF, left = source[max(index - 1, 0)] & 0xF
+                        let isRight = good[corner + x] | good[corner + x - line] != 0
+                        let isLeft = good[corner + x - 1] | good[corner + x - 1 - line] != 0
+                        pairs[index] = (isRight ? right : isLeft ? left : own) << 4 | own
                     }
                 }
             }
+        }
+
+        /// Single pixels outside of the checkerboards.
+        func leftoverDots() -> [Int] {
+            var dots: [Int] = []
+            for y in 0..<height {
+                for x in 0..<width where !isPaired(y * width + x) && isAlone(y * width + x, x: x) {
+                    dots.append(y * width + x)
+                }
+            }
+            return dots
         }
 
         /// Where a checkerboard is only one pixel high or wide, it's a line of
         /// single dots. The last column of the sea has long ones.
-        func findDottedLines() {
-            for y in 0..<height { findDots(from: y * width, by: 1, count: width) }
-            for x in 0..<width { findDots(from: x, by: width, count: height) }
-        }
-
-        private func findDots(from start: Int, by step: Int, count: Int) {
+        func findDottedLines(among dots: [Int]) {
             let fewestDots = 4
-            var place = 0
-            while place + 2 * (fewestDots - 1) < count {
-                let first = start + place * step
-                guard source[first] == source[first + 2 * step], !isPaired(first), isAlone(first) else {
-                    place += 1
-                    continue
-                }
-                let own = source[first] & 0xF, other = source[first + step] & 0xF
-                var last = place
-                while last + 2 < count, source[start + (last + 2) * step] & 0xF == own,
-                      source[start + (last + 1) * step] & 0xF == other,
-                      isAlone(start + (last + 2) * step) { last += 2 }
-                if last - place >= 2 * (fewestDots - 1) {
-                    for dot in place...last where !isPaired(start + dot * step) {
-                        pairs[start + dot * step] = (dot - place) % 2 == 0 ? other << 4 | own : own << 4 | other
+            for isAcross in [true, false] {
+                let step = isAcross ? 1 : width
+                for first in dots where !isPaired(first) {
+                    let place = isAcross ? first % width : first / width, count = isAcross ? width : height
+                    guard place + 2 * (fewestDots - 1) < count else { continue }
+                    let own = source[first], other = source[first + step]
+                    var length = 0
+                    while place + length + 2 < count, source[first + (length + 2) * step] == own,
+                          source[first + (length + 1) * step] == other,
+                          isAlone(first + (length + 2) * step, x: (first + (length + 2) * step) % width) { length += 2 }
+                    guard length >= 2 * (fewestDots - 1) else { continue }
+                    for offset in 0...length where !isPaired(first + offset * step) {
+                        pairs[first + offset * step] = offset % 2 == 0
+                            ? (other & 0xF) << 4 | own & 0xF : (own & 0xF) << 4 | other & 0xF
                     }
                 }
-                place = last + 1
             }
         }
 
         /// At the ragged edge of a checkerboard, single pixels stick out that
         /// continue it but have too few others around them.
-        func takeInStragglers() {
-            for y in 0..<height {
-                for x in 0..<width {
-                    let index = y * width + x
-                    guard !isPaired(index), isAlone(index) else { continue }
-                    let own = source[index] & 0xF
-                    func join(_ near: Int) -> Bool {
-                        guard isPaired(near), pairs[near] >> 4 == own else { return false }
-                        pairs[index] = (source[near] & 0xF) << 4 | own
-                        return true
-                    }
-                    _ = x > 0 && join(index - 1) || x + 1 < width && join(index + 1)
-                        || y > 0 && join(index - width) || y + 1 < height && join(index + width)
+        func takeInStragglers(among dots: [Int]) {
+            for index in dots where !isPaired(index) {
+                let x = index % width, own = source[index] & 0xF
+                func join(_ near: Int) -> Bool {
+                    guard isPaired(near), pairs[near] >> 4 == own else { return false }
+                    pairs[index] = (source[near] & 0xF) << 4 | own
+                    return true
                 }
+                _ = x > 0 && join(index - 1) || x + 1 < width && join(index + 1)
+                    || index >= width && join(index - width) || index + width < source.count && join(index + width)
             }
         }
 
         private func isPaired(_ index: Int) -> Bool { pairs[index] >> 4 != pairs[index] & 0xF }
 
         /// Whether none of the four pixels next to it has the same color.
-        private func isAlone(_ index: Int) -> Bool {
-            let (y, x) = index.quotientAndRemainder(dividingBy: width), own = source[index]
+        private func isAlone(_ index: Int, x: Int) -> Bool {
+            let own = source[index]
             return (x == 0 || source[index - 1] != own) && (x + 1 == width || source[index + 1] != own)
-                && (y == 0 || source[index - width] != own) && (y + 1 == height || source[index + width] != own)
+                && (index < width || source[index - width] != own)
+                && (index + width >= source.count || source[index + width] != own)
         }
     }
 }
