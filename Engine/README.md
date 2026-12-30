@@ -29,7 +29,7 @@ save(show.progress)                              // Codable
   shade in between.
 - `isPaused` stops time. Breaks of more than a quarter of a second between
   calls are left out, so nothing jumps after sleep.
-- `ShowSettings` has sound, day and night, tide, decorations, fades, and for tests a
+- `ShowSettings` has sound, day and night, tide, decorations, wipes, and for tests a
   fixed scene or chapter. Changes to looks begin with the next session, or at
   once with `startNewSession()`.
 - The same seed, clock and progress give the same show.

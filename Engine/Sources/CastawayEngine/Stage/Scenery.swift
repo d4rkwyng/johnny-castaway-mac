@@ -80,13 +80,13 @@ struct Scenery {
         sky = files.backdrop(setting.isNight ? "NIGHT.SCR" : "OCEAN0\(dice.number(in: 0...2)).SCR")!
         cloudsAreMirrored = dice.oneIn(2)
 
-        // Mostly one. More are rare in recordings of the original.
-        let count = dice.pick([1, 2, 3, 4, 5], weight: { [8, 3, 2, 1, 1][$0 - 1] })!
+        // As in 53 sessions of the original: mostly one, of any size, and always
+        // whole.
+        let count = dice.pick([0, 1, 2, 3, 4], weight: { [4, 12, 3, 2, 1][$0] })!
         for _ in 0..<count {
-            let sprite = dice.pick(Array(Picture.clouds), weight: { [6, 3, 1][$0 - Picture.clouds.lowerBound] })!
-            guard let size = sheet[sprite] else { continue }
+            guard let sprite = dice.pick(Array(Picture.clouds)), let size = sheet[sprite] else { continue }
             clouds.append(Cloud(sprite: sprite, place: Point(
-                x: dice.number(in: -size.width / 2...Canvas.width - size.width / 2),
+                x: dice.number(in: 0...max(0, Canvas.width - size.width)),
                 y: dice.number(in: 0...max(0, 140 - size.height)))))
         }
     }

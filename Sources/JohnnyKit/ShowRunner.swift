@@ -234,7 +234,7 @@ extension GameFiles {
     public func stillPicture(blendsDithering: Bool = false) -> CGImage? {
         var settings = ShowSettings()
         settings.showsIntro = false
-        settings.fades = false
+        settings.wipes = false
         settings.forcedScene = SceneID("BUILDING", 1)
         let show = Show(files: self, seed: 1, settings: settings)
         for _ in 0..<40 { show.step() }

@@ -58,7 +58,7 @@ case "timing":
         for seed in 1...max(1, seeds) {
             var settings = ShowSettings()
             settings.showsIntro = false
-            settings.fades = false
+            settings.wipes = false
             settings.forcedScene = id
             let show = Show(files: files, seed: seed, settings: settings, clock: plainClock())
             var count = 0

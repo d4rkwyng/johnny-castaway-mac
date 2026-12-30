@@ -71,6 +71,8 @@ struct Scene: Sendable {
 
     func `is`(_ trait: Traits) -> Bool { traits.contains(trait) }
 
+    func suits(_ islandPlace: Point) -> Bool { shift?.contains(islandPlace.x) ?? true }
+
     /// How far to move everything the scene draws, for an island offset.
     func origin(islandOffset: Point) -> Point {
         if self.is(.fullScreen) { return .zero }

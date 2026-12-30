@@ -23,6 +23,8 @@ Consulted:
 - The first, third and fourth of these recordings, and
   https://www.youtube.com/watch?v=g2ZLxtqJuKE for the night, for what moves on
   the sea.
+- The same recordings for where the island is, how many clouds there are, how
+  sessions begin and end, how fast he walks, and when sounds play.
 - Pictures made by this engine, compared with that description.
 
 Not opened, searched for or copied from:
