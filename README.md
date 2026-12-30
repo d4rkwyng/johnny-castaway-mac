@@ -290,7 +290,7 @@ Original game © 1992–1993 Sierra On-Line / Dynamix. This project contains no
 original assets and is not affiliated with Sierra, Dynamix, or Activision.
 
 Johnny Castaway is built with a combination of AI models, under d4rkwyng's
-direction, with tests before release. d4rkwyng is the only maintainer.
+direction, with tests before release.
 
 ## License
 
