@@ -130,11 +130,14 @@ public final class ShowRunner {
     func advance(by elapsed: Double) {
         // A longer break was sleep or a stall, which isn't caught up on.
         var left = min(elapsed, Show.longestStep) * speed
+        var hasMoved = false
         while left > 0, let show {
-            handle(show.advance(by: min(left, Show.longestStep)))
+            let changes = show.advance(by: min(left, Show.longestStep))
+            handle(changes)
+            hasMoved = hasMoved || changes.isPictureNew
             left -= Show.longestStep
         }
-        presentIfNew()
+        if hasMoved { presentIfNew() }
     }
 
     private func handle(_ changes: Show.Changes) {
@@ -142,6 +145,7 @@ public final class ShowRunner {
         if changes.isPictureNew { syncStory() }
     }
 
+    /// Most updates change nothing on the screen, so nothing has to be redrawn.
     @discardableResult
     private func presentIfNew() -> Bool {
         guard let picture = show?.picture, picture != lastPicture, let image = picture.cgImage() else { return false }

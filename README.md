@@ -6,37 +6,37 @@
 <img alt="macOS 12+" src="https://img.shields.io/badge/macOS-12%2B-blue">
 <img alt="Apple silicon and Intel" src="https://img.shields.io/badge/Apple%20silicon%20%2B%20Intel-universal-lightgrey">
 <img alt="Signed and notarized" src="https://img.shields.io/badge/signed-notarized-brightgreen">
-<a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/github/license/d4rkwyng/johnny-castaway-mac"></a>
+<a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/d4rkwyng/johnny-castaway-mac"></a>
 </p>
 
-A native Swift recreation of **Screen Antics: Johnny Castaway** — the classic
-1992 Sierra On-Line / Dynamix screensaver — for macOS 12 and later, on Apple
-silicon and Intel. Johnny lives on his tiny desert island, builds his raft over an
-11-day story arc, fishes, gets visited by mermaids, and generally never
-quite escapes.
+A native Swift recreation of **Screen Antics: Johnny Castaway**, the 1992
+Sierra On-Line / Dynamix screensaver, for macOS 12 and later on Apple silicon
+and Intel. Johnny lives on a tiny desert island, fishes, builds his raft over
+an 11-day story, gets visited by mermaids and never quite escapes.
 
-This project is a from-scratch Swift port of the reverse-engineered engine,
-rendering the original 640×480 pixel art crisply scaled on Retina displays,
-packaged both as a `.saver` screensaver bundle and a windowed player app. An
+It comes as a screensaver and as an app with a window, and shows the original
+640×480 pixel art crisply on Retina displays. An
 [iPhone and iPad app](#iphone-and-ipad) is in the works.
 
-## Status
+You need two files from an original copy of the screensaver.
+[They aren't included.](#you-must-supply-the-original-game-files)
 
-The Mac app and screensaver are complete and released. The iPhone and iPad app
-builds and runs from source, but isn't released yet.
+## New in 0.4.0
 
-- [x] Asset extraction & verification (`jctool verify`)
-- [x] Resource layer (MAP/001 containers, RLE + LZW decompression, SCR/BMP/PAL/TTM/ADS parsers — byte-identical dumps vs. the reference C engine)
-- [x] Software renderer + sprite export (`jctool extract --png`)
-- [x] TTM animation interpreter (all 41 scripts play to completion)
-- [x] ADS scene scheduler + sound
-- [x] Island, walking, story progression (3-seed × 1M-tick soak tested)
-- [x] Story choreography invariant tests (day gating, walk connectivity, scene-flag rules)
-- [x] `.saver` bundle with Sonoma+ lifecycle workarounds
-- [x] [Releases](https://github.com/d4rkwyng/johnny-castaway-mac/releases) — `.saver` + `.app` zips built by CI
-- [x] Developer ID signed + notarized releases, Homebrew tap
-- [x] iPhone and iPad app (build from source)
-- [ ] iPhone and iPad release
+The engine, the part that reads the original files and plays the scenes, is
+new. [castaway-engine](https://github.com/d4rkwyng/castaway-engine) was written
+from scratch in Swift. Versions up to 0.3.0 used a port of
+[jc_reborn](https://github.com/jno6809/jc_reborn) by Jérémie Guillaume.
+
+- Scenes run about 10% faster than before, which matches recordings of the
+  original.
+- Ships, planes and birds slide in and out at the edge of the picture. They
+  used to appear and disappear there.
+- The sea has whitecaps, glints and drifting foam.
+- Johnny makes his fire and eats at night too.
+- The story waits for you: a new day begins only after you have seen the last
+  one's chapter.
+- The story day you had reached carries over when you update.
 
 ## Install
 
@@ -56,8 +56,7 @@ installs **both** the app and the screensaver. Launch **Johnny Castaway**
 from Applications once — on first run it asks for your
 RESOURCE.MAP/RESOURCE.001 ([see below](#you-must-supply-the-original-game-files)):
 drag the files, their folder or a zip onto the window, or click
-**Choose Files…**.
-That single import provisions the screensaver too. Then select
+**Choose Files…**. That sets up the screensaver too. Then select
 **Johnny Castaway** in **System Settings → Screen Saver** (macOS 14 and 15,
 **Show All** under "Other"; macOS 12, **System Preferences → Desktop & Screen
 Saver**) or **System Settings → Wallpaper → Screen Saver**
@@ -90,7 +89,7 @@ Johnny does his thing in a window. Press **H** for the key reference:
 |-----|--------|
 | H or ? | show/hide help overlay |
 | Space | pause / resume |
-| Return | advance one frame while paused |
+| Return | advance one picture while paused |
 | − / + | step speed down / up (0.25×–50×) |
 | M | toggle 50× max speed |
 | D | skip to the next story day (1–11) |
@@ -106,9 +105,8 @@ Other modes:
 
 ```sh
 swift run -c release JohnnyDemo --fullscreen   # start fullscreen
-swift run -c release JohnnyDemo list           # list scenes
-swift run -c release JohnnyDemo ads FISHING.ADS 1 --island
-swift run -c release JohnnyDemo ttm MJJOG.TTM
+swift run -c release JohnnyDemo list           # list the scenes
+swift run -c release JohnnyDemo scene FISHING 1   # one scene, over and over
 ```
 
 ## iPhone and iPad
@@ -157,8 +155,7 @@ the screensaver alone can import them through its **Options…** sheet.
 The resource containers hold no audio — the original played separate WAV
 samples. Both the app and the saver look for `sound0.wav` … `sound24.wav`
 next to RESOURCE.MAP and play them when present (the import copies them
-too; the saver's Options… sheet has a "Play sounds" toggle). The same
-files jc_reborn uses are in the
+too; the saver's Options… sheet has a "Play sounds" toggle). A set is in the
 [JCOS repository](https://github.com/nivs1978/Johnny-Castaway-Open-Source/tree/master/JCOS/Resources).
 
 ## Building
@@ -167,12 +164,22 @@ The Mac app and screensaver need only the Xcode **Command Line Tools**. The
 [iPhone and iPad app](#iphone-and-ipad) needs full Xcode.
 
 ```sh
-swift build                            # engine + jctool
-./Scripts/test.sh                      # synthetic-fixture tests (no assets needed)
-JC_ASSET_DIR=Assets ./Scripts/test.sh  # full test suite against your resource files
-swift run jctool verify Assets         # check your resource files
-swift run jctool dump Assets           # list every resource
+swift build                            # app, screensaver and shared code
+./Scripts/test.sh                      # tests with made-up files
+JC_ASSET_DIR=Assets ./Scripts/test.sh  # adds the tests that need your game files
+md5 Assets/RESOURCE.*                  # compare with the table above
 ```
+
+| Folder | What it is |
+|---|---|
+| `Sources/JohnnyKit` | shared by all three: runs the show, sound, the saved story, importing the files |
+| `Sources/JohnnyDemo` | the Mac app |
+| `Sources/JohnnySaver` | the screensaver |
+| `ios` | the iPhone and iPad app |
+
+The engine is a package of its own,
+[castaway-engine](https://github.com/d4rkwyng/castaway-engine). Swift fetches it
+by itself.
 
 (`Scripts/test.sh` wraps `swift test` with the framework paths needed when
 only the Command Line Tools are installed; with full Xcode, plain
@@ -180,22 +187,21 @@ only the Command Line Tools are installed; with full Xcode, plain
 
 ## Credits
 
-This port stands on the shoulders of the people who reverse-engineered the
-Dynamix formats and engine behavior:
-
-- [**jc_reborn**](https://github.com/jno6809/jc_reborn) (C/SDL2, GPL-3) — the
-  primary reference for this port: TTM/ADS interpreters, walking, story logic.
-- [**Johnny-Castaway-Open-Source (JCOS)**](https://github.com/nivs1978/Johnny-Castaway-Open-Source) (C#)
-  — resource format parsing, sound files.
-- [**castaway**](https://github.com/xesf/castaway) (JS) — DGDS format documentation.
-- [**Johnny**](https://github.com/bailli/Johnny) (C++/SDL).
-- [**Aerial**](https://github.com/JohnCoates/Aerial) — the canonical source of
-  macOS screensaver lifecycle workarounds.
+- [**jc_reborn**](https://github.com/jno6809/jc_reborn) by Jérémie Guillaume.
+  Versions up to 0.3.0 of this app were a port of it, and Johnny came to the
+  Mac thanks to that work.
+- [**Johnny-Castaway-Open-Source (JCOS)**](https://github.com/nivs1978/Johnny-Castaway-Open-Source),
+  [**castaway**](https://github.com/xesf/castaway) and
+  [**Johnny**](https://github.com/bailli/Johnny), which those versions also
+  drew on.
+- [**Aerial**](https://github.com/JohnCoates/Aerial), for how to live with the
+  quirks of macOS screensavers.
 
 Original game © 1992–1993 Sierra On-Line / Dynamix. This project contains no
 original assets and is not affiliated with Sierra, Dynamix, or Activision.
 
 ## License
 
-[GPL-3.0](LICENSE) (inherited from jc_reborn, from which the engine logic is
-ported).
+[MIT](LICENSE), and so is the engine. Versions up to 0.3.0 contain the port of
+jc_reborn and stay under its license,
+[GPL-3.0](https://github.com/d4rkwyng/johnny-castaway-mac/blob/v0.3.0/LICENSE).
