@@ -1,7 +1,8 @@
 #!/bin/zsh
 # Builds the iOS app and runs its UI tests on one simulator.
 # Usage: Scripts/ios-ui-tests.sh <simulator name or UDID> [folder with RESOURCE.MAP/RESOURCE.001] [output dir]
-# Without the folder only the welcome-screen tests run. The files are copied
+# Without the folder only the welcome-screen tests run. The files, and
+# johnnycastaway.exe if the folder has it, are copied
 # into the simulator's "On My iPhone/iPad" storage, never into the repo.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -31,6 +32,10 @@ if [[ -n $ASSETS ]]; then
         cp "$ASSETS"/RESOURCE.{MAP,001} "$GROUP/File Provider Storage/JohnnyTest/"
         rm -f "$GROUP/File Provider Storage/JohnnyTest/johnny.zip"
         zip -qj "$GROUP/File Provider Storage/JohnnyTest/johnny.zip" "$ASSETS"/RESOURCE.{MAP,001}
+        rm -f "$GROUP/File Provider Storage/JohnnyTest/Setup.exe"
+        if [[ -f $ASSETS/johnnycastaway.exe ]]; then
+            cp "$ASSETS/johnnycastaway.exe" "$GROUP/File Provider Storage/JohnnyTest/Setup.exe"
+        fi
         echo "not a game file" > "$GROUP/File Provider Storage/JohnnyTest/holiday.txt"
         export TEST_RUNNER_JC_PICKER_FILES=1
     else
