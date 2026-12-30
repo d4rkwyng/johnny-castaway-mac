@@ -20,6 +20,8 @@ struct SessionPlanner {
     static let elsewhere = (x: -222...0, y: -20...100)
     /// How many scenes come before the closing one, if enough of them fit.
     static let openers = 3...15
+    /// The chapter that is at its best in the dark.
+    static let date = SceneID("MARY", 1)
 
     let settings: ShowSettings
     let progress: StoryProgress
@@ -39,7 +41,8 @@ struct SessionPlanner {
                 chapter: nil)
         }
 
-        let chapter = chapterToPlay(dice: &dice)
+        let isFirst = settings.playsChapterFirst && settings.forcedChapter == nil && !progress.isSeen
+        let chapter = isFirst ? progress.chapter : chapterToPlay(dice: &dice)
         let story = chapter.map(Story.scene)
         var scenes: [Scene] = story.map { [$0] } ?? []
 
@@ -47,6 +50,15 @@ struct SessionPlanner {
         // and one that suits only one place. So these are settled first, and
         // the scenes are chosen to suit them.
         let limits = self.limits(after: scenes, dice: &dice)
+        if isFirst, let story, story.is(.closes) {
+            // Nothing can follow it, so it is a session by itself. The date is
+            // an evening one, and by chance it would mostly come by day.
+            let isEvening = isNight || story.id == Self.date
+            return SessionPlan(
+                scenes: scenes,
+                setting: setting(for: scenes, within: limits, isNight: isEvening, storyChapter: storyChapter),
+                chapter: chapter)
+        }
         if story?.is(.closes) != true { add(closing: true, to: &scenes, within: limits, dice: &dice) }
         for _ in 0..<dice.number(in: Self.openers) {
             add(closing: false, to: &scenes, within: limits, dice: &dice)
@@ -56,6 +68,9 @@ struct SessionPlanner {
         let closing = scenes.filter { $0.is(.closes) }
         var order = scenes.filter { !$0.is(.closes) }
         for index in order.indices.dropFirst() { order.swapAt(index, dice.number(in: 0...index)) }
+        if isFirst, let index = order.firstIndex(where: { $0.id == story?.id }) {
+            order.insert(order.remove(at: index), at: 0)
+        }
         order += closing
 
         return SessionPlan(
@@ -71,7 +86,7 @@ struct SessionPlanner {
         if let forced = settings.forcedChapter { return min(max(forced, 1), Story.chapters.count) }
         guard !progress.isSeen else { return nil }
         // The date is at its best in the dark.
-        let isWellTimed = isNight && Story.chapters[progress.chapter - 1] == SceneID("MARY", 1)
+        let isWellTimed = isNight && Story.chapters[progress.chapter - 1] == Self.date
         return dice.oneIn(isWellTimed ? 2 : 4) ? progress.chapter : nil
     }
 

@@ -116,6 +116,15 @@ private let originalFiles: GameFiles? = ProcessInfo.processInfo.environment["JC_
         #expect(runner.storyDay == 1)
     }
 
+    @Test func storyComesFirstWhenAsked() throws {
+        let scratch = Scratch()
+        let runner = runner(scratch, try SyntheticGame().gameFiles())
+        runner.playsStoryFirst = true
+        runner.restart()
+        play(runner, seconds: 60)
+        #expect(scratch.story.progress.isSeen)
+    }
+
     @Test func pretendDateLeavesTheStoryAlone() throws {
         let scratch = Scratch()
         scratch.story.progress = StoryKeeper.beginning(ofDay: 4)
