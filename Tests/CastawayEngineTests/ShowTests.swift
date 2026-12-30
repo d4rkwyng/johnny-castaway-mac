@@ -151,14 +151,20 @@ final class ShowTests: XCTestCase {
             let decorated = pictures(.always(holiday))
             XCTAssertEqual(decorated.count, plain.count)
             XCTAssertNotEqual(decorated[0], plain[0], "\(holiday)")
-            // The ship hides it and it stays hidden behind the ship's side,
-            // apart from a gap two pixels wide that the scripts leave there.
-            let visible = zip(decorated, plain).map { pair in zip(pair.0, pair.1).reduce(0) { $0 + ($1.0 == $1.1 ? 0 : 1) } }
-            let arrival = visible.dropFirst(visible.count / 2)
-            let first = try XCTUnwrap(arrival.firstIndex { $0 < visible[0] / 2 }, "\(holiday)")
-            let gone = try XCTUnwrap(arrival.firstIndex { $0 <= visible[0] / 20 }, "\(holiday)")
-            XCTAssertLessThan(gone - first, 60, "\(holiday)")
-            XCTAssert(visible[gone...].allSatisfy { $0 <= visible[0] / 20 }, "\(holiday)")
+            // From when the ship comes in at the left, what's in front of the
+            // island is its side, in one color, and nothing may show on it.
+            let edge = 250 * ShowPicture.width
+            let side = plain[plain.count - 2][edge]
+            let arrival = try XCTUnwrap(plain.firstIndex { $0[edge] == side })
+            XCTAssertGreaterThan(arrival, plain.count / 2)
+            var covered = 0
+            for number in arrival..<plain.count {
+                for place in plain[number].indices where plain[number][place] == side && plain[0][place] != side {
+                    if decorated[0][place] != plain[0][place] { covered += 1 }
+                    if decorated[number][place] != side { return XCTFail("\(holiday), picture \(number)") }
+                }
+            }
+            XCTAssertGreaterThan(covered, 1000, "\(holiday)")
         }
     }
 
