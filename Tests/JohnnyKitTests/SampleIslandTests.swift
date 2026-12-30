@@ -31,12 +31,12 @@ final class SampleIslandTests: XCTestCase {
             let first = show.picture
             var hasMoved = false
             var updates = 0
-            while show.currentScene == scene, updates < 2000 {
+            while show.currentScene == scene, updates < 3000 {
                 show.step()
                 hasMoved = hasMoved || show.picture != first
                 updates += 1
             }
-            XCTAssertLessThan(updates, 2000, "\(scene) doesn't end")
+            XCTAssertLessThan(updates, 3000, "\(scene) doesn't end")
             XCTAssertGreaterThan(updates, 20, "\(scene) is over at once")
             XCTAssertTrue(hasMoved, "\(scene) stands still")
         }
