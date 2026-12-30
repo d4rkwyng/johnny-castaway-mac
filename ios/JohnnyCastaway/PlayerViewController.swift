@@ -22,6 +22,7 @@ final class PlayerViewController: UIViewController {
     /// Only on the empty island: what's missing, and the way to add it.
     private let invitation = UIStackView()
     private let invitationText = UILabel()
+    private var invitationIsNew = true
     private let bar = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
     private let hint = UILabel()
     /// Above the bar, so that changing the day shows at once.
@@ -112,6 +113,16 @@ final class PlayerViewController: UIViewController {
         }
 
         isActive = UIApplication.shared.applicationState != .background
+        #if DEBUG
+        // Simulator pictures: JC_DATE=6-15-23 is June 15 at 11 PM.
+        let parts = (ProcessInfo.processInfo.environment["JC_DATE"] ?? "").split(separator: "-").compactMap { Int($0) }
+        if parts.count == 3 {
+            let calendar = Calendar(identifier: .gregorian)
+            let year = calendar.component(.year, from: Date())
+            let date = calendar.date(from: DateComponents(year: year, month: parts[0], day: parts[1], hour: parts[2]))
+            johnny.dateOffset = date?.timeIntervalSinceNow
+        }
+        #endif
         johnny.start(assets)
         refresh()
     }
@@ -119,6 +130,12 @@ final class PlayerViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         if notice != nil { changeFiles() }
+        if assets.isSample {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+                self?.invitationIsNew = false
+                self?.updateInvitation(controls: self?.bar.isHidden == false)
+            }
+        }
         if Self.controlsStay {
             setControls(visible: true)
         } else if !UserDefaults.standard.bool(forKey: "controlsHintSeen") {
@@ -345,7 +362,19 @@ final class PlayerViewController: UIViewController {
         let picture = min(view.bounds.height, view.bounds.width * 3 / 4)
         let room = (view.bounds.height - picture) / 2 - view.safeAreaInsets.top
         let hides = room < 130
-        if invitationText.isHidden != hides { invitationText.isHidden = hides }
+        if invitationText.isHidden != hides {
+            invitationText.isHidden = hides
+            updateInvitation(controls: !bar.isHidden)
+        }
+    }
+
+    /// On top of the picture, the button comes and goes with the controls once
+    /// it has been there for a while.
+    private func updateInvitation(controls: Bool) {
+        let shows = !invitationText.isHidden || invitationIsNew || controls
+        UIView.animate(withDuration: 0.2, delay: 0, options: .beginFromCurrentState) {
+            self.invitation.alpha = shows ? 1 : 0
+        }
     }
 
     private func menuItems() -> [UIMenuElement] {
@@ -425,6 +454,7 @@ final class PlayerViewController: UIViewController {
             self.bar.isHidden = !visible
             self.dayPill.isHidden = !visible || self.assets.isSample
         }
+        updateInvitation(controls: visible)
         if visible { scheduleHide() } else { hideTimer?.invalidate() }
     }
 

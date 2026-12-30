@@ -86,9 +86,12 @@ final class JohnnyUITests: XCTestCase {
         snap("about")
         app.buttons["OK"].tap()
         XCUIDevice.shared.orientation = .landscapeLeft
-        sleep(2)
+        // Over the picture, the button leaves with the controls.
+        XCTAssertTrue(app.buttons["add-files"].waitForNonExistence(timeout: 25), app.debugDescription)
         snap("island-landscape")
+        showControls()
         XCTAssertTrue(app.buttons["add-files"].isHittable)
+        snap("island-landscape-controls")
         XCUIDevice.shared.orientation = .portrait
         sleep(1)
         openImport()
@@ -103,41 +106,24 @@ final class JohnnyUITests: XCTestCase {
         guard ProcessInfo.processInfo.environment["JC_STORE_SHOTS"] != nil else {
             throw XCTSkip("JC_STORE_SHOTS not set")
         }
-        app.launch()
-        XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20))
-        // Tapping the picture ends the hint. The controls then hide by themselves.
-        showControls()
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             XCUIDevice.shared.orientation = orientation
             let way = orientation == .portrait ? "portrait" : "landscape"
-            sleep(6)
-            for number in 0..<14 {
-                snap("store-\(way)-day-\(number)")
-                sleep(9)
-            }
-            showControls()
-            snap("store-\(way)-controls")
-            app.buttons["More"].tap()
-            sleep(1)
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Look'")).firstMatch.tap()
-            sleep(1)
-            snap("store-\(way)-looks")
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Original'")).firstMatch.tap()
-            for date in ["Night", "Christmas", "Halloween"] {
+            // Ordinary days, without the decoration of a holiday that is near.
+            for (name, date, count) in [("day", "6-15-12", 24), ("night", "6-15-23", 10),
+                                        ("halloween", "10-31-12", 5), ("christmas", "12-24-12", 5)] {
+                app.launchEnvironment["JC_DATE"] = date
+                app.launch()
+                XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20))
+                // Tapping the picture ends the hint. The controls then hide by themselves.
                 showControls()
-                app.buttons["More"].tap()
-                app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pretend'")).firstMatch.tap()
-                app.buttons[date].firstMatch.tap()
-                sleep(7)
-                for number in 0..<5 {
-                    snap("store-\(way)-\(date)-\(number)")
-                    sleep(9)
+                snap("store-\(way)-\(name)-controls")
+                sleep(14)
+                for number in 0..<count {
+                    snap("store-\(way)-\(name)-\(number)")
+                    sleep(6)
                 }
             }
-            showControls()
-            app.buttons["More"].tap()
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pretend'")).firstMatch.tap()
-            app.buttons["Today"].firstMatch.tap()
         }
         XCUIDevice.shared.orientation = .portrait
     }
