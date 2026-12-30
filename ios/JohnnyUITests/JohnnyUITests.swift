@@ -138,6 +138,23 @@ final class JohnnyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 20), app.debugDescription)
     }
 
+    /// One file with everything, sound included.
+    func testPickInstaller() throws {
+        guard let dir = ProcessInfo.processInfo.environment["JC_ASSET_DIR"],
+              FileManager.default.fileExists(atPath: dir + "/johnnycastaway.exe") else {
+            throw XCTSkip("no johnnycastaway.exe with the test files")
+        }
+        app.launch()
+        try openPickerFolder()
+        pickFile("Setup")
+        let open = app.buttons["Open"].firstMatch
+        if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 30), app.debugDescription)
+        showControls()
+        XCTAssertTrue(app.buttons["Turn sound off"].exists, app.debugDescription)
+        snap("playing-from-installer")
+    }
+
     func testPickUnrelatedFile() throws {
         app.launch()
         try openPickerFolder()

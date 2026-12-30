@@ -14,8 +14,12 @@ import ScreenSaver
 struct SaverSettings {
     static let moduleName = "net.cyduck.JohnnyCastaway"
 
-    var defaults: UserDefaults? {
-        ScreenSaverDefaults(forModuleWithName: Self.moduleName)
+    /// One object for reading and writing: ScreenSaverDefaults keeps a new
+    /// value to itself until synchronize() is called on that same object.
+    let defaults: UserDefaults?
+
+    init(moduleName: String = Self.moduleName) {
+        defaults = ScreenSaverDefaults(forModuleWithName: moduleName)
     }
 
     var soundEnabled: Bool {
@@ -37,7 +41,6 @@ struct SaverSettings {
     func resetStory() {
         guard let defaults else { return }
         StoryKeeper(defaults: defaults).restart()
-        defaults.synchronize()
     }
 }
 
@@ -53,7 +56,7 @@ final class ConfigureSheet: NSObject {
         checkboxWithTitle: "Play sounds", target: nil, action: nil)
     private let smoothCheckbox = NSButton(
         checkboxWithTitle: "Smooth colors (blends the original dot patterns)", target: nil, action: nil)
-    private let settings = SaverSettings()
+    private var settings = SaverSettings()
 
     override init() {
         window = NSWindow(
@@ -68,6 +71,7 @@ final class ConfigureSheet: NSObject {
 
     /// Shows how things are now. The sheet is kept between openings.
     func refresh() {
+        settings = SaverSettings()
         soundCheckbox.state = settings.soundEnabled ? .on : .off
         smoothCheckbox.state = settings.smoothColors ? .on : .off
         refreshStatus()
@@ -121,8 +125,8 @@ final class ConfigureSheet: NSObject {
 
     private func refreshStatus() {
         guard let folder = AssetLocator.find() else {
-            show("Johnny needs RESOURCE.MAP and RESOURCE.001 from the original "
-                + "screensaver. Choose them, their folder or a zip.")
+            show("Johnny needs the original screensaver. Choose its installer, "
+                + "johnnycastaway.exe, or the folder with its files.")
             return
         }
         if (try? GameFiles(folder: folder)) != nil {
@@ -146,7 +150,7 @@ final class ConfigureSheet: NSObject {
         panel.canChooseDirectories = true
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = true
-        panel.message = "Choose RESOURCE.MAP and RESOURCE.001, their folder or a zip"
+        panel.message = "Choose johnnycastaway.exe, or the folder or zip with RESOURCE.MAP and RESOURCE.001"
         panel.prompt = "Import"
 
         panel.beginSheetModal(for: window) { [weak self] response in
