@@ -23,9 +23,8 @@ You need two files from an original copy of the screensaver.
 
 ## New in 0.4.0
 
-The engine, the part that reads the original files and plays the scenes, is
-new. [castaway-engine](https://github.com/d4rkwyng/castaway-engine) was written
-from scratch in Swift. Versions up to 0.3.0 used a port of
+The [engine](Engine), the part that reads the original files and plays the
+scenes, is new. It was written from scratch in Swift. Versions up to 0.3.0 used a port of
 [jc_reborn](https://github.com/jno6809/jc_reborn) by Jérémie Guillaume.
 
 - Scenes run about 10% faster than before, which matches recordings of the
@@ -172,14 +171,19 @@ md5 Assets/RESOURCE.*                  # compare with the table above
 
 | Folder | What it is |
 |---|---|
+| [`Engine`](Engine) | reads the original files and plays the scenes and the story |
 | `Sources/JohnnyKit` | shared by all three: runs the show, sound, the saved story, importing the files |
 | `Sources/JohnnyDemo` | the Mac app |
 | `Sources/JohnnySaver` | the screensaver |
 | `ios` | the iPhone and iPad app |
 
-The engine is a package of its own,
-[castaway-engine](https://github.com/d4rkwyng/castaway-engine). Swift fetches it
-by itself.
+The engine is a Swift package of its own and knows nothing about the apps. Its
+tests need full Xcode:
+
+```sh
+swift test --package-path Engine
+CASTAWAY_GAME_FILES=$PWD/Assets swift test --package-path Engine -c release -Xswiftc -enable-testing
+```
 
 (`Scripts/test.sh` wraps `swift test` with the framework paths needed when
 only the Command Line Tools are installed; with full Xcode, plain

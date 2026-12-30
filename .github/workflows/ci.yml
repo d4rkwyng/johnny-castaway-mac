@@ -13,7 +13,9 @@ jobs:
       - name: Build
         run: swift build
       - name: Test (synthetic fixtures only — no copyrighted assets on CI)
-        run: swift test
+        run: |
+          swift test
+          swift test --package-path Engine
       - name: Build the iOS app
         run: |
           xcodebuild build -project ios/JohnnyCastaway.xcodeproj -scheme JohnnyCastaway \

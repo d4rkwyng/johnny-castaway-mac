@@ -1,7 +1,7 @@
 // swift-tools-version: 5.9
 import PackageDescription
 
-let engine = Target.Dependency.product(name: "CastawayEngine", package: "castaway-engine")
+let engine = Target.Dependency.product(name: "CastawayEngine", package: "Engine")
 
 let package = Package(
     name: "johnny-castaway-mac",
@@ -19,9 +19,7 @@ let package = Package(
     ],
     dependencies: [
         // Reads the original game files and plays the show.
-        .package(
-            url: "https://github.com/d4rkwyng/castaway-engine",
-            revision: "fe17bafb1fced71ed3770bf1c5a61a1c8de5e06c"),
+        .package(path: "Engine"),
     ],
     targets: [
         // What the Mac app, the screensaver and the iOS app share: running

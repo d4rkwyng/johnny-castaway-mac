@@ -1,6 +1,5 @@
-Johnny Castaway and its engine, castaway-engine
+Johnny Castaway and its engine
 https://github.com/d4rkwyng/johnny-castaway-mac
-https://github.com/d4rkwyng/castaway-engine
 
 MIT License
 
