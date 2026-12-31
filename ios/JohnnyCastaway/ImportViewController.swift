@@ -24,6 +24,8 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
     private let icon = UIImageView(image: UIImage(named: "WelcomeIcon"))
     private let rows = UIStackView()
     private let stack = UIStackView()
+    /// Under the big button: help, and removing the files.
+    private let links = UIStackView()
     private var iconSize: NSLayoutConstraint!
 
     /// `notice` explains why the files are asked for again.
@@ -55,18 +57,20 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         updateRows()
         if let notice { setStatus(notice, isError: true) }
         fitHeight()
-        registerForTraitChanges([UITraitVerticalSizeClass.self]) { (self: Self, _) in self.fitHeight() }
+        registerForTraitChanges([UITraitVerticalSizeClass.self, UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in self.fitHeight() }
     }
 
     // MARK: - Layout
 
-    /// Tightens the page on a phone in landscape, so the button shows
+    /// Tightens the page on a phone in landscape, so the buttons show
     /// without scrolling.
     private func fitHeight() {
         let short = traitCollection.verticalSizeClass == .compact
         iconSize.constant = short ? 52 : 96
         icon.layer.cornerRadius = iconSize.constant * 0.23
         stack.spacing = short ? 12 : 18
+        let sideBySide = short && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        links.axis = sideBySide ? .horizontal : .vertical
     }
 
     private func label(_ text: String, _ style: UIFont.TextStyle, _ color: UIColor,
@@ -174,14 +178,17 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         status.isHidden = true
         status.accessibilityIdentifier = "status"
 
-        for v in [icon, heading, body, rows, status, chooseButton!, helpButton, removeButton!] {
+        links.addArrangedSubview(helpButton)
+        links.addArrangedSubview(removeButton)
+        links.alignment = .center
+        links.spacing = 8
+        for v in [icon, heading, body, rows, status, chooseButton!, links] {
             stack.addArrangedSubview(v)
         }
         stack.axis = .vertical
         stack.alignment = .center
         stack.setCustomSpacing(8, after: heading)
         stack.setCustomSpacing(8, after: chooseButton)
-        stack.setCustomSpacing(8, after: helpButton)
         stack.translatesAutoresizingMaskIntoConstraints = false
 
         // Scrolls when it doesn't fit: phones in landscape, large text.

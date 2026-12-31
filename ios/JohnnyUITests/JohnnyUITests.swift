@@ -464,6 +464,18 @@ final class JohnnyUITests: XCTestCase {
         snap("remove-question")
         app.alerts.buttons["Cancel"].tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5))
+        // In view without scrolling, or nobody would find it.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        snap("remove-button-landscape")
+        XCTAssertTrue(app.buttons["remove"].isHittable, app.debugDescription)
+        XCTAssertTrue(app.buttons["How do I get the files?"].isHittable, app.debugDescription)
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        app.buttons["remove"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5))
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(app.buttons["choose"].waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.buttons["add-files"].exists, "cancelling must keep the files")
