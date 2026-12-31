@@ -134,6 +134,9 @@ final class ControlBar: NSView {
         }
     }
 
+    /// A click beside a button is no click on the picture.
+    override func mouseDown(with event: NSEvent) {}
+
     // MARK: - Coming and going
 
     func appear() {
