@@ -118,6 +118,8 @@ public final class JohnnyCastawayView: ScreenSaverView {
     public override func layout() {
         super.layout()
         updateScreen()
+        // Nothing else draws a still picture again.
+        if treatAsPreview { screen.redraw() }
     }
 
     public override func viewDidChangeBackingProperties() {
@@ -288,7 +290,10 @@ public final class JohnnyCastawayView: ScreenSaverView {
         if let assets = loadAssets() {
             screen.look = SaverSettings().look
             screen.scale = window?.backingScaleFactor
-            screen.show(assets.files.stillPicture())
+            let picture = assets.files.stillPicture()
+            // A moment later: macOS 15 starts the first preview before the view
+            // is ready, and it stayed black.
+            DispatchQueue.main.async { [weak self] in self?.screen.show(picture) }
         } else {
             showMissingAssetsMessage()
         }
