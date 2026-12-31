@@ -87,11 +87,21 @@ public final class JohnnyCastawayView: ScreenSaverView {
 
     @objc private func saverDidStart(_ note: Notification) {
         soundPlayer?.isMuted = false
-        if runner != nil, introPlayedForSample == true { showHint() }
+        guard runner != nil, introPlayedForSample == true else { return }
+        // This view may have been the desktop picture since before the game
+        // files came.
+        if loadAssets()?.isSample == false {
+            stopShow()
+            startShow()
+        } else {
+            showHint()
+        }
     }
 
     @objc private func saverDidStop(_ note: Notification) {
         soundPlayer?.isMuted = true
+        hint?.removeFromSuperview()
+        hint = nil
     }
 
     @objc private func willStop(_ note: Notification) {

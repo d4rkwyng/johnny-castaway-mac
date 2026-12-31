@@ -593,6 +593,8 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     /// `notice` explains why the files are asked for again.
     func playSample(notice: String? = nil) {
         guard let sample = loadSample() else { return showSetupUI(notice: notice) }
+        // Damaged files can be removed while the island already plays.
+        leaveSample()
         closeSetupUI()
         start(sample.files, in: sample.directory, isSample: true)
 
