@@ -128,3 +128,7 @@ sound was told apart by its loudness and pitch over time. The two coconut scenes
 fishing on both sides and the start of the fire play the same sounds in the same
 order as here. Where nothing is left to chance, they come mostly within 0.3
 seconds of each other, and never more than 0.7 apart.
+
+**The crab's day.** Our own island isn't part of the original, so its scenes don't
+go by chance. Morning, midday, afternoon, evening and night are a session each,
+and what the crab hasn't done for longest comes first.

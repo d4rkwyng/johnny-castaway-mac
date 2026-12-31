@@ -145,5 +145,5 @@ enum SceneCatalog {
 
     private static let arrival = Scene("ARRIVAL", 1, "A raft in the distance", from: .d, shift: 0...0, [.closes, .touchesWater, .undecorated])
 
-    static func scene(_ id: SceneID) -> Scene? { id == .arrival ? arrival : byID[id] }
+    static func scene(_ id: SceneID) -> Scene? { id == .arrival ? arrival : byID[id] ?? IslandDay.byID[id] }
 }

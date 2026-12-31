@@ -43,6 +43,8 @@ struct Setting: Equatable, Sendable {
     /// 1 to 5, or nil for no raft.
     var raftStage: Int?
     var holiday: Holiday?
+    /// Which of the three skies, or nil to leave it to chance.
+    var sky: Int?
 }
 
 /// The island and the sea around it: where everything is, and what's in motion.
@@ -77,7 +79,7 @@ struct Scenery {
         sheet = files.sprites("BACKGRND.BMP")!
         raft = files.sprites("MRAFT.BMP")!
         decorations = files.sprites("HOLIDAY.BMP")!
-        sky = files.backdrop(setting.isNight ? "NIGHT.SCR" : "OCEAN0\(dice.number(in: 0...2)).SCR")!
+        sky = files.backdrop(setting.isNight ? "NIGHT.SCR" : "OCEAN0\(setting.sky ?? dice.number(in: 0...2)).SCR")!
         cloudsAreMirrored = dice.oneIn(2)
 
         // As in 53 sessions of the original: mostly one, of any size, and always

@@ -58,6 +58,9 @@ public final class GameFiles: Sendable {
     }
 
     public var hasMovingTitle: Bool { screenplays[SceneID(Self.titleScene, 1).fileName] != nil }
+    /// Whether these are files with a whole day of their own, from getting up to
+    /// going to bed. The original's have a story instead.
+    var hasIslandDay: Bool { screenplays[IslandDay.fileName] != nil }
 
     func sprites(_ name: String) -> SpriteSheet? { sheets[name] }
     func backdrop(_ name: String) -> Backdrop? { backdrops[name] }

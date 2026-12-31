@@ -10,6 +10,13 @@ struct SessionPlan: Sendable {
 }
 
 struct SessionPlanner {
+    /// What the next session of a day of its own is made of.
+    struct Program {
+        let part: IslandDay.Part
+        /// How often each scene was on since the show began.
+        let timesShown: [SceneID: Int]
+    }
+
     static let widestShift = -272...0
     /// Where the island is in most sessions. Scripts are drawn for a place 20
     /// pixels higher.
@@ -30,15 +37,15 @@ struct SessionPlanner {
 
     func plan(dice: inout Dice) -> SessionPlan {
         if let id = settings.forcedScene, let scene = SceneCatalog.scene(id) {
+            let part = IslandDay.parts.first { ($0.first + $0.pool + $0.last).contains(id) }
             let night = isNight || scene.is(.night)
             // A chapter by itself still gets the raft of its own day.
             let ownChapter = Story.chapters.firstIndex(of: id).map { $0 + 1 }
-            return SessionPlan(
-                scenes: [scene],
-                setting: setting(
-                    for: [scene], within: limits(after: [scene], dice: &dice), isNight: night,
-                    storyChapter: ownChapter ?? storyChapter),
-                chapter: nil)
+            var setting = setting(
+                for: [scene], within: limits(after: [scene], dice: &dice), isNight: night,
+                storyChapter: ownChapter ?? storyChapter)
+            setting.sky = part?.sky
+            return SessionPlan(scenes: [scene], setting: setting, chapter: nil)
         }
 
         let isFirst = settings.playsChapterFirst && settings.forcedChapter == nil && !progress.isSeen
@@ -78,6 +85,41 @@ struct SessionPlanner {
             setting: setting(
                 for: order, within: limits, isNight: isNight, storyChapter: storyChapter),
             chapter: chapter)
+    }
+
+    /// A part of the crab's day. What it hasn't done for longest comes first, so
+    /// nothing comes back before all of its part of the day was on.
+    func plan(_ program: Program, dice: inout Dice) -> SessionPlan {
+        let part = program.part
+        let fixed = (part.first + part.last).compactMap(SceneCatalog.scene)
+        let pool = part.pool.compactMap(SceneCatalog.scene)
+        var chosen: [Scene] = []
+
+        func pick(from scenes: [Scene]) -> Scene? {
+            let left = scenes.filter { scene in !chosen.contains { $0.id == scene.id } }
+            let times = left.map { program.timesShown[$0.id] ?? 0 }
+            let rarest = zip(left, times).filter { $0.1 == times.min() }.map(\.0)
+            let fresh = rarest.filter { !progress.recentScenes.contains($0.id) }
+            return dice.pick(fresh.isEmpty ? rarest : fresh)
+        }
+
+        // The first choice settles where the island is. If too little suits
+        // that place, it's the usual one, which suits nearly everything.
+        if let scene = pick(from: pool) { chosen.append(scene) }
+        var limits = self.limits(after: fixed + chosen, dice: &dice)
+        func fits(_ scene: Scene) -> Bool {
+            scene.suits(limits.place) && !(settings.tide == nil && limits.tide == .low && scene.is(.touchesWater))
+        }
+        if pool.filter(fits).count < part.count, (fixed + chosen).allSatisfy({ $0.suits(Self.usualPlace) }) {
+            limits = Limits(place: Self.usualPlace, tide: settings.tide ?? .high)
+        }
+        while chosen.count < part.count, let scene = pick(from: pool.filter(fits)) { chosen.append(scene) }
+        // In the order of the day: the wash before the breakfast, the sunset last.
+        chosen = pool.filter { scene in chosen.contains { $0.id == scene.id } }
+        let scenes = part.first.compactMap(SceneCatalog.scene) + chosen + part.last.compactMap(SceneCatalog.scene)
+        var setting = self.setting(for: scenes, within: limits, isNight: part.sky == nil, storyChapter: storyChapter)
+        setting.sky = part.sky
+        return SessionPlan(scenes: scenes, setting: setting, chapter: nil)
     }
 
     private var storyChapter: Int { settings.forcedChapter ?? progress.chapter }

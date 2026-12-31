@@ -29,6 +29,8 @@ public final class Show {
     static let chapterChime = 25
     /// Every scene there is, for a menu or a test.
     public static var allScenes: [SceneID] { SceneCatalog.all.map(\.id) }
+    /// The scenes of the crab's day, which only our own island has.
+    public static var islandDayScenes: [SceneID] { IslandDay.scenes.map(\.id) }
 
     public var settings: ShowSettings
     /// While this is true, time doesn't move on.
@@ -82,6 +84,10 @@ public final class Show {
     /// Stands in for `progress` while a chapter is forced, so that scenes still
     /// don't repeat and the real story isn't touched.
     private var forcedProgress = StoryProgress()
+    /// For files with a day of their own: which part of it is on, and how often
+    /// each of its scenes was.
+    private var partOfDay: Int?
+    private var timesShown: [SceneID: Int] = [:]
     private var act: Act?
     private var queue: [Item] = []
     private var facing: Facing?
@@ -314,9 +320,16 @@ public final class Show {
         let isNight = settings.light.isNight(minuteOfDay: (date.hour ?? 0) * 60 + (date.minute ?? 0))
 
         let isForced = settings.forcedChapter != nil
-        let plan = SessionPlanner(
+        let planner = SessionPlanner(
             settings: settings, progress: isForced ? forcedProgress : progress, isNight: isNight, holiday: holiday)
-            .plan(dice: &dice)
+        let plan: SessionPlan
+        if files.hasIslandDay, settings.forcedScene == nil, !isForced {
+            partOfDay = IslandDay.part(after: partOfDay, hour: date.hour ?? 0, light: settings.light, isNight: isNight)
+            plan = planner.plan(.init(part: IslandDay.parts[partOfDay!], timesShown: timesShown), dice: &dice)
+            for scene in plan.scenes { timesShown[scene.id, default: 0] += 1 }
+        } else {
+            plan = planner.plan(dice: &dice)
+        }
         self.plan = plan
         if settings.forcedScene == nil {
             let shown = plan.scenes.filter { !$0.is(.chapter) }.map(\.id)
