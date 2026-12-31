@@ -249,46 +249,51 @@ def dune(points, seed, crest):
     return picture
 
 
-ISLAND = [(287, 320), (302, 311), (330, 304), (360, 297), (395, 289), (448, 283), (505, 286), (550, 296), (581, 307), (589, 317),
-          (566, 330), (512, 339), (452, 342), (404, 339), (372, 332), (350, 333), (322, 332), (298, 328)]
+# A dune with the palm, and at its left a smaller, lower patch of sand.
+DUNE = [(338, 312), (372, 298), (412, 288), (462, 283), (512, 285), (556, 293), (588, 305), (594, 318), (574, 331), (524, 340),
+        (464, 343), (410, 340), (366, 332)]
+PATCH = [(283, 318), (298, 309), (326, 303), (362, 300), (398, 304), (408, 318), (388, 330), (346, 333), (306, 329)]
+
+
+@functools.lru_cache(maxsize=None)
+def land():
+    return blob(DUNE) | blob(PATCH)
 
 
 def sand():
-    """One low island: a dune with the palm, and a smaller, lower patch in front of its left side."""
-    picture, land = layer(), blob(ISLAND)
+    picture, dune_, patch = layer(), blob(DUNE), blob(PATCH)
     cream, pale, olive, edge = mix(WHITE, YELLOW), mix(SILVER, YELLOW), mix(SILVER, BROWN), mix(YELLOW, BROWN)
     wobble = (noise(31, 46, 10) - 0.5) * 9
-    paint(picture, land, pale)
-    # The sunny top of the dune, and its brightest spot.
-    paint(picture, land & (np.hypot((XX - 492) / 96, (YY - 309) / 25) + wobble / 60 < 1), cream)
-    paint(picture, land & (np.hypot((XX - 535) / 36, (YY - 311 + (XX - 535) * 0.05) / 6) + wobble / 30 < 1), WHITE)
-    # It falls away to the left in the shade.
-    def side(points):
-        line = curve(*points)
-        return XX < np.interp(YY[:, 0], [p[1] for p in line], [p[0] for p in line])[:, None] + wobble
 
-    paint(picture, land & side([(371, 290), (412, 314), (474, 344)]), edge)
-    paint(picture, land & side([(364, 290), (394, 316), (458, 344)]), olive)
-    # The patch at its foot catches the sun again.
-    patch = land & side([(352, 296), (386, 316), (374, 336)])
+    def spot(x, y, wide, tall, lean=0.0, uneven=0.02):
+        return np.hypot((XX - x) / wide, (YY - y - (XX - x) * lean) / tall) + wobble * uneven < 1
+
+    # The patch is sunny on top and shaded toward the dune and the water.
     paint(picture, patch, edge)
-    paint(picture, patch & (np.hypot((XX - 332) / 45, (YY - 317 + (XX - 332) * 0.04) / 10) + wobble / 40 < 1), pale)
-    paint(picture, patch & (np.hypot((XX - 326) / 27, (YY - 315) / 4) + wobble / 30 < 1), cream)
+    paint(picture, patch & spot(330, 314, 46, 10, -0.02), pale)
+    paint(picture, patch & spot(322, 312, 27, 5, -0.04), cream)
+    # The dune begins behind it and comes down in front of it. The side toward the patch is in the shade.
+    front = dune_ & ~(patch & (XX < 352 + (YY - 303) * 1.5 + wobble))
+    paint(picture, front, olive)
+    paint(picture, front & spot(500, 304, 142, 36, 0.07), edge)
+    paint(picture, front & spot(506, 303, 132, 34, 0.07), pale)
+    paint(picture, front & spot(512, 304, 108, 27, 0.05), cream)
+    paint(picture, front & spot(546, 312, 26, 5, 0.03), WHITE)
     # Wet along the water.
-    paint(picture, land & ~moved(land, 0, -3) & (YY > 318), olive)
-    paint(picture, land & ~moved(land, 0, -2) & (YY > 318), BROWN)
-    paint(picture, land & ~moved(land, 0, 1), edge)
-    for x, y in [(318, 324), (474, 330), (518, 322)]:
-        paint(picture, shape("ellipse", (x, y, x + 3, y + 2)), WHITE)
-        picture[y + 2, x:x + 4] = GRAY
+    ground = land()
+    paint(picture, ground & ~moved(ground, 0, -3) & (YY > 318), olive)
+    paint(picture, ground & ~moved(ground, 0, -2) & (YY > 318), BROWN)
+    paint(picture, ground & ~moved(ground, 0, 1), edge)
     return picture
 
 
 def shore():
-    picture = dune([(250, 336), (270, 318), (300, 306), (440, 304), (584, 304), (618, 318), (631, 336), (606, 354), (540, 364),
-                    (440, 368), (340, 365), (276, 355)], 21, 0.5)
+    """The sand that low tide lays bare. It has the same two parts."""
+    picture = dune([(330, 312), (440, 302), (584, 302), (620, 318), (631, 336), (606, 354), (540, 364), (450, 368), (380, 364), (336, 350)], 21, 0.5)
+    lower = dune([(248, 335), (262, 319), (296, 306), (350, 304), (396, 320), (392, 344), (350, 356), (296, 353), (262, 346)], 23, 0.5)
+    picture = np.where(lower > 0, lower, picture)
     picture[YY < 303] = 0
-    picture[blob(ISLAND)] = 0
+    picture[land()] = 0
     return picture
 
 
@@ -328,72 +333,77 @@ def ring(ground, phase, top):
     return picture
 
 
-TRUNK = curve((468, 304), (472, 236), (520, 172))
+TRUNK = curve((467, 305), (474, 232), (464, 154))
 
 
 def trunk():
+    """Thick, almost straight, and in rings, each a little wider at its top than the next one's foot."""
     picture = layer()
-    for index in range(len(TRUNK) - 1):
-        (x0, y0), (x1, y1) = TRUNK[index], TRUNK[index + 1]
-        width = 9.5 - index * 0.09 + (3 if index < 2 else 0)
-        part = shape("polygon", [(x0 - width, y0), (x0 + width, y0), (x1 + width - 1, y1 - 1), (x1 - width + 1, y1 - 1)])
-        paint(picture, part, ramp((XX - x0 + width) / (2 * width), [SILVER, SILVER, GRAY, BROWN, RED, BLACK]))
-    for index in range(1, len(TRUNK) - 1, 3):
-        x, y = TRUNK[index]
-        width = 10 - index * 0.09
-        # Each ring of bark sticks out a little over the next.
-        paint(picture, shape("polygon", [(x - width, y - 1), (x + width, y + 1), (x + width - 1, y + 2)]), BLACK)
-        paint(picture, shape("line", [(x - width, y - 2), (x + width * 0.2, y - 1)]), WHITE)
-    for x in (-14, -5, 7, 16):
-        root = shape("polygon", [(462 + x / 3, 295), (474 + x / 3, 295), (469 + x * 1.3, 309)])
-        paint(picture, root, ramp((x + 20) / 40, [SILVER, GRAY, RED, BLACK]))
-        paint(picture, shape("line", [(474 + x / 3, 296), (470 + x * 1.3, 308)]), BLACK)
+
+    def half(index):
+        return 11.5 - index * 0.1 + (1.5 if index < 2 else 0)
+
+    bark = [RED, mix(RED, ROSE), mix(ROSE, SILVER), mix(ROSE, SILVER), SILVER, mix(SILVER, GRAY)]
+    for first in range(0, len(TRUNK) - 1, 4):
+        last = min(first + 4, len(TRUNK) - 1)
+        (x0, y0), (x1, y1) = TRUNK[first], TRUNK[last]
+        low, high = half(first) - 1, half(last) + 1
+        ring_ = shape("polygon", [(x0 - low, y0), (x0, y0 + 2), (x0 + low, y0), (x1 + high, y1), (x1 - high, y1)])
+        paint(picture, ring_, BLACK, BLACK)
+        part = np.clip((XX - x0 + low) / (2 * low) * len(bark), 0, len(bark) - 1).astype(int)
+        for number, color in enumerate(bark):
+            paint(picture, ring_ & (part == number), color)
+        # A few cracks in the bark, on the shaded side.
+        y = (y0 + y1) / 2
+        paint(picture, shape("line", [(x0 - low * 0.5, y + 2), (x0 - low * 0.5 + 2, y - 2)]), BLACK)
     return picture
 
 
-FRONDS = [  # tip, bend, width, light half, dark half, rib. The ones at the back come first.
-    ((424, 160), (470, 122), 15, (GREEN, GRAY), (GREEN, BLACK), GREEN),
-    ((604, 150), (566, 118), 15, (GREEN, GRAY), (GREEN, BLACK), GREEN),
-    ((464, 230), (470, 170), 15, (GREEN, GRAY), (GRAY, BLACK), SILVER),
-    ((560, 242), (562, 180), 15, (GREEN, GREEN), (GREEN, BLACK), GRAY),
-    ((408, 220), (440, 134), 21, (GREEN, LIME), (GREEN, GRAY), RED),
-    ((622, 222), (606, 134), 21, (GREEN, LIME), (GREEN, GREEN), YELLOW),
-    ((438, 188), (478, 128), 18, (LIME, LIME), (GREEN, LIME), YELLOW),
-    ((608, 184), (570, 120), 18, (LIME, LIME), (GREEN, LIME), WHITE),
-    ((522, 232), (546, 158), 16, (GREEN, LIME), (GREEN, GREEN), YELLOW),
+FRONDS = [  # tip, bend, width, upper half, lower half, rib. The ones at the back come first.
+    ((438, 204), (436, 154), 13, (GREEN, BLACK), (GREEN, BLACK), GREEN),
+    ((496, 202), (498, 154), 13, (GREEN, BLACK), (GREEN, BLACK), GREEN),
+    ((398, 198), (410, 152), 16, (GREEN, GRAY), (GREEN, BLACK), GRAY),
+    ((536, 196), (524, 152), 16, (GREEN, GRAY), (GREEN, BLACK), GRAY),
+    ((379, 180), (404, 130), 21, (GREEN, GRAY), (GREEN, GREEN), BROWN),
+    ((553, 178), (528, 128), 21, (LIME, LIME), (GREEN, LIME), YELLOW),
+    ((476, 186), (492, 144), 15, (GREEN, GREEN), (GREEN, BLACK), LIME),
+    ((416, 202), (424, 134), 20, (GREEN, LIME), (GREEN, GRAY), RED),
+    ((516, 200), (512, 132), 20, (LIME, LIME), (GREEN, LIME), YELLOW),
+    ((446, 184), (442, 140), 15, (GREEN, LIME), (GREEN, GREEN), YELLOW),
 ]
 
 
 def crown():
+    """A round roof of broad leaves, with teeth along their lower edges."""
     picture = layer()
-    heart = (521, 166)
-    dice = random.Random(6)
-    for tip, bend, full, light, dark, rib in FRONDS:
-        spine = curve(heart, bend, tip, 60)
+    heart_ = (465, 139)
+    paint(picture, shape("ellipse", (428, 130, 504, 168)), mix(GREEN, BLACK))  # The dark inside.
+    for tip, bend, full, upper, lower, rib in FRONDS:
+        spine = curve(heart_, bend, tip, 61)
         way = np.gradient(spine, axis=0)
         across = np.stack([-way[:, 1], way[:, 0]], 1) / np.hypot(*way.T)[:, None]
-        if across[10:, 1].mean() > 0 or tip[1] > 225 and tip[0] < 500:
+        if tip[0] > heart_[0]:
             across = -across
-        for side, color in ((1, light), (-1, dark)):
-            # The blade is torn into broad strips that point toward the tip.
-            edge, tear = [], 0
-            for index in range(60):
-                share = index / 59
-                width = full * math.sin(math.pi * (share * 0.9 + 0.08)) ** 0.75
-                if index % 9 == 8 and dice.random() < 0.85:
-                    tear = 0.62
-                tear = max(0, tear - 0.13)
-                ahead = min(59, index + 4)
-                edge.append(tuple(spine[ahead] + across[index] * side * width * (1 - tear) * (0.75 if side > 0 else 1.1)))
-            half = shape("polygon", [tuple(p) for p in spine] + edge[::-1])
-            paint(picture, half, mix(*color), mix(NAVY, GREEN) if side < 0 else None)
-            for index in range(10, 52, 9):
+        # across now points to the outside, away from the trunk.
+        for side, color in ((-1, lower), (1, upper)):
+            edge = []
+            for index in range(0, 61, 2):
+                share = index / 60
+                wide = full * min(1, share * 2.6 + 0.3) * (1 - share ** 4)
+                tooth = (index % 12) / 12
                 if side < 0:
-                    paint(picture, half & shape("line", [tuple(spine[index]), edge[min(59, index + 5)]]), color[1] if color[0] != color[1] else BLACK)
-        for (x0, y0), (x1, y1) in zip(spine[3:-3], spine[4:-2]):
+                    wide *= 1.25 - 0.7 * tooth
+                    ahead = min(60, index + 7 - index % 12 // 2)
+                else:
+                    wide *= 0.62 - (0.16 * tooth if share > 0.35 else 0)
+                    ahead = index
+                edge.append(tuple(spine[ahead] - across[index] * side * -1 * wide))
+            half = shape("polygon", [tuple(p) for p in spine] + edge[::-1])
+            paint(picture, half, mix(*color), mix(NAVY, GREEN))
+        for (x0, y0), (x1, y1) in zip(spine[2:-3], spine[3:-2]):
             paint(picture, shape("line", [(x0, y0), (x1, y1)]), rib)
-    for x, y in [(511, 176), (529, 178), (519, 184)]:
-        paint(picture, shape("ellipse", (x - 7, y - 7, x + 7, y + 7)), ramp((XX - x + YY - y + 13) / 24, [BROWN, RED, RED, BLACK]), BLACK)
+    for x, y in [(456, 164), (474, 166), (464, 172)]:
+        paint(picture, shape("ellipse", (x - 7, y - 7, x + 7, y + 7)), ramp((XX - x + YY - y + 13) / 24, [ROSE, RED, RED, BLACK]), BLACK)
         picture[y - 4:y - 2, x - 3:x] = YELLOW
     return picture
 
@@ -402,10 +412,12 @@ def shadow():
     """Where the crown keeps the sun off the sand. Every other dot stays sand."""
     picture = layer()
     dark = np.zeros((H, W), bool)
-    for points in [[(462, 312), (505, 304), (560, 303), (536, 309)], [(462, 312), (520, 310), (572, 315), (530, 318)],
-                   [(462, 311), (500, 316), (528, 327), (486, 322)], [(464, 312), (440, 317), (418, 327), (450, 323)],
-                   [(464, 310), (436, 308), (410, 312), (440, 314)]]:
-        dark |= blob(points)
+    for x, y in [(406, 303), (418, 312), (440, 317), (452, 311), (478, 318), (494, 312), (518, 309), (520, 299), (492, 293), (444, 293), (420, 296)]:
+        way, reach = np.array((x - 466, y - 304)), math.hypot(x - 466, (y - 304) * 2)
+        side = np.array((-way[1] * 2, way[0] / 2)) / max(1, reach) * 11
+        middle = np.array((466, 304)) + way * 0.6
+        dark |= shape("polygon", [(466, 304), tuple(middle + side), (x, y), tuple(middle - side)])
+    dark |= shape("ellipse", (438, 296, 494, 312))
     picture[dark & ((XX + YY) % 2 == 0)] = GRAY
     return picture
 
@@ -464,7 +476,7 @@ def lanterns():
     """Paper lanterns between the palm and a pole, for New Year."""
     picture = layer()
     paint(picture, shape("rectangle", (380, 206, 383, 300)), ramp(0.5, [BROWN, RED]), BLACK)
-    line = curve((382, 208), (430, 262), (489, 226), 60)
+    line = curve((382, 208), (424, 262), (468, 226), 60)
     for (x0, y0), (x1, y1) in zip(line, line[1:]):
         paint(picture, shape("line", [(x0, y0), (x1, y1)]), BLACK)
     for index, color in zip((9, 22, 35, 48), (ROSE, YELLOW, LIME, CYAN)):
@@ -958,31 +970,24 @@ def castle(stage):
     return add(picture, 200, 199)
 
 
-def castaway_raft(rock):
-    """Somebody came on this. Nobody is on it any more."""
+def far_raft(size, rock):
+    """A raft a long way off. All there is to see is the sail."""
     picture = layer()
-    paint(picture, shape("line", [(204, 192), (202 + rock, 122)], width=4), BROWN, BLACK)
-    sail = blob([(204 + rock, 126), (236 + rock, 134), (243, 152), (236, 160), (241, 172), (226, 168), (218, 177), (205, 172)])
-    paint(picture, sail, ramp((XX - 202) / 44 + (YY - 126) / 160, [WHITE, SILVER, WHITE, SILVER, GRAY]), BLACK)
-    paint(picture, shape("polygon", [(214, 146), (224, 144), (225, 155), (215, 156)]), BROWN, BLACK)
-    for number in range(4):
-        y = 184 + number * 5
-        paint(picture, shape("rounded_rectangle", (152 - number * 3, y, 246 - number * 2, y + 6), radius=3), [BROWN, RED, BROWN, RED][number], BLACK)
-        paint(picture, shape("ellipse", (240 - number * 2, y, 247 - number * 2, y + 6)), YELLOW, BLACK)
-    for x in (172, 222):
-        paint(picture, shape("line", [(x, 183), (x - 6, 205)], width=2), SILVER)
-    picture[203:] = 0
-    paint(picture, shape("line", [(134, 203), (256, 203)]) & ((XX + rock * 5) % 12 < 8), WHITE)
-    paint(picture, shape("line", [(146, 206), (244, 206)]) & ((XX + rock * 3) % 10 < 5), CYAN)
-    return add(picture, 200, 203)
+    paint(picture, shape("line", [(200, 199), (200 + rock, 199 - size * 1.5)]), BROWN)
+    sail = shape("polygon", [(201 + rock, 199 - size * 1.45), (201 + size * 0.75 + rock, 199 - size * 1.2), (201 + size * 0.85, 199 - size * 0.45), (201, 199 - size * 0.3)])
+    paint(picture, sail, np.where(XX < 201 + size * 0.45, WHITE, mix(SILVER, WHITE)), BLACK if size > 14 else GRAY)
+    paint(picture, shape("rectangle", (200 - size * 0.8, 198, 200 + size, 199 + size // 8)), mix(BROWN, RED), BLACK)
+    paint(picture, shape("line", [(200 - size, 201 + size // 8), (200 + size * 1.2, 201 + size // 8)]) & ((XX + rock * 3) % 9 < 6), WHITE)
+    return add(picture, 200, 199)
 
 
-def footprint(side):
+def heap(size):
+    """Where somebody has dug itself in."""
     picture = layer()
-    paint(picture, shape("ellipse", (194, 197, 203, 201)), BROWN)
-    paint(picture, shape("ellipse", (195, 198, 203, 201)), mix(BROWN, BLACK))
-    for toe in range(3):
-        picture[196 + toe * 2 - side, 205:207] = BROWN
+    mound = shape("ellipse", (182, 199 - size, 218, 199 + size)) & (YY < 200)
+    paint(picture, mound, mix(SILVER, YELLOW), mix(YELLOW, BROWN))
+    paint(picture, mound & (XX + YY < 396), mix(WHITE, YELLOW))
+    picture[200:] = 0
     return add(picture, 200, 199)
 
 
@@ -1444,7 +1449,7 @@ def events():
     # Up the palm, a look down, and into the sea.
     event = found["dive"] = Event()
     crab = Crab(*E).rest(10).to(428, 304).rest(10, (1, -2), stalk=4).wave(16, (1, -2)).to(446, 306)
-    path = [np.array(p) for p in curve((458, 300), (462, 236), (508, 172), 60)]
+    path = [np.array(p) for p in curve((458, 300), (466, 232), (458, 172), 60)]
     for index in range(0, 60):
         x, y = path[index]
         ahead = path[min(59, index + 1)] - path[max(0, index - 1)]
@@ -1460,20 +1465,20 @@ def events():
             for _ in range(9):
                 crab.frames.append(crab.frames[-1])
     # Out on top, where the leaves carry all of it.
-    crab.x, crab.y = 484, 139
+    crab.x, crab.y = 478, 141
     crab.gone(5)
     for low in (14, 6):
         for _ in range(3):
             crab.pose(low=low)
-    crab.rest(12, (0, -1)).to(466, 136, 3).rest(12, (-1, 2), stalk=5).rest(8, (1, 0)).rest(14, (-2, 2), stalk=5)
+    crab.rest(12, (0, -1)).to(462, 141, 3).rest(12, (-1, 2), stalk=5).rest(8, (1, 0)).rest(14, (-2, 2), stalk=5)
     crab.wave(18, (0, 0), 4).hop(2, 7, (-1, 1))
     for low in (3, 6, 6):
         crab.pose(low=low, claws=3)
     water = (196, 352)
     for index in range(1, 20):
         share = index / 19
-        crab.x = 466 + (water[0] - 466) * share
-        crab.y = 136 - 190 * share + (water[1] + 14 + 54) * share ** 2
+        crab.x = 462 + (water[0] - 462) * share
+        crab.y = 141 - 190 * share + (water[1] + 14 + 49) * share ** 2
         number = once(crab_turned, index % 2, 3, index * 38 // 19 * 19 % 360, True)
         part = dipped(number, crab.y, water[1])
         if part:
@@ -1516,9 +1521,9 @@ def events():
     crab.watch(56, lambda frame: (620 + (frame - ends) * 1.5, 350)).wave(24, (2, 0)).rest(60, (2, 0), stalk=3).rest(14, (2, 0), stalk=5).rest(12).to(*D)
     event.lay(0, crab)
     event.star = crab
-    nut = Actor(529, 194).wait(fall - 40, [nuts[0]]).wait(48, [nuts[0], nuts[1], nuts[0], nuts[7]], 4)
+    nut = Actor(486, 180).wait(fall - 40, [nuts[0]]).wait(48, [nuts[0], nuts[1], nuts[0], nuts[7]], 4)
     for index in range(1, 9):
-        nut.y = 194 + 126 * (index / 8) ** 2
+        nut.x, nut.y = 486 + 43 * index / 8, 180 + 140 * (index / 8) ** 2  # Off a leaf, and to the side.
         nut.show(nuts[index % 8], THUD if index == 8 else None)
     nut.go(533, 322, 0.6, nuts, 3, arc=12).wait(1, nuts, sound=THUD)
     start = nut.x
@@ -2104,42 +2109,43 @@ def events():
     event.lay(0, crab)
     event.star = crab
 
-    # For when the game files are there: somebody has come ashore. The scene doesn't show who.
+    # For when the game files are there: a raft, far out. The crab would rather not be seen, and the show can begin.
     event = found["arrival"] = Event()
-    rafts = [castaway_raft(r) for r in (-1, 0, 1)]
-    craft = Actor(-90, 352).go(272, 340, 2.6, [rafts[i] for i in (0, 1, 2, 1)], 7, 1.5)
-    beached = len(craft.frames)
-    crab = Crab(*D).rest(14).to(440, 326).rest(16)
-    crab.watch(beached - 60 - crab.now, lambda frame: (-90 + frame * 2.6, 300), 5)
-    crab.watch(20, lambda frame: (250, 280), 7).hop(1, 9, (-2, 0)).to(520, 328, 7, 0, (-2, 0))
-    while crab.now < beached + 14:
-        crab.pose(look=(-2, 0), low=6, stalk=3)
-    for low in (12, 18, 22):
-        for _ in range(5):
-            crab.pose(look=(-2, 0), low=low, stalk=3)
-    steps = crab.now + 10
-    trail = [(316 + 13 * n, 322 - max(0, n - 4) * 3.4 + (n % 2) * 5) for n in range(11)]
-    for index in range(len(trail) * 9 + 20):
-        n = min(len(trail) - 1, max(0, index - 10) // 9)
-        crab.pose(look=(-2 + n // 5, 0), low=22, stalk=3)
-    prints = [footprint(side) for side in (0, 1)]
-    for low in (12, 6, 0):
-        for _ in range(5):
-            crab.pose(look=(-1, 0), low=low)
-    crab.rest(12, (-1, -1), stalk=6).to(446, 330, 3, 0, (-1, 1)).rest(20, (-2, 2), stalk=3).rest(16, (0, -2), stalk=6).rest(8)
-    crab.hop(2).wave(50)
+    sails = [[far_raft(size, rock) for rock in (-1, 0, 1, 0)] for size in (9, 13, 18, 24)]
+    raft_at = lambda frame: (-14 + frame * 0.8, HORIZON + 22 + frame * 0.05)
+    crab = Crab(*D).rest(14).to(446, 326).rest(12).wave(20, (0, 1), 5, (1, 2)).rest(8)
+    crab.watch(12, raft_at, 3).watch(22, raft_at, 8)
+    crab.hop(2, 12, (-2, -1)).watch(16, raft_at, 8).to(520, 326, 8, 3, (-2, 0)).to(420, 326, 8, 3, (-2, 0)).dig(27, (-2, 0))
+    for low in (5, 10, 15, 20):
+        crab.pose(look=(-2, 0), low=low, sound=SCRATCH if low == 5 else None)
+        for index in range(3):
+            crab.pose(index % 2, look=(-2, 0), low=low)
+    for index in range(34):
+        crab.pose(look=(-2, -1) if index % 26 < 18 else (0, 0), low=22, stalk=3, lids=2 if index in (17, 18, 25) else 0)
+    crab.pose(look=(-2, -1), low=27)
+    mounds = [heap(size) for size in (5, 7)]
+    crab.show(mounds[1], SCRATCH)
+    crab.wait(12, [mounds[0]])
+    for low in (27, 24, 22):  # One more look.
+        crab.pose(look=(-2, -1), low=low, stalk=3)
+    for index in range(16):
+        crab.pose(look=(-2, -1) if index < 9 else (0, 0), low=22, stalk=3)
+    crab.pose(look=(0, 0), low=27)
+    crab.show(mounds[1], PLIP)
+    crab.wait(34, [mounds[0]])
     ends = crab.now
-    for number, (x, y) in enumerate(trail):
-        event.lay(steps + number * 9, Actor(x, y).wait(1, [prints[number % 2]], sound=THUD).wait(ends - steps - number * 9 - 1, [prints[number % 2]]))
-    craft.wait(ends - len(craft.frames), [rafts[i] for i in (0, 1, 2, 1)], 11)
+    craft = Actor(0, 0)
+    for frame in range(ends):
+        craft.x, craft.y = raft_at(frame)
+        craft.show(sails[min(3, frame * 4 // ends)][frame // 9 % 4])
     event.lay(0, craft)
+    event.behind(*palm)
     event.lay(0, crab)
-    event.star = crab
     number, picture = caption("THE CASTAWAY HAS ARRIVED")
     rows, columns = np.nonzero(picture)
     text = Actor(0, 0)
-    text.frames = [([(number, int(columns.min()), int(rows.min()) - 40, False)], None)] * 76
-    event.lay(ends - 76, text)
+    text.frames = [([(number, int(columns.min()), int(rows.min()) - 40, False)], None)] * 44
+    event.lay(ends - 44, text)
 
     # It stays until the last of the others is gone.
     for event in found.values():
@@ -2599,7 +2605,7 @@ def main():
                        [(mix(BLUE, CYAN), 17, 160, 12, 235, 320), (NAVY, 23, 190, 24, 300, 460)], [(NAVY, 425, 24)])
 
     nothing = np.zeros((1, 1), np.uint8)
-    high, low, rock = blob(ISLAND), shore() > 0, low_rock() > 0
+    high, low, rock = land(), shore() > 0, low_rock() > 0
     low |= high
     background = [cut(sand(), 288, 279), cut(shore(), 249, 303), cut(low_rock(), 150, 328)]
     for x, y, right in ((270, 306, 364), (364, 319, 518), (518, 303, W)):

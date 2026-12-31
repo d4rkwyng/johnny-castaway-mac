@@ -49,7 +49,7 @@ final class JohnnyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["choose"].waitForExistence(timeout: 5), app.debugDescription)
     }
 
-    /// After an import: the empty island is gone, the castaway arrives, and the
+    /// After an import: the empty island is gone, his raft comes in sight, and the
     /// show is on.
     private func waitForShow(timeout: TimeInterval = 20) {
         XCTAssertTrue(app.buttons["add-files"].waitForNonExistence(timeout: timeout), app.debugDescription)

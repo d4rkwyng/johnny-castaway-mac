@@ -145,7 +145,7 @@ From the next version, the app and the screensaver also work without the origina
 files: they play the same [island of our own](#iphone-and-ipad) as the iPhone and
 iPad app. **Add the Original Files…** at the top of the window brings Johnny, and
 so does dropping them on the picture. Move the mouse if the button has gone. A short
-scene in the app then shows him coming ashore; click to skip it.
+scene in the app then shows his raft in the distance; click to skip it.
 
 **File → Import Game Files…** replaces the files later, and **File → Show
 Game Files in Finder** finds them, for example to copy them to an iPhone or

@@ -143,7 +143,7 @@ enum SceneCatalog {
 
     private static let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
 
-    private static let arrival = Scene("ARRIVAL", 1, "Somebody comes ashore", from: .d, shift: 0...0, [.closes, .touchesWater, .undecorated])
+    private static let arrival = Scene("ARRIVAL", 1, "A raft in the distance", from: .d, shift: 0...0, [.closes, .touchesWater, .undecorated])
 
     static func scene(_ id: SceneID) -> Scene? { id == .arrival ? arrival : byID[id] }
 }

@@ -74,7 +74,7 @@ final class SampleIslandTests: XCTestCase {
         return hasMoved ? nil : "\(scene) stands still"
     }
 
-    /// How the castaway comes plays once, and the show can begin.
+    /// The raft in the distance plays once, and the show can begin.
     func testArrivalPlaysOnce() throws {
         let files = try SampleIsland.load(from: folder).files
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "ArrivalTests"))
@@ -91,7 +91,7 @@ final class SampleIslandTests: XCTestCase {
             seconds += 0.055
         }
         XCTAssertEqual(ends, 1)
-        XCTAssertEqual(seconds, 58, accuracy: 8)
+        XCTAssertEqual(seconds, 39, accuracy: 6)
         XCTAssertGreaterThan(pictures, 200)
         XCTAssertFalse(runner.isRunning)
         XCTAssertFalse(Show.allScenes.contains(.arrival), "it must never come by chance")
