@@ -128,3 +128,15 @@ sound was told apart by its loudness and pitch over time. The two coconut scenes
 fishing on both sides and the start of the fire play the same sounds in the same
 order as here. Where nothing is left to chance, they come mostly within 0.3
 seconds of each other, and never more than 0.7 apart.
+
+**The crab's day.** Our own island isn't part of the original, so its scenes don't
+go by chance. Morning, midday, afternoon, evening and night are a session each,
+and what the crab hasn't done for longest comes first. If the next part of the day
+suits the place where the island is, it goes on there without a wipe, and the light
+changes within half a minute while the crab is busy. At each change of light the
+picture is a pattern of the two skies, and the palette goes along with it.
+
+Decorations are drawn behind the crab, because it spends its day in front of where
+they stand. In the original they are drawn last, over Johnny. The crab also keeps
+clear of the trunk where it goes from behind the palm to the front, so it has its own
+place `d`, 19 dots further right than Johnny's.

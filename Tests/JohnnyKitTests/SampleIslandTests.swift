@@ -42,7 +42,7 @@ final class SampleIslandTests: XCTestCase {
     /// by side, because playing them all takes minutes in a debug build.
     func testEverySceneEnds() throws {
         let files = try SampleIsland.load(from: folder).files
-        let scenes = Show.allScenes
+        let scenes = Show.allScenes + Show.islandDayScenes
         let lock = NSLock()
         var problems: [String] = []
         DispatchQueue.concurrentPerform(iterations: scenes.count) { index in
@@ -74,7 +74,7 @@ final class SampleIslandTests: XCTestCase {
         return hasMoved ? nil : "\(scene) stands still"
     }
 
-    /// How the castaway comes plays once, and the show can begin.
+    /// The raft in the distance plays once, and the show can begin.
     func testArrivalPlaysOnce() throws {
         let files = try SampleIsland.load(from: folder).files
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "ArrivalTests"))
@@ -91,10 +91,56 @@ final class SampleIslandTests: XCTestCase {
             seconds += 0.055
         }
         XCTAssertEqual(ends, 1)
-        XCTAssertEqual(seconds, 58, accuracy: 8)
+        XCTAssertEqual(seconds, 39, accuracy: 6)
         XCTAssertGreaterThan(pictures, 200)
         XCTAssertFalse(runner.isRunning)
         XCTAssertFalse(Show.allScenes.contains(.arrival), "it must never come by chance")
+    }
+
+    /// The crab's day goes from getting up to going to bed, and three days show
+    /// everything it does. Whatever time it is, the light suits the scene.
+    func testCrabHasAWholeDay() throws {
+        let files = try SampleIsland.load(from: folder).files
+        var settings = ShowSettings()
+        settings.showsIntro = false
+        settings.wipes = false
+        let morning = Date(timeIntervalSince1970: 1_798_700_400) // 7:00 UTC
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let show = Show(files: files, seed: 4, settings: settings, clock: Show.Clock(calendar: calendar) { morning })
+        var sessions: [[SceneID]] = []
+        while sessions.count < 15 {
+            show.step()
+            if show.sessionCount > sessions.count { sessions.append(show.sessionScenes) }
+            show.startNewSession()
+        }
+        XCTAssertEqual(sessions[0].first, SceneID("CRAB", 1), "it gets up")
+        XCTAssertEqual(sessions[4].last, SceneID("CRAB", 29), "it goes to bed")
+        XCTAssertEqual(sessions[5].first, SceneID("CRAB", 1), "and gets up again")
+        XCTAssertGreaterThanOrEqual(sessions[0..<5].joined().count, 16)
+        for session in sessions { XCTAssertEqual(Set(session).count, session.count) }
+        XCTAssertGreaterThanOrEqual(Set(sessions.joined()).count, 28)
+    }
+
+    /// From the evening to the night the light takes its time.
+    func testNightFallsSlowly() throws {
+        let files = try SampleIsland.load(from: folder).files
+        var settings = ShowSettings()
+        settings.showsIntro = false
+        settings.decoration = .none
+        let evening = Date(timeIntervalSince1970: 1_798_743_600) // 19:00 UTC
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let show = Show(files: files, seed: 3, settings: settings, clock: Show.Clock(calendar: calendar) { evening })
+        while show.sessionCount < 2 { show.step() }
+        var reds = [Int(show.picture.palette[15].red)]
+        for _ in 0..<600 {
+            show.step()
+            reds.append(Int(show.picture.palette[15].red))
+        }
+        XCTAssertEqual(reds[0], 255)
+        XCTAssertLessThan(reds[600], 190)
+        for (before, after) in zip(reds, reds.dropFirst()) { XCTAssertTrue((0...2).contains(before - after)) }
     }
 
     /// The crab writes the name once. After that it's there already.

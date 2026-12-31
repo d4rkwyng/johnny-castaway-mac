@@ -145,7 +145,7 @@ From the next version, the app and the screensaver also work without the origina
 files: they play the same [island of our own](#iphone-and-ipad) as the iPhone and
 iPad app. **Add the Original Files…** at the top of the window brings Johnny, and
 so does dropping them on the picture. Move the mouse if the button has gone. A short
-scene in the app then shows him coming ashore; click to skip it.
+scene in the app then shows his raft in the distance; click to skip it.
 
 **File → Import Game Files…** replaces the files later, and **File → Show
 Game Files in Finder** finds them, for example to copy them to an iPhone or
@@ -185,7 +185,8 @@ It isn't released yet: open the project in Xcode, choose your team under
 Signing & Capabilities, and run it on your device.
 
 It opens with an island of its own: our own pictures and sounds, drawn by
-`Scripts/make-sample.py`, where a crab spends its days. **Add the Original Files** brings
+`Scripts/make-sample.py`, where a crab spends its days. A day takes about 22 minutes,
+from getting up to going to bed, with the light changing slowly, and begins at the time it is. **Add the Original Files** brings
 the [original screensaver](#you-must-supply-the-original-game-files) and Johnny
 with it. Choose its installer, its files, the folder they are in, or a zip, from the
 Files app. If [sound](#sound) is missing, add it later with the speaker button.

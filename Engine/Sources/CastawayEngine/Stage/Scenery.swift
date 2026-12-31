@@ -43,6 +43,8 @@ struct Setting: Equatable, Sendable {
     /// 1 to 5, or nil for no raft.
     var raftStage: Int?
     var holiday: Holiday?
+    /// Which of the three skies, or nil to leave it to chance.
+    var sky: Int?
 }
 
 /// The island and the sea around it: where everything is, and what's in motion.
@@ -56,6 +58,7 @@ struct Scenery {
         static let clouds = 15...17
     }
 
+    static let horizon = 190
     static let trunkPlace = Point(x: 442, y: 148)
 
     private struct Cloud {
@@ -71,13 +74,21 @@ struct Scenery {
     private var clouds: [Cloud] = []
     private let cloudsAreMirrored: Bool
 
-    init(files: GameFiles, setting: Setting, dice: inout Dice) {
+    /// - Parameter before: what was there until now, if the clouds should stay.
+    init(files: GameFiles, setting: Setting, after before: Scenery? = nil, dice: inout Dice) {
         self.setting = setting
         // `GameFiles` has checked that these are there.
         sheet = files.sprites("BACKGRND.BMP")!
         raft = files.sprites("MRAFT.BMP")!
         decorations = files.sprites("HOLIDAY.BMP")!
-        sky = files.backdrop(setting.isNight ? "NIGHT.SCR" : "OCEAN0\(dice.number(in: 0...2)).SCR")!
+        var setting = setting
+        if !setting.isNight, setting.sky == nil { setting.sky = dice.number(in: 0...2) }
+        sky = files.backdrop(Self.backdropName(setting))!
+        if let before {
+            clouds = before.clouds
+            cloudsAreMirrored = before.cloudsAreMirrored
+            return
+        }
         cloudsAreMirrored = dice.oneIn(2)
 
         // As in 53 sessions of the original: mostly one, of any size, and always
@@ -91,12 +102,16 @@ struct Scenery {
         }
     }
 
+    static func backdropName(_ setting: Setting) -> String {
+        setting.isNight ? "NIGHT.SCR" : "OCEAN0\(setting.sky ?? 0).SCR"
+    }
+
     // MARK: What stays put
 
-    /// The parts that don't change during a session.
-    func background() -> Canvas {
+    /// The parts that don't change during a session, perhaps under another sky.
+    func background(under other: Backdrop? = nil) -> Canvas {
         var picture = Canvas(filledWith: Stage.black)
-        picture.show(sky, rest: Stage.black)
+        picture.show(other ?? sky, rest: Stage.black)
         for cloud in clouds {
             picture.draw(sheet, cloud.sprite, at: cloud.place, mirrored: cloudsAreMirrored)
         }

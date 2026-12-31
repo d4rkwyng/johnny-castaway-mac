@@ -57,9 +57,10 @@ struct Walker {
     /// - Parameters:
     ///   - facing: which way he faces now, or nil if that isn't known.
     ///   - final: which way he should face when he's there, or nil for any.
+    ///   - feet: where he stands at each place.
     /// - Returns: the poses, and the way he faces at the end.
     static func walk(
-        along route: [Place], facing: Facing?, final: Facing? = nil, dice: inout Dice
+        along route: [Place], facing: Facing?, final: Facing? = nil, feet: (Place) -> Point = \.feet, dice: inout Dice
     ) -> (poses: [Pose], facing: Facing?) {
         var poses: [Pose] = []
         var facing = facing
@@ -76,13 +77,14 @@ struct Walker {
         }
 
         for (from, to) in zip(route, route.dropFirst()) {
-            let heading = Facing(from: from.feet, to: to.feet)
-            turn(to: heading, at: from.feet, dice: &dice)
-            poses += steps(from: from.feet, to: to.feet, gait: gait(heading))
+            let start = feet(from), goal = feet(to)
+            let heading = Facing(from: start, to: goal)
+            turn(to: heading, at: start, dice: &dice)
+            poses += steps(from: start, to: goal, gait: gait(heading))
         }
         if let final, let last = route.last {
-            turn(to: final, at: last.feet, dice: &dice)
-            poses.append(standing(final, at: last.feet))
+            turn(to: final, at: feet(last), dice: &dice)
+            poses.append(standing(final, at: feet(last)))
         }
         return (poses, facing)
     }
