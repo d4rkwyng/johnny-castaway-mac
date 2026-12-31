@@ -54,6 +54,29 @@ final class SampleIslandTests: XCTestCase {
         return hasMoved ? nil : "\(scene) stands still"
     }
 
+    /// How the castaway comes plays once, and the show can begin.
+    func testArrivalPlaysOnce() throws {
+        let files = try SampleIsland.load(from: folder).files
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ArrivalTests"))
+        defer { defaults.removePersistentDomain(forName: "ArrivalTests") }
+        var pictures = 0, ends = 0
+        let runner = ShowRunner(files: files, sound: nil, story: StoryKeeper(defaults: defaults), scene: .arrival) { _ in
+            pictures += 1
+        }
+        runner.onEnd = { ends += 1 }
+        runner.restart()
+        var seconds = 0.0
+        while ends == 0, seconds < 90 {
+            runner.advance(by: 0.055)
+            seconds += 0.055
+        }
+        XCTAssertEqual(ends, 1)
+        XCTAssertEqual(seconds, 58, accuracy: 8)
+        XCTAssertGreaterThan(pictures, 200)
+        XCTAssertFalse(runner.isRunning)
+        XCTAssertFalse(Show.allScenes.contains(.arrival), "it must never come by chance")
+    }
+
     /// The crab writes the name once. After that it's there already.
     func testTitlePlaysInFullOnlyOnce() throws {
         let files = try SampleIsland.load(from: folder).files

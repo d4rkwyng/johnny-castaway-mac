@@ -49,9 +49,14 @@ final class JohnnyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["choose"].waitForExistence(timeout: 5), app.debugDescription)
     }
 
-    /// After an import: the empty island is gone and the show is on.
+    /// After an import: the empty island is gone, the castaway arrives, and the
+    /// show is on.
     private func waitForShow(timeout: TimeInterval = 20) {
         XCTAssertTrue(app.buttons["add-files"].waitForNonExistence(timeout: timeout), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Tap to skip"].waitForExistence(timeout: 10), app.debugDescription)
+        sleep(4)
+        snap("arrival")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
         XCTAssertTrue(app.staticTexts["Tap for controls"].waitForExistence(timeout: 10), app.debugDescription)
     }
 

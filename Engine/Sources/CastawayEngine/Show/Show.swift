@@ -37,6 +37,8 @@ public final class Show {
 
     /// The scene that's on, if any.
     public private(set) var currentScene: SceneID?
+    /// How many sessions have begun, with the one that's on.
+    public private(set) var sessionCount = 0
     /// The scenes of this session, in order.
     public var sessionScenes: [SceneID] { plan?.scenes.map(\.id) ?? [] }
 
@@ -299,6 +301,7 @@ public final class Show {
     }
 
     private func beginSession() {
+        sessionCount += 1
         if settings.forcedChapter == nil, settings.forcedScene == nil { progress.begin(day: today) }
 
         let date = clock.calendar.dateComponents([.month, .day, .hour, .minute], from: clock.now())

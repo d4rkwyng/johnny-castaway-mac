@@ -18,6 +18,8 @@ final class PlayerViewController: UIViewController {
     private var notice: String?
     /// Called with the game files that take the place of the sample.
     private let onArrival: ((InstalledAssets) -> Void)?
+    /// Where the castaway is seen to arrive before the show begins, if at all.
+    private let arrivalIsland: InstalledAssets?
     /// Called when the game files have been removed.
     private let onRemoval: () -> Void
 
@@ -83,11 +85,12 @@ final class PlayerViewController: UIViewController {
         }
     }
 
-    init(assets: InstalledAssets, importer: AssetImporter, notice: String? = nil,
+    init(assets: InstalledAssets, importer: AssetImporter, notice: String? = nil, arrivalIsland: InstalledAssets? = nil,
          onArrival: ((InstalledAssets) -> Void)? = nil, onRemoval: @escaping () -> Void) {
         self.assets = assets
         self.importer = importer
         self.notice = notice
+        self.arrivalIsland = arrivalIsland
         self.onArrival = onArrival
         self.onRemoval = onRemoval
         super.init(nibName: nil, bundle: nil)
@@ -129,7 +132,15 @@ final class PlayerViewController: UIViewController {
             johnny.dateOffset = date?.timeIntervalSinceNow
         }
         #endif
-        johnny.start(assets)
+        if let arrivalIsland {
+            johnny.onArrivalEnd = { [weak self] in
+                self?.refresh()
+                self?.showControlsHint()
+            }
+            johnny.startArrival(on: arrivalIsland, then: assets)
+        } else {
+            johnny.start(assets)
+        }
         refresh()
     }
 
@@ -142,14 +153,11 @@ final class PlayerViewController: UIViewController {
                 self?.updateInvitation(controls: self?.controlsShown == true)
             }
         }
-        if Self.controlsStay {
-            setControls(visible: true)
-        } else if !UserDefaults.standard.bool(forKey: "controlsHintSeen") {
-            UIView.animate(withDuration: 0.4, delay: 1) { self.hint.alpha = 1 }
-            // Not in front of Johnny for good; it returns next time.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
-                UIView.animate(withDuration: 0.4) { self?.hint.alpha = 0 }
-            }
+        if Self.controlsStay { setControls(visible: true) }
+        if johnny.isArriving {
+            showHint("Tap to skip", for: 8)
+        } else {
+            showControlsHint()
         }
         #if DEBUG
         // Simulator screenshots: simctl has no way to rotate.
@@ -162,6 +170,22 @@ final class PlayerViewController: UIViewController {
     deinit {
         hideTimer?.invalidate()
         johnny.stop()
+    }
+
+    private func showControlsHint() {
+        guard !Self.controlsStay, !UserDefaults.standard.bool(forKey: "controlsHintSeen") else { return }
+        // Not in front of Johnny for good; it returns next time.
+        showHint("Tap for controls", for: 15)
+    }
+
+    private func showHint(_ text: String, for seconds: Double) {
+        hint.text = text
+        UIView.animate(withDuration: 0.4, delay: 1) { self.hint.alpha = 1 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            // Another one may have taken its place.
+            guard let self, self.hint.text == text else { return }
+            UIView.animate(withDuration: 0.4) { self.hint.alpha = 0 }
+        }
     }
 
     // MARK: - Playing state
@@ -274,7 +298,6 @@ final class PlayerViewController: UIViewController {
         bar.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(bar)
 
-        hint.text = "Tap for controls"
         hint.font = .preferredFont(forTextStyle: .callout)
         hint.adjustsFontForContentSizeCategory = true
         hint.textColor = .white
@@ -430,6 +453,7 @@ final class PlayerViewController: UIViewController {
     }
 
     @objc private func tapped() {
+        if johnny.isArriving { return johnny.endArrival() }
         UserDefaults.standard.set(true, forKey: "controlsHintSeen")
         UIView.animate(withDuration: 0.2) { self.hint.alpha = 0 }
         setControls(visible: !controlsShown)
