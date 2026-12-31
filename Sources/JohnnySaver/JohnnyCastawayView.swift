@@ -164,6 +164,9 @@ public final class JohnnyCastawayView: ScreenSaverView {
             NotificationCenter.default.removeObserver(observer)
             occlusionObserver = nil
         }
+        // macOS 15 sometimes never calls startAnimation for a preview, which
+        // then stayed black.
+        if window != nil, treatAsPreview { showStaticPreview() }
         guard let window, !treatAsPreview else { return }
         if wasStarted, runner == nil {
             startShow()
@@ -290,10 +293,7 @@ public final class JohnnyCastawayView: ScreenSaverView {
         if let assets = loadAssets() {
             screen.look = SaverSettings().look
             screen.scale = window?.backingScaleFactor
-            let picture = assets.files.stillPicture()
-            // A moment later: macOS 15 starts the first preview before the view
-            // is ready, and it stayed black.
-            DispatchQueue.main.async { [weak self] in self?.screen.show(picture) }
+            screen.show(assets.files.stillPicture())
         } else {
             showMissingAssetsMessage()
         }
