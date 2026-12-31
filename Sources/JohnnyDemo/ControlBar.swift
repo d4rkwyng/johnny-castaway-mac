@@ -14,8 +14,9 @@ final class ControlBar: NSView {
 
     /// What the buttons and the day above them show.
     struct State {
-        /// Nil where there is no story to go through: on the sample island and
-        /// when only one scene plays.
+        /// Not on the sample island, nor when only one scene plays.
+        var hasStory = false
+        /// Nil before the story has begun.
         var day: Int?
         var pretendDate: String?
         var isPaused = false
@@ -114,10 +115,10 @@ final class ControlBar: NSView {
     }
 
     func update(_ state: State) {
-        previousDayButton.isHidden = state.day == nil
-        nextDayButton.isHidden = state.day == nil
+        previousDayButton.isHidden = !state.hasStory
+        nextDayButton.isHidden = !state.hasStory
 
-        let day = state.day.map { "Day \($0) of \(StoryKeeper.dayCount)" }
+        let day = (state.hasStory ? state.day : nil).map { "Day \($0) of \(StoryKeeper.dayCount)" }
         let text = [day, state.pretendDate].compactMap { $0 }.joined(separator: " · ")
         dayLabel.stringValue = text
         dayPill.isHidden = text.isEmpty

@@ -516,6 +516,8 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         }
     }
     var invitation: InvitationView?
+    /// While somebody comes ashore: starts the show that follows.
+    var afterArrival: (() -> Void)?
     var isPlayingSample: Bool { gameFiles == nil && runner != nil }
     /// The scene from the command line, which only the game files have.
     var onlyScene: SceneID? { isPlayingSample ? nil : scene }
@@ -618,7 +620,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         }
         frameView.onMouseLeft = { [weak self] in self?.controls.disappear() }
         frameView.onClick = { [weak self] in
-            if self?.helpOverlay != nil { self?.toggleHelp() }
+            if self?.helpOverlay != nil { self?.toggleHelp() } else { self?.endArrival() }
         }
     }
 
@@ -670,7 +672,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             return item
         }
         var items: [NSMenuItem] = []
-        if onlyScene == nil {
+        if onlyScene == nil, afterArrival == nil {
             if !isPlayingSample {
                 items.append(ActionItem("Start Story Over", symbol: "arrow.counterclockwise") { [weak self] in
                     self?.story.restart()
@@ -744,6 +746,21 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         if notice != nil { showSetupUI(notice: notice) }
     }
 
+    /// Plays once, when the first game files take the island's place. A click
+    /// or Esc skips it.
+    private func playArrival(on island: InstalledAssets, then next: @escaping () -> Void) {
+        start(island.files, in: island.directory, isSample: true, scene: .arrival)
+        afterArrival = next
+        runner?.onEnd = { [weak self] in self?.endArrival() }
+        updateTitle()
+    }
+
+    func endArrival() {
+        let next = afterArrival
+        afterArrival = nil
+        next?()
+    }
+
     private func leaveSample() {
         invitation?.removeFromSuperview()
         invitation = nil
@@ -798,12 +815,19 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         case .failure(let error):
             showImportError(ImportError.message(for: error))
         case .success(let (dir, files, saverReady)):
+            let island = isPlayingSample ? loadSample() : nil
             leaveSample()
             gameFiles = files
-            start(files, in: dir)
+            let play = { [weak self] in
+                guard let self else { return }
+                self.start(files, in: dir)
+                // Later imports need a word only if the screensaver was left out.
+                if AssetLocator.isSaverInstalled, isFirstImport || !saverReady {
+                    self.offerScreenSaver(ready: saverReady)
+                }
+            }
+            if let island { playArrival(on: island, then: play) } else { play() }
             closeSetupUI()
-            // Later imports need a word only if the screensaver was left out.
-            if AssetLocator.isSaverInstalled, isFirstImport || !saverReady { offerScreenSaver(ready: saverReady) }
         }
     }
 
@@ -914,7 +938,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         case #selector(showNextDay), #selector(showPreviousDay):
             return gameFiles != nil && scene == nil
         case #selector(promptDateOverride):
-            return runner != nil && setupView == nil && onlyScene == nil
+            return runner != nil && afterArrival == nil && setupView == nil && onlyScene == nil
         case #selector(toggleHelp): return runner != nil && setupView == nil
         case #selector(chooseLook):
             item.state = item.representedObject as? String == frameView.screen.look.rawValue ? .on : .off
@@ -943,6 +967,8 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         var title = "Johnny Castaway"
         if let onlyScene {
             title += " — \(onlyScene)"
+        } else if afterArrival != nil {
+            title += " — click to skip"
         } else if !isPlayingSample {
             title += " — day \(runner.storyDay)"
         }
@@ -958,7 +984,8 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         window.title = title
 
         controls.update(ControlBar.State(
-            day: onlyScene == nil && !isPlayingSample ? runner.storyDay : nil,
+            hasStory: onlyScene == nil && !isPlayingSample,
+            day: afterArrival == nil ? runner.storyDay : nil,
             pretendDate: dateOverrideOffset.map {
                 Self.overrideFormatter.string(from: Date().addingTimeInterval($0))
             },
@@ -990,6 +1017,9 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             }
         }
         switch event.charactersIgnoringModifiers?.lowercased() {
+        case "\u{1b}" where afterArrival != nil:
+            endArrival()
+            return nil
         case "h", "?", "/":
             toggleHelp()
             return nil
@@ -1082,6 +1112,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     /// reflects it immediately.
     func changeDay(back: Bool) {
         guard scene == nil, gameFiles != nil else { return }
+        if afterArrival != nil { return endArrival() }
 
         if back { story.goBackADay() } else { story.skipToNextDay() }
         restart()
@@ -1094,7 +1125,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     /// T key: run the island on a different date and time — see the
     /// holidays and night scenes without waiting for the real calendar.
     @objc func promptDateOverride() {
-        guard onlyScene == nil else { return }
+        guard onlyScene == nil, afterArrival == nil else { return }
 
         let alert = NSAlert()
         alert.messageText = "Set Date & Time"
@@ -1119,14 +1150,15 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         }
     }
 
-    func start(_ files: GameFiles, in folder: URL, isSample: Bool = false) {
+    func start(_ files: GameFiles, in folder: URL, isSample: Bool = false, scene sampleScene: SceneID? = nil) {
         runner?.stop()
+        afterArrival = nil
         let sound = SoundPlayer(folder: folder)
         sound.isMuted = isMuted
         self.sound = sound
         let runner = ShowRunner(
             files: files, sound: sound, story: isSample ? .forSample() : story,
-            scene: isSample ? nil : scene
+            scene: isSample ? sampleScene : scene
         ) { [weak self] picture in
             self?.frameView.screen.show(picture)
         }

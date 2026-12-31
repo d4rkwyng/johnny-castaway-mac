@@ -26,6 +26,10 @@ public final class ShowRunner {
     /// Called when the story day may have changed.
     public var onStoryChange: (() -> Void)?
 
+    /// Set to play the `scene` only once. Called when it's over, and the show
+    /// has stopped then.
+    public var onEnd: (() -> Void)?
+
     private var show: Show?
     private var timer: Timer?
     private var lastTime = 0.0
@@ -170,6 +174,10 @@ public final class ShowRunner {
             handle(changes)
             hasMoved = hasMoved || changes.isPictureNew
             left -= Show.longestStep
+            if let onEnd, show.sessionCount > 1 {
+                stop()
+                return onEnd()
+            }
         }
         if hasMoved { presentIfNew() }
     }

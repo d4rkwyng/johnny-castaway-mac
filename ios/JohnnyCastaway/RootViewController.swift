@@ -31,8 +31,9 @@ final class RootViewController: UIViewController {
         }
     }
 
-    private func play(_ assets: InstalledAssets) {
-        show(PlayerViewController(assets: assets, importer: importer, onRemoval: { [weak self] in
+    /// `island` is the crab's, for somebody who has just added the game files: they see the castaway arrive there first.
+    private func play(_ assets: InstalledAssets, arrivingOn island: InstalledAssets? = nil) {
+        show(PlayerViewController(assets: assets, importer: importer, arrivalIsland: island, onRemoval: { [weak self] in
             self?.playSample(notice: nil)
         }))
     }
@@ -43,7 +44,7 @@ final class RootViewController: UIViewController {
               let sample = try? SampleIsland.load(from: folder)
         else { return showWelcome(notice: notice) }
         show(PlayerViewController(assets: sample, importer: importer, notice: notice) { [weak self] assets in
-            self?.play(assets)
+            self?.play(assets, arrivingOn: sample)
         } onRemoval: { [weak self] in
             self?.playSample(notice: nil)
         })
