@@ -6,6 +6,9 @@ import Foundation
 public final class GameFiles: Sendable {
     public static let indexName = "RESOURCE.MAP"
     public static let volumeName = "RESOURCE.001"
+    /// Files of our own can have an opening that moves: part 1 of this scene,
+    /// and part 2 for people who have seen it. The original has a still picture.
+    static let titleScene = "TITLE"
 
     public let palette: [PaletteColor]
 
@@ -53,6 +56,8 @@ public final class GameFiles: Sendable {
         }
         try self.init(index: contents(Self.indexName), volume: contents(Self.volumeName))
     }
+
+    public var hasMovingTitle: Bool { screenplays[SceneID(Self.titleScene, 1).fileName] != nil }
 
     func sprites(_ name: String) -> SpriteSheet? { sheets[name] }
     func backdrop(_ name: String) -> Backdrop? { backdrops[name] }

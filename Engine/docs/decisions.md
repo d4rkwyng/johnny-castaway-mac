@@ -116,6 +116,8 @@ a rectangle from the middle, from the right, or in steps from a corner. It takes
 0.4 seconds for the circle on Windows 3.1, and a tenth or less for the others. It
 stays black for 0.3 to 1.8 seconds, mostly around 0.7, and the next session is
 there at once. The opening picture stays for 3.6 seconds and ends with the circle.
+Files of our own can have a scene called TITLE in its place: part 1 in full, part 2
+for people who have seen it. The empty island on iPhone and iPad opens with one.
 
 **How fast he walks.** One picture every 122 ms over 35 pictures on Windows 3.1,
 and 126 ms over 62 in a recording from a later Windows. Counted like a script

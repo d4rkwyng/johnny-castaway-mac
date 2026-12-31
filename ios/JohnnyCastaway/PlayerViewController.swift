@@ -360,8 +360,10 @@ final class PlayerViewController: UIViewController {
 
     /// The text goes above the picture. Where there is no room, the button is
     /// enough.
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
+    /// Before the layout, not after it: a stack that loses its text afterwards
+    /// leaves the button off the middle.
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
         guard assets.isSample else { return }
         let picture = min(view.bounds.height, view.bounds.width * 3 / 4)
         let room = (view.bounds.height - picture) / 2 - view.safeAreaInsets.top

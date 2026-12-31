@@ -11,9 +11,11 @@ public final class StoryKeeper {
     private static let oldDayKey = "storyCurrentDay"
     private static let oldDateKey = "storyLastDate"
 
+    private static let titleKey = "titleSeen"
+
     public static let dayCount = 11
     /// Everything that is stored, for starting over completely.
-    public static let allKeys = [key, oldDayKey, oldDateKey]
+    public static let allKeys = [key, oldDayKey, oldDateKey, titleKey]
 
     private let defaults: UserDefaults
 
@@ -39,6 +41,15 @@ public final class StoryKeeper {
             defaults.synchronize()
         }
     }
+
+    /// An opening that moves plays in full once, and is short from then on.
+    var hasSeenTitle: Bool {
+        get { defaults.bool(forKey: Self.titleKey) }
+        set { defaults.set(newValue, forKey: Self.titleKey) }
+    }
+
+    /// Makes the sample island new again, with its days and its opening.
+    public static func forgetSample() { UserDefaults.standard.removePersistentDomain(forName: sampleSuite) }
 
     public func skipToNextDay() {
         progress = Self.beginning(ofDay: progress.chapter % Self.dayCount + 1)

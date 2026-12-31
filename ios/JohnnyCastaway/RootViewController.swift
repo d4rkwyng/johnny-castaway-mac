@@ -93,6 +93,7 @@ final class RootViewController: UIViewController {
             for key in StoryKeeper.allKeys + PictureLook.allKeys + ["soundOff", "controlsHintSeen"] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
+            StoryKeeper.forgetSample()
         }
         if env["JC_DAMAGED"] != nil {
             try? FileManager.default.createDirectory(

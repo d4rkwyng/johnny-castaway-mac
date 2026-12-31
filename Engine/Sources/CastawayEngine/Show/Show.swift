@@ -42,6 +42,8 @@ public final class Show {
 
     private enum Act {
         case intro(until: Int)
+        /// An opening that moves, for files that have one.
+        case title(ScenePlayer)
         case scene(ScenePlayer, Scene, began: Int, idleSince: Int?)
         case wait(ScenePlayer, Place.Wait, canStopFrom: Int, began: Int)
         case walk([Pose], shown: Int, since: Int)
@@ -64,6 +66,7 @@ public final class Show {
     private static let blackUpdates = Timebase.updates(seconds: 0.75)
     /// The longest real scene takes about seven minutes.
     private static let longestScene = Timebase.updates(seconds: 15 * 60)
+    private static let longestTitle = Timebase.updates(seconds: 60)
     private static let longestStandstill = Timebase.updates(seconds: 90)
 
     private let files: GameFiles
@@ -94,8 +97,13 @@ public final class Show {
         self.clock = clock
         dice = Dice(seed: seed)
         if settings.showsIntro {
-            stage.replaceBackground(with: files.backdrop("INTRO.SCR"))
-            act = .intro(until: Timebase.updates(seconds: 3.6))
+            let part = settings.isIntroShort ? 2 : 1
+            if let title = player(SceneID(GameFiles.titleScene, part), origin: .zero) {
+                act = .title(title)
+            } else {
+                stage.replaceBackground(with: files.backdrop("INTRO.SCR"))
+                act = .intro(until: Timebase.updates(seconds: 3.6))
+            }
             if settings.wipes { queue = [.wipe(.circle), .black] }
         }
     }
@@ -171,6 +179,12 @@ public final class Show {
             return false
         case .intro(let until), .hold(let until), .black(let until):
             return now < until
+        case .title(var player):
+            act = nil // So that the player isn't copied.
+            player.applyRules(time: time, dice: &dice)
+            let isOver = player.isOver || now > Self.longestTitle
+            act = .title(player)
+            return !isOver
         case .wipe(let wipe, let from):
             return now < from + wipe.updates
         case .scene(var player, let scene, let began, var idleSince):
@@ -201,6 +215,10 @@ public final class Show {
             act = nil
             player.show(on: &stage, time: time, dice: &dice, sounds: &sounds)
             act = .scene(player, scene, began: began, idleSince: idleSince)
+        case .title(var player):
+            act = nil
+            player.show(on: &stage, time: time, dice: &dice, sounds: &sounds)
+            act = .title(player)
         case .wait(var player, let wait, let canStopFrom, let began):
             act = nil
             player.show(on: &stage, time: time, dice: &dice, sounds: &sounds)
