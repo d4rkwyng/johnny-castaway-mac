@@ -132,6 +132,27 @@ public enum AssetLocator {
         return true
     }
 
+    /// Whether this process has an imported copy of its own.
+    public static var hasImportedAssets: Bool { containsAssets(processAppSupportDirectory) }
+
+    /// Deletes the imported copies, the screensaver's as well as our own.
+    /// Blocking: macOS may ask for access to the screensaver's data first.
+    public static func removeImportedAssets() throws {
+        // The screensaver's first: if macOS refuses, everything stays. With
+        // only ours gone, `find` would bring the files back at the next launch.
+        try removeInstalls(at: [saverContainerDirectory, processAppSupportDirectory])
+    }
+
+    static func removeInstalls(at folders: [URL]) throws {
+        for folder in folders {
+            do {
+                try FileManager.default.removeItem(at: folder)
+            } catch let error as CocoaError where error.code == .fileNoSuchFile {
+                // Never imported there.
+            }
+        }
+    }
+
     /// Stages the asset files from `source` into a temporary sibling of
     /// `dest`, validates them with `GameFiles`, then
     /// swaps the staged directory into place atomically. On any failure

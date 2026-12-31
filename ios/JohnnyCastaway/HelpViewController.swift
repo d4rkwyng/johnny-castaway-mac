@@ -20,7 +20,8 @@ final class HelpViewController: UIViewController {
             + "compressed, so install it on an old PC first."),
         ("Then, on this device",
          "Tap Choose Files and pick the installer, the files, the folder they are in, or a zip of it. "
-            + "They are copied into this app and stay on this device."),
+            + "They are copied into this app and stay on this device. To remove them again, tap the picture, "
+            + "then ⋯ and Game Files."),
         ("If there is no sound",
          "RESOURCE.MAP and RESOURCE.001 hold none. Tap the picture, then the speaker, and choose "
             + "johnnycastaway.exe, SCRANTIC.SCR, or separate files named sound0.wav to sound24.wav."),

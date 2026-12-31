@@ -427,17 +427,16 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         if let gameFiles, let assetDir {
             start(gameFiles, in: assetDir)
         } else {
-            showSetupUI()
+            // Files that are there but don't load: say why we ask again.
+            showSetupUI(notice: locateAssets() == nil ? nil : ImportError.damagedInstallMessage)
         }
     }
 
     // MARK: First-run import
 
-    func showSetupUI() {
-        // Files that are there but don't load: say why we ask again.
-        let setup = SetupDropView(
-            frame: frameView.bounds,
-            notice: locateAssets() == nil ? nil : ImportError.damagedInstallMessage)
+    func showSetupUI(notice: String? = nil) {
+        setupView?.removeFromSuperview()
+        let setup = SetupDropView(frame: frameView.bounds, notice: notice)
         setup.autoresizingMask = [.width, .height]
         setup.onURLsDropped = { [weak self] urls in self?.importAssets(picked: urls) }
         setup.onBrowse = { [weak self] in self?.browseForAssets() }
@@ -529,10 +528,55 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             AssetLocator.requiredFiles.map { dir.appendingPathComponent($0) } + sounds)
     }
 
+    @objc func removeGameFiles() {
+        guard window.attachedSheet == nil, !isImporting else { return }
+        let alert = NSAlert()
+        alert.messageText = "Remove the game files?"
+        alert.informativeText =
+            "This deletes the copies that the app and the screensaver use. The files you "
+            + "imported them from are not touched. If you import them again, the story "
+            + "goes on where it was."
+        let remove = alert.addButton(withTitle: "Remove")
+        remove.hasDestructiveAction = true
+        remove.keyEquivalent = ""  // Return shouldn't delete anything
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self, response == .alertFirstButtonReturn else { return }
+            self.isImporting = true
+            self.setupView?.isBusy = true
+            // Off the main thread: macOS may ask about the screensaver's copy.
+            DispatchQueue.global(qos: .userInitiated).async {
+                let result = Result { try AssetLocator.removeImportedAssets() }
+                DispatchQueue.main.async { self.finishRemoval(result) }
+            }
+        }
+    }
+
+    private func finishRemoval(_ result: Result<Void, Error>) {
+        isImporting = false
+        setupView?.isBusy = false
+        if case .failure(let error) = result {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "The game files couldn't be removed"
+            alert.informativeText = error.localizedDescription
+                + "\n\nIf macOS asks whether Johnny Castaway may access data from other apps, "
+                + "choose Allow: the screensaver keeps its copy there."
+            alert.beginSheetModal(for: window)
+            return
+        }
+        runner?.stop()
+        runner = nil
+        gameFiles = nil
+        if helpOverlay != nil { toggleHelp() }
+        showSetupUI()
+    }
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(showGameFiles): return gameFiles != nil
         case #selector(browseForAssets): return !isImporting
+        case #selector(removeGameFiles): return !isImporting && AssetLocator.hasImportedAssets
         case #selector(showNextDay), #selector(showPreviousDay), #selector(promptDateOverride):
             return runner != nil && scene == nil
         case #selector(chooseLook):
@@ -814,6 +858,9 @@ func buildMainMenu() -> NSMenu {
     fileMenu.addItem(NSMenuItem(
         title: "Show Game Files in Finder",
         action: #selector(DemoAppDelegate.showGameFiles), keyEquivalent: ""))
+    fileMenu.addItem(NSMenuItem(
+        title: "Remove Game Files…",
+        action: #selector(DemoAppDelegate.removeGameFiles), keyEquivalent: ""))
     fileMenu.addItem(.separator())
     fileMenu.addItem(NSMenuItem(
         title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))

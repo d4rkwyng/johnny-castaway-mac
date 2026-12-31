@@ -66,7 +66,7 @@ public final class AssetImporter: @unchecked Sendable {
     /// Why the files are asked for again, when an earlier import no longer
     /// plays; nil when there was none.
     public var damagedInstallMessage: String? {
-        fm.fileExists(atPath: installDirectory.path) && load() == nil
+        isInstalled && load() == nil
             ? ImportError.damagedInstallMessage : nil
     }
 
@@ -75,6 +75,15 @@ public final class AssetImporter: @unchecked Sendable {
         Self.requiredFiles.filter {
             fm.fileExists(atPath: pendingDirectory.appendingPathComponent($0).path)
         }
+    }
+
+    /// Whether there is an earlier import to remove, even one that no longer plays.
+    public var isInstalled: Bool { fm.fileExists(atPath: installDirectory.path) }
+
+    /// Deletes the app's copies of the game files, the sounds included.
+    public func removeInstall() throws {
+        discardPending()
+        if isInstalled { try fm.removeItem(at: installDirectory) }
     }
 
     public func discardPending() { try? fm.removeItem(at: pendingDirectory) }

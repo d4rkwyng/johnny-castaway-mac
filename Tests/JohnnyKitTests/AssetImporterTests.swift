@@ -117,6 +117,32 @@ import Testing
         #expect(importer.damagedInstallMessage == nil)
     }
 
+    @Test func removalLeavesNothingBehind() throws {
+        #expect(!importer.isInstalled)
+        try importer.removeInstall()
+        try SyntheticGame().write(to: folder("game"), sounds: ["sound0.wav"])
+        _ = try importer.add([folder("game")])
+        // Half of a new pair, still waiting for the other half.
+        try SyntheticGame(marker: 7, padding: 100).write(to: folder("other"))
+        _ = try importer.add([folder("other/RESOURCE.MAP")])
+        #expect(importer.isInstalled && !importer.pendingFiles.isEmpty)
+
+        try importer.removeInstall()
+        #expect(!importer.isInstalled && importer.pendingFiles.isEmpty)
+        #expect(importer.load() == nil && importer.damagedInstallMessage == nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder("support").path).isEmpty)
+        // The originals stay, and can be added again.
+        #expect(isInstalled(try importer.add([folder("game")])))
+    }
+
+    @Test func aDamagedInstallCanBeRemoved() throws {
+        try SyntheticGame().write(to: folder("game"))
+        _ = try importer.add([folder("game")])
+        try Data([1]).write(to: importer.installDirectory.appendingPathComponent("RESOURCE.001"))
+        try importer.removeInstall()
+        #expect(importer.damagedInstallMessage == nil)
+    }
+
     /// Files off a CD can't be written to, and Finder can lock files. A copy
     /// that is locked as well could never be replaced or cleared away.
     @Test func lockedAndLinkedFilesBecomePlainCopies() throws {
