@@ -26,7 +26,7 @@ public final class JohnnyCastawayView: ScreenSaverView {
     /// the title picture, unless the game files have come or gone since.
     private var introPlayedForSample: Bool?
     /// On the sample island: how to add the game files.
-    private var hint: NSTextField?
+    private var hint: NSView?
     private var soundPlayer: SoundPlayer?
     private var wasStarted = false
     /// The one view that is heard. Each display has its own show, and the
@@ -242,25 +242,31 @@ public final class JohnnyCastawayView: ScreenSaverView {
         label.font = .systemFont(ofSize: 17, weight: .medium)
         label.textColor = .white
         label.alignment = .center
-        let shadow = NSShadow()
-        shadow.shadowColor = .black
-        shadow.shadowBlurRadius = 4
-        label.shadow = shadow
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
+        // The sky behind it is pale.
+        let box = NSView()
+        box.wantsLayer = true
+        box.layer?.backgroundColor = NSColor(white: 0.08, alpha: 0.88).cgColor
+        box.layer?.cornerRadius = 12
+        for view in [box, label] { view.translatesAutoresizingMaskIntoConstraints = false }
+        box.addSubview(label)
+        addSubview(box)
         NSLayoutConstraint.activate([
-            label.topAnchor.constraint(equalTo: topAnchor, constant: 40),
-            label.centerXAnchor.constraint(equalTo: centerXAnchor),
-            label.widthAnchor.constraint(lessThanOrEqualToConstant: 520),
-            label.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -40),
+            label.topAnchor.constraint(equalTo: box.topAnchor, constant: 12),
+            label.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -12),
+            label.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 18),
+            label.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -18),
+            box.topAnchor.constraint(equalTo: topAnchor, constant: 40),
+            box.centerXAnchor.constraint(equalTo: centerXAnchor),
+            box.widthAnchor.constraint(lessThanOrEqualToConstant: 560),
+            box.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -40),
         ])
-        hint = label
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self, weak label] in
-            guard let label, self?.hint === label else { return }
+        hint = box
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self, weak box] in
+            guard let box, self?.hint === box else { return }
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 1
-                label.animator().alphaValue = 0
-            } completionHandler: { label.removeFromSuperview() }
+                box.animator().alphaValue = 0
+            } completionHandler: { box.removeFromSuperview() }
         }
     }
 

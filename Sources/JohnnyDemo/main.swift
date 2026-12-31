@@ -151,24 +151,30 @@ extension NSDraggingInfo {
 
 /// Lies over the top of the picture. It is there at first, and later whenever
 /// the mouse moves.
-final class InvitationView: NSVisualEffectView {
+final class InvitationView: NSView {
     var onAdd: (() -> Void)?
+    /// Out of the way, also for VoiceOver, while the import screen covers it.
+    var isCovered = false {
+        didSet {
+            guard isCovered != oldValue else { return }
+            if isCovered { isHidden = true } else { appear(for: 4) }
+        }
+    }
     private var hideTimer: Timer?
     private var isLeaving = false
 
     init() {
         super.init(frame: .zero)
-        material = .hudWindow
-        appearance = NSAppearance(named: .vibrantDark)
-        blendingMode = .withinWindow
-        state = .active
+        // Nearly solid: the sky behind it is pale, and would shine through.
+        appearance = NSAppearance(named: .darkAqua)
         wantsLayer = true
+        layer?.backgroundColor = NSColor(white: 0.08, alpha: 0.88).cgColor
         layer?.cornerRadius = 12
 
         let text = NSTextField(wrappingLabelWithString: "The castaway comes with the original 1992 screensaver.")
         text.isSelectable = false
         text.font = .systemFont(ofSize: 13)
-        text.textColor = .labelColor
+        text.textColor = .white
         let button = NSButton(title: "Add the Original Files…", target: self, action: #selector(add(_:)))
         button.setContentCompressionResistancePriority(.required, for: .horizontal)
 
@@ -192,6 +198,7 @@ final class InvitationView: NSVisualEffectView {
     @objc private func add(_ sender: NSButton) { onAdd?() }
 
     func appear(for seconds: TimeInterval) {
+        guard !isCovered else { return }
         // A short stay doesn't cut the first, long one off.
         let end = max(Date(timeIntervalSinceNow: seconds), hideTimer?.fireDate ?? .distantPast)
         hideTimer?.invalidate()
@@ -508,7 +515,10 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     // Nil until they are imported. The sample island plays instead.
     var gameFiles: GameFiles?
     var setupView: SetupDropView? {
-        didSet { updateHidden() }
+        didSet {
+            updateHidden()
+            invitation?.isCovered = setupView != nil
+        }
     }
     var invitation: InvitationView?
     var isPlayingSample: Bool { gameFiles == nil && runner != nil }
