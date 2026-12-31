@@ -695,7 +695,10 @@ def crab_picture(step, claws=0, look=(0, 0), stalk=0, lids=0, lady=False):
         if rests:
             paint(picture, shape("line", [(hand[0], hand[1] + 5), (hand[0] - side, hand[1] + 10)]), BLACK)
         else:
-            paint(picture, shape("polygon", [(hand[0] - side, hand[1] - 3), (hand[0] - side * 3 - 2, hand[1] - 12), (hand[0] - side * 3 + 2, hand[1] - 12)]), BLACK)
+            # The gap between its pincers. One can see through it.
+            tip, wide = (hand[0] - side, hand[1] - 3), hand[0] - side * 2
+            paint(picture, shape("polygon", [tip, (wide - 4, hand[1] - 13), (wide + 4, hand[1] - 13)]) & claw, deep)
+            picture[shape("polygon", [(tip[0], tip[1] - 2), (wide - 3, hand[1] - 13), (wide + 3, hand[1] - 13)])] = 0
         paint(picture, shape("line", [(200 + side * 4, 183), (200 + side * 5, eyes + 6)], width=2), deep)
     paint(picture, blob([(181, 188), (187, 180), (200, 177), (213, 180), (219, 188), (211, 195), (200, 197), (189, 195)]),
           ramp((YY - 178) / 19 + (XX - 200) / 90, [full, full, full, deep]), BLACK)
