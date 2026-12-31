@@ -293,7 +293,10 @@ public final class JohnnyCastawayView: ScreenSaverView {
         if let assets = loadAssets() {
             screen.look = SaverSettings().look
             screen.scale = window?.backingScaleFactor
-            screen.show(assets.files.stillPicture())
+            let picture = assets.files.stillPicture()
+            // A moment later: drawn as soon as the view has its window, it was
+            // gone again on macOS 15.
+            DispatchQueue.main.async { [weak self] in self?.screen.show(picture) }
         } else {
             showMissingAssetsMessage()
         }
