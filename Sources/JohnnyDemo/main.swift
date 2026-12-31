@@ -6,7 +6,7 @@
 //  JohnnyDemo list                lists the scenes
 //  JohnnyDemo --fullscreen        starts in fullscreen
 //
-//  Press H or ? in the app for the key reference.
+//  Move the mouse over the window for the controls; H or ? shows the keys.
 //
 
 import AppKit
@@ -106,7 +106,12 @@ final class FrameView: NSView {
             if onURLsDropped == nil { unregisterDraggedTypes() } else { registerForDraggedTypes([.fileURL]) }
         }
     }
+
+    // MARK: The mouse
+
     var onMouseMoved: (() -> Void)?
+    var onMouseLeft: (() -> Void)?
+    var onClick: (() -> Void)?
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -118,6 +123,10 @@ final class FrameView: NSView {
 
     override func mouseMoved(with event: NSEvent) { onMouseMoved?() }
     override func mouseEntered(with event: NSEvent) { onMouseMoved?() }
+    override func mouseExited(with event: NSEvent) { onMouseLeft?() }
+    override func mouseDown(with event: NSEvent) { onClick?() }
+
+    // MARK: Dropping files
 
     private func setHighlighted(_ on: Bool) {
         layer?.borderColor = NSColor.controlAccentColor.cgColor
@@ -384,6 +393,7 @@ final class HelpOverlay: NSVisualEffectView {
             ("Return", "advance one picture (while paused)"),
             ("- or +", "step speed down / up (0.25×–50×)"),
             ("M", "toggle 50× max speed"),
+            ("S", "sound on / off"),
             ("D", "skip to the next story day (1–11)"),
             ("Shift-D", "go back to the previous story day"),
             ("T", "set date & time (holidays, night)"),
@@ -452,25 +462,10 @@ final class DateOverrideAccessory: NSView {
             one.action = #selector(datePicked(_:))
         }
 
-        let calendar = Calendar(identifier: .gregorian)
-        let year = calendar.component(.year, from: Date())
-        func date(month: Int, day: Int, hour: Int) -> Date? {
-            calendar.date(from: DateComponents(
-                year: year, month: month, day: day, hour: hour))
-        }
-        let tonight = calendar.date(
-            bySettingHour: 23, minute: 30, second: 0, of: Date())
-
         presets.addItem(withTitle: "Presets")
-        for (title, presetDate) in [
-            ("Halloween — Oct 31", date(month: 10, day: 31, hour: 12)),
-            ("St. Patrick's Day — Mar 17", date(month: 3, day: 17, hour: 12)),
-            ("Christmas — Dec 24", date(month: 12, day: 24, hour: 12)),
-            ("New Year's Eve — Dec 31", date(month: 12, day: 31, hour: 12)),
-            ("Night — today 11:30 pm", tonight),
-        ] {
-            presets.addItem(withTitle: title)
-            presetDates.append(presetDate)
+        for preset in PretendDate.allCases {
+            presets.addItem(withTitle: "\(preset.title) — \(preset.detail)")
+            presetDates.append(preset.date)
         }
         presets.target = self
         presets.action = #selector(presetPicked(_:))
@@ -519,7 +514,11 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     var window: NSWindow!
     var frameView: FrameView!
     var helpOverlay: HelpOverlay?
+    let controls = ControlBar()
     var runner: ShowRunner?
+    var sound: SoundPlayer?
+    var hasSounds: Bool { sound?.hasSounds ?? false }
+    var isMuted = UserDefaults.standard.bool(forKey: "soundOff")
     /// Minimized, or covered by other windows.
     var isWindowHidden = false
     var isImporting = false
@@ -528,6 +527,8 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     /// Pretend "now" is shifted by this much (T key) — previews holidays
     /// and night scenes without touching the persisted story day.
     var dateOverrideOffset: TimeInterval?
+    /// Where that came from, if not from the calendar.
+    var pretendDate: PretendDate?
 
     init(scene: SceneID?, gameFiles: GameFiles?) {
         self.scene = scene
@@ -545,8 +546,10 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             backing: .buffered, defer: false)
         window.contentView = frameView
         window.contentAspectRatio = NSSize(width: 4, height: 3)
+        window.contentMinSize = NSSize(width: 360, height: 270)  // room for the controls
         window.collectionBehavior = [.fullScreenPrimary]
         window.center()
+        setUpControls()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         updateTitle()
@@ -573,10 +576,134 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             // Files that are there but don't load: say why we ask again.
             playSample(notice: locateAssets() == nil ? nil : ImportError.damagedInstallMessage)
         }
+        showControls()  // so that everybody has seen them once
     }
 
     /// The show rests while the window is out of sight or asks for files.
-    func updateHidden() { runner?.isHidden = isWindowHidden || setupView != nil }
+    func updateHidden() {
+        runner?.isHidden = isWindowHidden || setupView != nil
+        if setupView != nil { controls.disappear(atOnce: true) } else if ControlBar.staysForAssistance { showControls() }
+    }
+
+    // MARK: Controls
+
+    private func setUpControls() {
+        controls.translatesAutoresizingMaskIntoConstraints = false
+        frameView.addSubview(controls)
+        NSLayoutConstraint.activate([
+            controls.centerXAnchor.constraint(equalTo: frameView.centerXAnchor),
+            controls.bottomAnchor.constraint(equalTo: frameView.bottomAnchor, constant: -14),
+            controls.widthAnchor.constraint(lessThanOrEqualTo: frameView.widthAnchor, constant: -16),
+        ])
+        controls.onAction = { [weak self] in self?.perform($0) }
+        controls.makeMenu = { [weak self] in self?.makeControlMenu() ?? NSMenu() }
+        controls.onAssistanceChange = { [weak self] in self?.showControls() }
+        frameView.onMouseMoved = { [weak self] in
+            self?.showControls()
+            self?.invitation?.appear(for: 4)
+        }
+        frameView.onMouseLeft = { [weak self] in self?.controls.disappear() }
+        frameView.onClick = { [weak self] in
+            if self?.helpOverlay != nil { self?.toggleHelp() }
+        }
+    }
+
+    /// Not over the import screen or the list of keys.
+    func showControls() {
+        guard runner != nil, setupView == nil, helpOverlay == nil else { return }
+        controls.appear()
+    }
+
+    private func perform(_ action: ControlBar.Action) {
+        switch action {
+        case .previousDay: changeDay(back: true)
+        case .nextDay: changeDay(back: false)
+        case .pause: togglePause()
+        case .sound: toggleSound()
+        case .speed:
+            let next = ControlBar.speeds.firstIndex(of: speed).map { $0 + 1 } ?? 0
+            // Asking for more speed also ends a pause.
+            runner?.isPaused = false
+            setSpeed(ControlBar.speeds[next % ControlBar.speeds.count])
+        }
+    }
+
+    func togglePause() {
+        runner?.isPaused.toggle()
+        updateTitle()
+        showControls()
+    }
+
+    func toggleSound() {
+        guard hasSounds else {
+            return browseForAssets(message: "The sounds are in the original screensaver: choose "
+                + "johnnycastaway.exe or SCRANTIC.SCR. The files sound0.wav to sound24.wav work too.")
+        }
+        isMuted.toggle()
+        sound?.isMuted = isMuted
+        UserDefaults.standard.set(isMuted, forKey: "soundOff")
+        updateTitle()
+        showControls()
+    }
+
+    /// What the iPhone has behind the same button, and what else has a key.
+    private func makeControlMenu() -> NSMenu {
+        func submenu(_ title: String, _ symbol: String, _ items: [NSMenuItem]) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            item.submenu = NSMenu()
+            item.submenu?.items = items
+            return item
+        }
+        var items: [NSMenuItem] = []
+        if onlyScene == nil {
+            if !isPlayingSample {
+                items.append(ActionItem("Start Story Over", symbol: "arrow.counterclockwise") { [weak self] in
+                    self?.story.restart()
+                    self?.restart()
+                })
+            }
+            let today = ActionItem("Today", isOn: dateOverrideOffset == nil) { [weak self] in self?.pretend(nil) }
+            let dates = PretendDate.allCases.map { date in
+                ActionItem(date.title, isOn: pretendDate == date) { [weak self] in self?.pretend(date) }
+            }
+            let choose = ActionItem(
+                "Choose a Date…", key: "t", isOn: dateOverrideOffset != nil && pretendDate == nil
+            ) { [weak self] in self?.promptDateOverride() }
+            items += [submenu("Pretend It's…", "calendar", [today] + dates + [.separator(), choose]), .separator()]
+        }
+        items.append(submenu("Look", "paintpalette", PictureLook.available.map { look in
+            let item = ActionItem(look.title, isOn: look == frameView.screen.look) { [weak self] in self?.setLook(look) }
+            item.toolTip = look.summary
+            return item
+        }))
+        let isFull = window.styleMask.contains(.fullScreen)
+        items += [
+            ActionItem(
+                isFull ? "Exit Full Screen" : "Enter Full Screen",
+                symbol: isFull ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", key: "f"
+            ) { [weak self] in self?.window.toggleFullScreen(nil) },
+            .separator(),
+            isPlayingSample
+                ? ActionItem("Add the Original Files…", symbol: "folder") { [weak self] in self?.showSetupUI() }
+                : ActionItem("Import Game Files…", symbol: "folder") { [weak self] in self?.browseForAssets() },
+            ActionItem("Keyboard Shortcuts", symbol: "keyboard", key: "h") { [weak self] in self?.toggleHelp() },
+        ]
+        let menu = NSMenu()
+        menu.items = items
+        return menu
+    }
+
+    private func pretend(_ date: PretendDate?) {
+        pretendDate = date
+        setDateOffset(date?.date?.timeIntervalSinceNow)
+    }
+
+    private func setDateOffset(_ offset: TimeInterval?) {
+        dateOverrideOffset = offset
+        runner?.dateOffset = offset
+        restart()
+    }
 
     // MARK: Without game files
 
@@ -597,7 +724,6 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         ])
         self.invitation = invitation
         invitation.appear(for: 15)
-        frameView.onMouseMoved = { [weak invitation] in invitation?.appear(for: 4) }
         frameView.onURLsDropped = { [weak self] urls in self?.importAssets(picked: urls) }
         if notice != nil { showSetupUI(notice: notice) }
     }
@@ -605,7 +731,6 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     private func leaveSample() {
         invitation?.removeFromSuperview()
         invitation = nil
-        frameView.onMouseMoved = nil
         frameView.onURLsDropped = nil
     }
 
@@ -667,12 +792,17 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     }
 
     @objc func browseForAssets() {
+        browseForAssets(message:
+            "Choose johnnycastaway.exe, or the folder or zip with RESOURCE.MAP and RESOURCE.001")
+    }
+
+    func browseForAssets(message: String) {
         guard window.attachedSheet == nil, !isImporting else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = true
-        panel.message = "Choose johnnycastaway.exe, or the folder or zip with RESOURCE.MAP and RESOURCE.001"
+        panel.message = message
         panel.prompt = "Import"
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .OK else { return }
@@ -690,7 +820,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             alert.messageText = "Johnny is ready"
             alert.informativeText =
                 "The screensaver is set up too. To use it, choose Johnny Castaway in "
-                + "\(AppLinks.screenSaverPlace).\n\nPress H in this window to see the keys."
+                + "\(AppLinks.screenSaverPlace).\n\nMove the mouse over this window for the controls."
         } else {
             alert.messageText = "The screensaver still needs the files"
             alert.informativeText =
@@ -769,6 +899,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             return gameFiles != nil && scene == nil
         case #selector(promptDateOverride):
             return runner != nil && setupView == nil && onlyScene == nil
+        case #selector(toggleHelp): return runner != nil && setupView == nil
         case #selector(chooseLook):
             item.state = item.representedObject as? String == frameView.screen.look.rawValue ? .on : .off
             return true
@@ -809,6 +940,13 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             title += " (\(label)×)"
         }
         window.title = title
+
+        controls.update(ControlBar.State(
+            day: onlyScene == nil && !isPlayingSample ? runner.storyDay : nil,
+            pretendDate: dateOverrideOffset.map {
+                Self.overrideFormatter.string(from: Date().addingTimeInterval($0))
+            },
+            isPaused: runner.isPaused, speed: speed, sound: !hasSounds ? .missing : isMuted ? .off : .on))
     }
 
     func handleKey(_ event: NSEvent) -> NSEvent? {
@@ -840,8 +978,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             toggleHelp()
             return nil
         case " ":
-            runner.isPaused.toggle()
-            updateTitle()
+            togglePause()
             return nil
         case "\r":
             if runner.isPaused { runner.step() }
@@ -854,6 +991,9 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             return nil
         case "+", "=":
             stepSpeed(by: 1)
+            return nil
+        case "s":
+            toggleSound()
             return nil
         case "d":
             changeDay(back: event.modifierFlags.contains(.shift))
@@ -879,6 +1019,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         speed = newSpeed
         runner?.speed = newSpeed
         updateTitle()
+        showControls()
     }
 
     @objc func chooseLook(_ item: NSMenuItem) {
@@ -902,12 +1043,14 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         setSpeed(steps[next])
     }
 
-    func toggleHelp() {
+    @objc func toggleHelp() {
         if let overlay = helpOverlay {
             overlay.removeFromSuperview()
             helpOverlay = nil
+            showControls()
             return
         }
+        controls.disappear(atOnce: true)
         let overlay = HelpOverlay(hasStory: !isPlayingSample)
         overlay.translatesAutoresizingMaskIntoConstraints = false
         frameView.addSubview(overlay)
@@ -926,6 +1069,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
 
         if back { story.goBackADay() } else { story.skipToNextDay() }
         restart()
+        showControls()
     }
 
     @objc func showNextDay() { changeDay(back: false) }
@@ -950,20 +1094,22 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
 
         switch alert.runModal() {
         case .alertFirstButtonReturn:
-            dateOverrideOffset = accessory.picker.dateValue.timeIntervalSinceNow
+            pretendDate = nil
+            setDateOffset(accessory.picker.dateValue.timeIntervalSinceNow)
         case .alertSecondButtonReturn:
-            dateOverrideOffset = nil
+            pretend(nil)
         default:
             return
         }
-        runner?.dateOffset = dateOverrideOffset
-        restart()
     }
 
     func start(_ files: GameFiles, in folder: URL, isSample: Bool = false) {
         runner?.stop()
+        let sound = SoundPlayer(folder: folder)
+        sound.isMuted = isMuted
+        self.sound = sound
         let runner = ShowRunner(
-            files: files, sound: SoundPlayer(folder: folder), story: isSample ? .forSample() : story,
+            files: files, sound: sound, story: isSample ? .forSample() : story,
             scene: isSample ? nil : scene
         ) { [weak self] picture in
             self?.frameView.screen.show(picture)
@@ -1090,6 +1236,9 @@ func buildMainMenu() -> NSMenu {
     main.addItem(helpItem)
     let helpMenu = NSMenu(title: "Help")
     helpItem.submenu = helpMenu
+    helpMenu.addItem(NSMenuItem(
+        title: "Keyboard Shortcuts",
+        action: #selector(DemoAppDelegate.toggleHelp), keyEquivalent: ""))
     helpMenu.addItem(NSMenuItem(
         title: "Johnny Castaway on GitHub",
         action: #selector(DemoAppDelegate.openRepo), keyEquivalent: ""))
