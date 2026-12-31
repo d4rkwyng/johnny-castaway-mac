@@ -11,6 +11,10 @@ public final class JohnnyView: UIView {
     private var story = StoryKeeper(defaults: .standard)
     private var runner: ShowRunner?
     private var sound: SoundPlayer?
+    /// What plays once the castaway has arrived.
+    private var awaited: InstalledAssets?
+    /// Called when the arrival is over and the show begins.
+    public var onArrivalEnd: (() -> Void)?
     private lazy var screen = PictureScreen(host: layer)
 
     public override init(frame: CGRect) {
@@ -35,7 +39,36 @@ public final class JohnnyView: UIView {
 
     @objc private func redraw() { screen.redraw() }
 
+    /// Whether the scene from `startArrival` is on.
+    public var isArriving: Bool { awaited != nil }
+
+    /// Shows how the castaway comes to the crab's island, once, and goes on
+    /// with the show.
+    public func startArrival(on island: InstalledAssets, then assets: InstalledAssets) {
+        runner?.stop()
+        awaited = assets
+        story = StoryKeeper(defaults: .standard)
+        sound = SoundPlayer(folder: island.directory)
+        sound?.isMuted = isMuted
+        let runner = ShowRunner(files: island.files, sound: sound, story: .forSample(), scene: .arrival) { [weak self] picture in
+            self?.screen.show(picture)
+        }
+        runner.onEnd = { [weak self] in self?.endArrival() }
+        runner.isPaused = isPaused
+        runner.speed = speed
+        self.runner = runner
+        runner.restart()
+    }
+
+    /// Goes on with the show, if the arrival is on.
+    public func endArrival() {
+        guard let assets = awaited else { return }
+        start(assets)
+        onArrivalEnd?()
+    }
+
     public func start(_ assets: InstalledAssets) {
+        awaited = nil
         runner?.stop()
         story = assets.isSample ? .forSample() : StoryKeeper(defaults: .standard)
         sound = SoundPlayer(folder: assets.directory)
@@ -80,6 +113,7 @@ public final class JohnnyView: UIView {
     public var dateOffset: TimeInterval? {
         didSet {
             guard dateOffset != oldValue else { return }
+            endArrival()
             runner?.dateOffset = dateOffset
             runner?.restart()
         }
@@ -90,16 +124,19 @@ public final class JohnnyView: UIView {
 
     public func skipToNextDay() {
         story.skipToNextDay()
+        endArrival()
         runner?.restart()
     }
 
     public func goBackADay() {
         story.goBackADay()
+        endArrival()
         runner?.restart()
     }
 
     public func restartStory() {
         story.restart()
+        endArrival()
         runner?.restart()
     }
 }

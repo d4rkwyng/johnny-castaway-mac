@@ -18,6 +18,10 @@ public struct SceneID: Hashable, Codable, Sendable, CustomStringConvertible {
     }
 
     public var description: String { "\(file) \(part)" }
+    /// How the castaway gets to the island, for files that have such a scene. The
+    /// original's don't, so it only plays when it's asked for.
+    public static let arrival = SceneID("ARRIVAL", 1)
+
     var fileName: String { file + ".ADS" }
 }
 
@@ -139,5 +143,7 @@ enum SceneCatalog {
 
     private static let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
 
-    static func scene(_ id: SceneID) -> Scene? { byID[id] }
+    private static let arrival = Scene("ARRIVAL", 1, "Somebody comes ashore", from: .d, shift: 0...0, [.closes, .touchesWater, .undecorated])
+
+    static func scene(_ id: SceneID) -> Scene? { id == .arrival ? arrival : byID[id] }
 }
