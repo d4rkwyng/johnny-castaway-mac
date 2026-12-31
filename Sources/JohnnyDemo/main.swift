@@ -512,7 +512,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     var setupView: SetupDropView? {
         didSet {
             updateHidden()
-            invitation?.isCovered = setupView != nil
+            coverInvitation()
         }
     }
     var invitation: InvitationView?
@@ -523,7 +523,9 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     let story = StoryKeeper(defaults: .standard)
     var window: NSWindow!
     var frameView: FrameView!
-    var helpOverlay: HelpOverlay?
+    var helpOverlay: HelpOverlay? {
+        didSet { coverInvitation() }
+    }
     let controls = ControlBar()
     var runner: ShowRunner?
     var sound: SoundPlayer?
@@ -594,6 +596,8 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         runner?.isHidden = isWindowHidden || setupView != nil
         if setupView != nil { controls.disappear(atOnce: true) } else if ControlBar.staysForAssistance { showControls() }
     }
+
+    private func coverInvitation() { invitation?.isCovered = setupView != nil || helpOverlay != nil }
 
     // MARK: Controls
 
