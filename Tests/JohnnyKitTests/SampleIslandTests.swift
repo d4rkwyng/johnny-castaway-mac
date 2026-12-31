@@ -54,6 +54,35 @@ final class SampleIslandTests: XCTestCase {
         return hasMoved ? nil : "\(scene) stands still"
     }
 
+    /// The crab writes the name once. After that it's there already.
+    func testTitlePlaysInFullOnlyOnce() throws {
+        let files = try SampleIsland.load(from: folder).files
+        XCTAssertTrue(files.hasMovingTitle)
+        func seconds(short: Bool) -> Double {
+            var settings = ShowSettings()
+            settings.isIntroShort = short
+            let show = Show(files: files, seed: 1, settings: settings)
+            var updates = 0
+            while show.sessionScenes.isEmpty, updates < 2000 {
+                show.step()
+                updates += 1
+            }
+            return Double(updates) * 0.055
+        }
+        XCTAssertEqual(seconds(short: false), 20, accuracy: 2)
+        XCTAssertEqual(seconds(short: true), 6, accuracy: 1.5)
+
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "SampleTitleTests"))
+        defaults.removePersistentDomain(forName: "SampleTitleTests")
+        defer { defaults.removePersistentDomain(forName: "SampleTitleTests") }
+        let story = StoryKeeper(defaults: defaults)
+        let runner = ShowRunner(files: files, sound: nil, story: story) { _ in }
+        XCTAssertFalse(story.hasSeenTitle)
+        runner.restart()
+        XCTAssertTrue(story.hasSeenTitle)
+        runner.stop()
+    }
+
     /// The real story must not move on while only the sample plays.
     func testKeepsItsOwnStory() throws {
         XCTAssertNotEqual(StoryKeeper.sampleSuite, Bundle.main.bundleIdentifier)

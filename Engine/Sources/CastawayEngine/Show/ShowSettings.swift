@@ -50,6 +50,8 @@ public struct ShowSettings: Codable, Equatable, Sendable {
     public var tide: Tide?
     public var decoration = Decoration.byCalendar
     public var showsIntro = true
+    /// Plays the short form of an opening that moves. The original's doesn't.
+    public var isIntroShort = false
     /// Wipe to black between sessions, as the original does, instead of cutting.
     public var wipes = true
     /// Starts a new day of the story with its chapter, instead of leaving to

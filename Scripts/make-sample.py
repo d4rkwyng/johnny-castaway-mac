@@ -185,117 +185,6 @@ def night():
     return picture
 
 
-# --- The title -----------------------------------------------------------------------------------
-
-def bend(points, steps=14):
-    """A smooth line through all the points."""
-    path = [np.array(p, float) for p in points]
-    path = [2 * path[0] - path[1]] + path + [2 * path[-1] - path[-2]]
-    line = []
-    for index in range(1, len(path) - 2):
-        a, b, c, d = path[index - 1:index + 3]
-        for t in np.linspace(0, 1, steps, endpoint=False):
-            line.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
-    return line + [path[-2]]
-
-
-# Width, strokes (points in a box from 0 to 1, weight) and feet (x, y, length) of each letter.
-LETTERS = {
-    "C": (0.80, [(bend([(0.93, 0.26), (0.74, 0.10), (0.48, 0.07), (0.22, 0.22), (0.12, 0.5), (0.22, 0.78), (0.48, 0.93),
-                        (0.76, 0.90), (0.95, 0.72)]), 1)], []),
-    "A": (0.92, [([(0.52, -0.1), (0.10, 1.1)], 0.8), ([(0.46, -0.1), (0.90, 1.1)], 1.15), ([(0.25, 0.66), (0.75, 0.66)], 0.7)],
-          [(0.02, 0.97, 0.30), (0.70, 0.97, 0.30)]),
-    "S": (0.72, [(bend([(0.88, 0.24), (0.66, 0.08), (0.38, 0.08), (0.17, 0.24), (0.28, 0.42), (0.56, 0.52), (0.82, 0.66),
-                        (0.76, 0.86), (0.5, 0.94), (0.26, 0.91), (0.09, 0.74)]), 1)], []),
-    "T": (0.80, [([(-0.02, 0.09), (1.02, 0.09)], 0.95), ([(0.5, 0.05), (0.5, 1.1)], 1.1)], [(0.33, 0.97, 0.34)]),
-    "W": (1.18, [([(0.06, -0.1), (0.30, 1.1)], 1.1), ([(0.29, 1.05), (0.51, 0.15)], 0.75), ([(0.49, 0.15), (0.71, 1.05)], 1.1),
-                 ([(0.70, 1.1), (0.95, -0.1)], 0.75)], [(-0.04, 0.03, 0.28), (0.80, 0.03, 0.26)]),
-    "Y": (0.86, [([(0.04, -0.1), (0.52, 0.58)], 1.1), ([(0.97, -0.1), (0.50, 0.58)], 0.8), ([(0.51, 0.5), (0.51, 1.1)], 1.05)],
-          [(-0.04, 0.03, 0.32), (0.74, 0.03, 0.28), (0.35, 0.97, 0.32)]),
-}
-
-
-def letter(name, x, y, width, height, pen):
-    """One letter, drawn four times as large and then made smaller for even edges."""
-    big = Image.new("L", (W * 4, H * 4))
-    draw = ImageDraw.Draw(big)
-
-    def spot(across, down):
-        return (x + across * width) * 4, (y + down * height) * 4
-
-    _, strokes, feet = LETTERS[name]
-    for points, weight in strokes:
-        line, thick = [spot(*p) for p in points], pen * weight * 4
-        draw.line(line, fill=1, width=int(thick), joint="curve")
-        for px, py in line[2:-2]:
-            draw.ellipse((px - thick / 2, py - thick / 2, px + thick / 2, py + thick / 2), fill=1)
-    for across, down, length in feet:
-        half = pen * 0.275 / height
-        draw.rectangle(spot(across, down - half) + spot(across + length, down + half), fill=1)
-    mask = np.array(big).reshape(H, 4, W, 4).mean((1, 3)) > 0.45
-    return mask & (YY >= y) & (YY < y + height)
-
-
-def moved(mask, right, down):
-    return np.roll(mask, (down, right), (0, 1))
-
-
-def intro():
-    """The title over the island, dark against the setting sun."""
-    picture = layer()
-    sea = 330
-    height = YY / sea
-    picture[:] = ramp(np.clip(height * (1 + (rough(3, 200, 14) - 0.5) * 0.22), 0, 1) ** 1.15, [NAVY, NAVY, PINK, ROSE, YELLOW])
-    dice = random.Random(4)
-    for _ in range(40):
-        x, y = dice.randrange(W), dice.randrange(60)
-        picture[y, x] = dice.choice([WHITE, SILVER])
-    reach = np.where(YY < sea, np.hypot(XX - 320, YY - sea + 16), W)
-    for size, color in ((112, mix(YELLOW, ROSE)), (104, YELLOW), (84, mix(YELLOW, WHITE)), (62, WHITE)):
-        paint(picture, reach < size, color)
-    for number, (y, thick) in enumerate([(262, 5), (286, 4), (306, 3)]):
-        wave = 6 * (rough(31 + number, 80, 30)[40] - 0.5)
-        thin = np.clip(1.25 - np.abs(XX - 270 - number * 50) / 170, 0, 1)
-        paint(picture, np.abs(YY - y - wave) < thick * thin, mix(ROSE, PINK))
-
-    water = YY >= sea
-    paint(picture, water, ramp((YY - sea) / 150, [PINK, NAVY, NAVY, BLACK]))
-    y = sea + 1
-    while y < H:
-        near = (y - sea) / (H - sea)
-        for _ in range(7):
-            wide, tall = 6 + dice.random() * (10 + 50 * near), 1 + 4 * near
-            x = 320 + dice.gauss(0, 46 + 34 * near)
-            glint = shape("polygon", [(x - wide, y), (x, y - tall), (x + wide, y), (x, y + tall * 0.7)])
-            paint(picture, glint & water, dice.choice([YELLOW, YELLOW, ROSE, WHITE if near < 0.4 else ROSE]))
-        y += 3 + int(near * 8)
-
-    island = layer()
-    for part in (sand(), trunk(), crown()):
-        paint(island, part > 0, part)
-    island = moved(island, -150, 34)
-    island[366:] = 0
-    dark = island > 0
-    paint(picture, dark, BLACK)
-    paint(picture, dark & ~moved(dark, 0, 1), mix(ROSE, RED))
-    paint(picture, dark & (island == LIME), mix(BLACK, GREEN))
-    for number in range(6):
-        line = (np.abs(YY - 364 - number * 7) < 1.6) & (np.abs(XX - 292 - 8 * math.sin(number * 2)) < 150 - number * 18)
-        paint(picture, line & (rough(70 + number, 50, 20) > 0.4), BLACK)
-
-    text, name, x, gap = np.zeros((H, W), bool), "CASTAWAY", 34, 7
-    size = (606 - x - gap * (len(name) - 1)) / sum(LETTERS[c][0] for c in name)
-    for c in name:
-        width = LETTERS[c][0] * size
-        text |= letter(c, x, 40 + 16 * ((x + width / 2 - 320) / 286) ** 2, width, 92, 21)
-        x += width + gap
-    side = np.any([moved(text, round(step * 0.35), step) for step in range(10)], 0)
-    paint(picture, side, mix(RED, BLACK), BLACK)
-    paint(picture, text, ramp((YY - 40 - 16 * ((XX - 320) / 286) ** 2) / 92, [WHITE, YELLOW, YELLOW, ROSE, RED]), BLACK)
-    paint(picture, text & ~moved(text, 1, 1), WHITE)
-    return picture
-
-
 # --- Clouds --------------------------------------------------------------------------------------
 
 def cloud(width, height, seed, tail):
@@ -664,8 +553,8 @@ def gull_standing(pose):
     return add(picture, 200, 200)
 
 
-def crab_picture(step, claws=0):
-    """claws: 0 low, 1 one up, 2 the other up, 3 both."""
+def crab_picture(step, claws=0, look=(0, 0)):
+    """claws: 0 low, 1 one up, 2 the other up, 3 both. look: where its eyes are turned."""
     picture = layer()
     for side in (-1, 1):
         for leg in range(3):
@@ -689,7 +578,8 @@ def crab_picture(step, claws=0):
         picture[y:y + 2, x:x + 2] = RED
     for side in (-1, 1):
         paint(picture, shape("ellipse", (200 + side * 5 - 3, 168, 200 + side * 5 + 3, 175)), WHITE, BLACK)
-        picture[171:173, 200 + side * 5:202 + side * 5] = BLACK
+        x, y = 200 + side * 5 + look[0], 171 + look[1]
+        picture[y:y + 2, x:x + 2] = BLACK
     return picture
 
 
@@ -893,7 +783,7 @@ def glow(size):
 # --- What they do --------------------------------------------------------------------------------
 
 # Sounds, by the engine's numbers.
-SPLASH, CRY, THUD, SPOUT, CHIME = 1, 2, 3, 4, 25
+SPLASH, CRY, THUD, SPOUT, SCRATCH, CLICK, WASH, CHIME = 1, 2, 3, 4, 5, 6, 7, 25
 
 
 class Event:
@@ -1298,13 +1188,13 @@ def reel(sections):
     return piece("PAG", words(count)) + piece("TT3", packed(script)) + group("TTI", piece("TAG", words(0)))
 
 
-def scene(parts):
+def scene(parts, reel_name="THINGS.TTM"):
     """Each part plays one section once and ends."""
     script = b""
     for part, section in parts.items():
         script += words(part, 0x1330, 1, section, 0x2005, 1, section, 1, 0, 0x1510)
         script += words(0x1350, 1, section, 0xF010, 0xFFFF, 0x1510, 0xFFFF)
-    return group("ADS", piece("RES", words(1, 1) + b"THINGS.TTM\0"), piece("SCR", packed(script)), piece("TAG", words(0)))
+    return group("ADS", piece("RES", words(1, 1) + reel_name.encode() + b"\0"), piece("SCR", packed(script)), piece("TAG", words(0)))
 
 
 # What the engine calls each scene, and what happens in it here.
@@ -1349,6 +1239,245 @@ def cast(names):
     return chosen
 
 
+# --- The title -----------------------------------------------------------------------------------
+
+def bend(points, steps=14):
+    """A smooth line through all the points."""
+    path = [np.array(p, float) for p in points]
+    path = [2 * path[0] - path[1]] + path + [2 * path[-1] - path[-2]]
+    line = []
+    for index in range(1, len(path) - 2):
+        a, b, c, d = path[index - 1:index + 3]
+        for t in np.linspace(0, 1, steps, endpoint=False):
+            line.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return line + [path[-2]]
+
+
+# The width of each letter, and how a claw goes along it in a box from 0 to 1.
+LETTERS = {
+    "C": (0.80, [bend([(0.93, 0.24), (0.74, 0.06), (0.48, 0.02), (0.20, 0.18), (0.08, 0.5), (0.20, 0.82), (0.48, 0.98),
+                       (0.76, 0.94), (0.96, 0.74)])]),
+    "A": (0.84, [[(0.02, 1), (0.48, 0), (0.97, 1)], [(0.24, 0.66), (0.80, 0.63)]]),
+    "S": (0.70, [bend([(0.90, 0.18), (0.66, 0.02), (0.36, 0.03), (0.13, 0.20), (0.26, 0.42), (0.56, 0.52), (0.86, 0.68),
+                       (0.78, 0.90), (0.5, 0.98), (0.24, 0.95), (0.05, 0.78)])]),
+    "T": (0.80, [[(0, 0.03), (1, 0)], [(0.5, 0.03), (0.52, 1)]]),
+    "W": (1.05, [[(0, 0), (0.26, 1), (0.50, 0.28), (0.74, 1), (1, 0)]]),
+    "Y": (0.82, [[(0.02, 0), (0.5, 0.5)], [(0.98, 0), (0.5, 0.5), (0.48, 1)]]),
+}
+
+
+def strokes_of(name, left=50, right=590, top=84, tall=128, gap=24):
+    """For each letter its strokes, each a row of points 1.5 dots apart."""
+    size = (right - left - gap * (len(name) - 1)) / sum(LETTERS[c][0] for c in name)
+    word = []
+    for index, c in enumerate(name):
+        wide, y = LETTERS[c][0] * size, top + [4, -6, 5, -3, 6, -4, 3, -5][index % 8]
+        letter = []
+        for line in LETTERS[c][1]:
+            line = [np.array((left + across * wide, y + down * tall)) for across, down in line]
+            points = [line[0]]
+            for a, b in zip(line, line[1:]):
+                count = max(1, int(np.hypot(*(b - a)) / 1.5))
+                points += [a + (b - a) * i / count for i in range(1, count + 1)]
+            letter.append(points)
+        word.append(letter)
+        left += wide + gap
+    return word
+
+
+def beach():
+    """The sand from above, wet where the tide comes, and the bottle on it."""
+    tone_ = rough(100, 150, 40)
+    picture = np.where((tone_ > 0.4) & (tone_ < 0.6), mix(WHITE, YELLOW), mix(SILVER, YELLOW)).astype(np.uint8)
+    picture[tone_ >= 0.62] = YELLOW
+    dice = random.Random(8)
+    for _ in range(420):
+        x, y = dice.randrange(W - 2), dice.randrange(330)
+        picture[y, x:x + dice.choice([1, 2])] = dice.choice([BROWN, BROWN, WHITE, GRAY])
+    paint(picture, YY > shoreline() - 20, mix(BROWN, YELLOW))
+    paint(picture, YY > shoreline() - 6, mix(BROWN, GRAY))
+    flask = SPRITES[bottle(0)]
+    place = picture[298:298 + flask.shape[0], 94:94 + flask.shape[1]]
+    place[flask > 0] = flask[flask > 0]
+    return picture
+
+
+def shoreline():
+    return 358 + 34 * np.sin(XX / 118 + 0.6) + (rough(103, 70, 40)[10] - 0.5) * 46
+
+
+def tide(share):
+    """The edge of the sea, from 0, all the way up the beach, to 1."""
+    picture = layer()
+    rise = (share * 2 - 1) * 18
+    edge = shoreline() + 20 + rise + 5 * np.sin(XX / 47 + rise / 9)
+    drift = int(rise * 0.6)
+    for depth, color in ((0, WHITE), (6, mix(CYAN, WHITE)), (15, CYAN)):
+        paint(picture, YY > edge + depth, color)
+    paint(picture, (YY > edge + 9) & (np.roll(rough(104, 46, 14), drift, 0) > 0.6), WHITE)
+    paint(picture, YY > edge + 42, mix(CYAN, BLUE))
+    paint(picture, (YY > edge + 42) & (YY < edge + 47), mix(WHITE, CYAN))
+    paint(picture, (YY > edge + 50) & (np.roll(rough(105, 70, 12), drift, 0) > 0.6), mix(CYAN, WHITE))
+    paint(picture, YY > edge + 86, BLUE)
+    return picture
+
+
+def scratched(sand_, groove):
+    """The sand with a groove in it, and what came out of it heaped up beside."""
+    picture = sand_.copy()
+    heap = groove
+    for _ in range(4):
+        heap = heap | moved(heap, 1, 0) | moved(heap, -1, 0) | moved(heap, 0, 1) | moved(heap, 0, -1)
+    heap &= rough(102, 12, 10) > 0.36
+    paint(picture, moved(heap, 3, 4), mix(BROWN, YELLOW))
+    paint(picture, heap, mix(WHITE, YELLOW))
+    paint(picture, heap & ~moved(heap, 2, 2), WHITE)
+    paint(picture, groove, mix(BROWN, BLACK))
+    paint(picture, groove & ~moved(groove, 3, 4), BLACK)
+    paint(picture, groove & ~moved(groove, -2, -2), BROWN)
+    return picture
+
+
+def moved(mask, right, down):
+    return np.roll(mask, (down, right), (0, 1))
+
+
+def crab_scratching(step, lift):
+    """One claw is down in the sand. Its tip is 34 to the left of the middle and 6 below the feet."""
+    picture = crab_picture(step, 0, (-1, 2))
+    picture[(XX < 186) & (YY < 183)] = 0
+    hand = (169 + lift * 0.5, 192 - lift)
+    paint(picture, shape("line", [(188, 187), (176, 181 - lift), hand], width=3, joint="curve"), RED, BLACK)
+    claw = blob([(hand[0] - 6, hand[1]), (hand[0] - 6, hand[1] + 6), (166 + lift * 0.5, 206 - lift), (hand[0] + 5, hand[1] + 7),
+                 (hand[0] + 6, hand[1]), (hand[0], hand[1] - 3)])
+    paint(picture, claw, ramp((XX - hand[0] + YY - hand[1] + 8) / 20, [YELLOW, ROSE, ROSE, RED]), BLACK)
+    paint(picture, shape("line", [(hand[0] - 1, hand[1] + 4), (166 + lift * 0.5, 205 - lift)], width=2), BLACK)
+    return picture
+
+
+def flying_sand(seed):
+    picture, dice = layer(), random.Random(seed)
+    for _ in range(9):
+        x, y = 200 + dice.gauss(-4, 9), 200 - abs(dice.gauss(0, 9))
+        paint(picture, shape("rectangle", (x, y, x + 1, y + 1)), dice.choice([YELLOW, WHITE, BROWN]))
+    return picture
+
+
+class Title:
+    """A crab writes the name in the sand. What it has written stays there.
+
+    Each frame has the pieces that stay, the sprites in front of them and perhaps a sound.
+    """
+
+    TIP = np.array((34, -6))  # From the tip of the claw to where the crab stands.
+    TIDES, TURN = 14, 50      # Stages of the tide, and frames from one wave to the next.
+
+    def __init__(self):
+        self.sprites, self.anchors, self.frames = [np.zeros((1, 1), np.uint8)], [(0, 0)], []
+        self.tides = [self.add(tide(stage / (self.TIDES - 1)), 0, 0) for stage in range(self.TIDES)]
+        self.at = np.array((-40.0, 236.0))
+        self.clean = self.sand = beach()
+
+    def add(self, picture, x=200, y=199):
+        rows, columns = np.nonzero(picture)
+        self.sprites.append(trim(picture))
+        self.anchors.append((x - columns.min(), y - rows.min()))
+        return len(self.sprites) - 1
+
+    def put(self, number, x, y):
+        left, top = self.anchors[number]
+        return number, round(x - left), round(y - top), False
+
+    def show(self, number, sound=None, stays=(), dust=None):
+        wave_ = math.sin(len(self.frames) * 2 * math.pi / self.TURN)
+        shown = [self.put(self.tides[round((wave_ + 1) / 2 * (self.TIDES - 1))], 0, 0)]
+        shown += [self.put(dust, *(self.at - self.TIP))] if dust else []
+        self.frames.append((list(stays), shown + [self.put(number, *self.at)], sound))
+
+    def wait(self, count, pictures, pace=4, sound=None):
+        for index in range(count):
+            self.show(pictures[index // pace % len(pictures)], sound if index % (pace * 2) == 0 else None)
+
+    def go(self, to, speed):
+        start, to = self.at, np.array(to, float)
+        steps = self.steps[-1 if to[0] < start[0] else 1]
+        count = max(1, round(np.hypot(*(to - start)) / speed))
+        for index in range(1, count + 1):
+            self.at = start + (to - start) * index / count
+            self.show(steps[index % 2])
+
+    def write(self, points, groove, speed=29):
+        wobble = (rough(101, 9, 9) - 0.5) * 7
+        for index in range(0, len(points), speed):
+            part = points[index:index + speed]
+            for x, y in part:
+                box = np.s_[max(0, int(y) - 13):int(y) + 14, max(0, int(x) - 13):int(x) + 14]
+                groove[box] |= np.hypot(XX[box] - x, YY[box] - y) < 7.5 + wobble[box]
+            before, self.sand = self.sand, scratched(self.clean, groove)
+            changed = np.where(self.sand != before, self.sand, 0)
+            stays = [self.put(self.add(changed, 0, 0), 0, 0)] if changed.any() else []
+            self.at = part[-1] + self.TIP
+            number = len(self.frames)
+            self.show(self.writing[number % 2][number // 2 % 2], SCRATCH if number % 3 == 0 else None, stays, self.dust[number % 4])
+
+    def play(self):
+        self.steps = {side: [self.add(crab_picture(step, 0, (side, 0))) for step in (0, 1)] for side in (-1, 1)}
+        self.writing = [[self.add(crab_scratching(step, lift)) for lift in (0, 3)] for step in (0, 1)]
+        self.dust = [self.add(flying_sand(seed), 200, 199) for seed in range(4)]
+        rest, cheer = self.add(crab_picture(0)), self.add(crab_picture(0, 3))
+        wipe = [self.add(crab_picture(0, 2, (-1, 0))), self.add(crab_picture(0, 2))]
+        proud = self.add(crab_picture(0, 0, (0, -2)))
+        waves = [self.add(crab_picture(0, claws)) for claws in (1, 2)]
+
+        word = strokes_of("CASTAWAY")
+        groove = np.zeros((H, W), bool)
+        self.wait(7, [rest], sound=WASH)
+        self.go(word[0][0][0] + self.TIP, 20)
+        self.wait(5, [rest])
+        for number, letter in enumerate(word):
+            for points in letter:
+                self.go(points[0] + self.TIP, 38)
+                self.write(points, groove)
+            if number == 3:  # Hard work. It needs a break.
+                self.wait(4, [rest])
+                self.wait(10, wipe, 3)
+        self.go((560, 300), 20)
+        self.go((338, 312), 20)
+        written = len(self.frames)
+        self.wait(6, [proud])
+        self.wait(24, waves, 4, CLICK)
+        self.wait(4, [rest])
+        self.wait(12, [cheer], sound=None)
+        long = self.frames
+        # From the second time on the name is already there.
+        self.frames = []
+        self.wait(6, [rest], sound=WASH)
+        self.wait(24, waves, 4, CLICK)
+        self.wait(4, [rest])
+        self.wait(12, [cheer])
+        print(f"title: {len(long) * 0.11:.1f} s, written after {written * 0.11:.1f} s, then {len(self.frames) * 0.11:.1f} s")
+        return {1: ("BEACH.SCR", long), 2: ("INTRO.SCR", self.frames)}
+
+    def reel(self, sections):
+        script, count = b"", 0
+        for number, (backdrop_, frames) in sections.items():
+            for index, (stays, sprites, sound) in enumerate(frames):
+                if index == 0:
+                    script += words(0x1111, number, 0x1051, 0) + words(0xF02F) + b"TITLE.BMP\0"
+                    script += words(0xF01F) + backdrop_.encode() + b"\0" + words(0x1021, 7)
+                for sprite, x, y, _ in stays:
+                    script += words(0xA504, x, y, sprite, 0)
+                if stays:
+                    script += words(0x4204, 0, 0, W, H)
+                for sprite, x, y, _ in sprites:
+                    script += words(0xA504, x, y, sprite, 0)
+                script += words(0xC051, sound) if sound else b""
+                script += words(0x0110) if index == len(frames) - 1 else b""
+                script += words(0x0FF0)
+                count += 1
+        return piece("PAG", words(count)) + piece("TT3", packed(script)) + group("TTI", piece("TAG", words(0)))
+
+
 # --- Sounds --------------------------------------------------------------------------------------
 
 RATE = 11025
@@ -1379,6 +1508,9 @@ def sounds():
         CRY: tone(0.8, cry),
         THUD: tone(0.25, lambda t: np.sin(2 * np.pi * (190 * t - 220 * t ** 2)) * np.exp(-t * 18)),
         SPOUT: tone(1.1, lambda t: hiss(t, 3) * np.sin(np.pi * t / 1.1) ** 2 * 0.4),
+        SCRATCH: tone(0.34, lambda t: hiss(t, 2) * np.sin(np.pi * t / 0.34) * (0.55 + 0.45 * np.sin(2 * np.pi * 23 * t)) * 0.3),
+        CLICK: tone(0.3, lambda t: sum(np.sin(2 * np.pi * 1900 * (t - s)) * np.exp(-np.maximum(0, t - s) * 90) * (t >= s) for s in (0, 0.13)) * 0.5),
+        WASH: tone(3.2, lambda t: hiss(t, 9) * np.sin(np.pi * t / 3.2) ** 2 * 0.3),
         # The engine plays its chapter chime from file 0.
         0: tone(1.2, lambda t: sum(np.sin(2 * np.pi * f * np.maximum(0, t - s)) * np.exp(-np.maximum(0, t - s) * 5) * (t >= s)
                                    for f, s in ((523, 0), (659, 0.14), (784, 0.28))) * 0.3),
@@ -1415,10 +1547,15 @@ def main():
     sections = {numbers[name]: (event, name in ("open sea", "whale at sea")) for name, event in found.items()}
     sections[99] = (pause, False)
 
+    title = Title()
+    opening = title.play()
+
     entries = [
         ("JOHNCAST.PAL", group("PAL", piece("VGA", bytes(int(c[i:i + 2], 16) >> 2 for c in PALETTE for i in (0, 2, 4)) + bytes(720)))),
         ("OCEAN00.SCR", screen(day)), ("OCEAN01.SCR", screen(noon)), ("OCEAN02.SCR", screen(evening)),
-        ("NIGHT.SCR", screen(night())), ("INTRO.SCR", screen(intro())),
+        ("NIGHT.SCR", screen(night())), ("INTRO.SCR", screen(title.sand)),
+        ("BEACH.SCR", screen(title.clean)), ("TITLE.BMP", sheet(title.sprites)), ("TITLE.TTM", title.reel(opening)),
+        ("TITLE.ADS", scene({1: 1, 2: 2}, "TITLE.TTM")),
         ("BACKGRND.BMP", sheet(background)),
         ("MRAFT.BMP", sheet([cut(driftwood(stage), 512, 266) for stage in range(1, 6)])),
         ("HOLIDAY.BMP", sheet([cut(pumpkin(), 410, 298), cut(clovers(), 333, 286), cut(fir(), 404, 267), cut(lanterns(), 361, 155)])),

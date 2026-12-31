@@ -68,9 +68,11 @@ final class JohnnyUITests: XCTestCase {
     func testEmptyIsland() {
         app.launch()
         XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20), app.debugDescription)
-        sleep(1)
-        snap("island-title")
-        sleep(12)
+        sleep(8)
+        snap("island-title-writing")
+        sleep(8)
+        snap("island-title-written")
+        sleep(8)
         snap("island-portrait")
         showControls()
         XCTAssertTrue(app.buttons["Turn sound off"].exists)
@@ -98,6 +100,14 @@ final class JohnnyUITests: XCTestCase {
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(app.buttons["choose"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["add-files"].isHittable)
+        // The second time, the name is there already.
+        app.launchEnvironment["JC_RESET"] = nil
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.launch()
+        XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20), app.debugDescription)
+        sleep(1)
+        snap("island-title-again")
+        XCUIDevice.shared.orientation = .portrait
     }
 
     /// Many pictures of the empty island, to choose the App Store's from. Only
@@ -118,7 +128,7 @@ final class JohnnyUITests: XCTestCase {
                 // Tapping the picture ends the hint. The controls then hide by themselves.
                 showControls()
                 // The title has to go first.
-                sleep(20)
+                sleep(24)
                 showControls()
                 snap("store-\(way)-\(name)-controls")
                 sleep(6)

@@ -114,6 +114,10 @@ public final class ShowRunner {
         known = story.progress
         var settings = ShowSettings()
         settings.showsIntro = introIsDue
+        if introIsDue, files.hasMovingTitle {
+            settings.isIntroShort = story.hasSeenTitle
+            story.hasSeenTitle = true
+        }
         settings.forcedScene = scene
         // Whoever pretends it's a holiday wants to see that instead.
         settings.playsChapterFirst = playsStoryFirst && dateOffset == nil
