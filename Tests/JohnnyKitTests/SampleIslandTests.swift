@@ -22,16 +22,18 @@ final class SampleIslandTests: XCTestCase {
     /// System Settings shows of it.
     func testLoadsFromABundle() throws {
         let fm = FileManager.default
-        let app = fm.temporaryDirectory.appendingPathComponent("SampleBundle-\(UUID().uuidString).app")
-        defer { try? fm.removeItem(at: app) }
-        let resources = app.appendingPathComponent("Contents/Resources")
-        try fm.createDirectory(at: resources, withIntermediateDirectories: true)
-        let bundle = try XCTUnwrap(Bundle(url: app))
-        XCTAssertThrowsError(try SampleIsland.load(from: bundle))
-
-        try fm.copyItem(at: folder, to: resources.appendingPathComponent("Sample"))
-        let full = try XCTUnwrap(Bundle(url: app))
-        let sample = try SampleIsland.load(from: full)
+        let parent = fm.temporaryDirectory.appendingPathComponent("SampleBundle-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: parent) }
+        // Two of them, because a Bundle remembers what it didn't find.
+        func makeApp(_ name: String, withSample: Bool) throws -> Bundle {
+            let app = parent.appendingPathComponent(name)
+            let resources = app.appendingPathComponent("Contents/Resources")
+            try fm.createDirectory(at: resources, withIntermediateDirectories: true)
+            if withSample { try fm.copyItem(at: folder, to: resources.appendingPathComponent("Sample")) }
+            return try XCTUnwrap(Bundle(url: app))
+        }
+        XCTAssertThrowsError(try SampleIsland.load(from: makeApp("Without.app", withSample: false)))
+        let sample = try SampleIsland.load(from: makeApp("With.app", withSample: true))
         XCTAssertTrue(sample.isSample)
         XCTAssertNotEqual(sample.files.stillPicture(), Show(files: sample.files).picture)
     }
