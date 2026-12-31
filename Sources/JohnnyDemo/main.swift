@@ -287,14 +287,14 @@ final class SetupDropView: NSView {
         body.font = .systemFont(ofSize: 13)
         body.textColor = NSColor(white: 0.8, alpha: 1)
         body.alignment = .center
-        body.preferredMaxLayoutWidth = 430
+        body.preferredMaxLayoutWidth = 420
 
         // Why the files are asked for again, when an install went bad.
         let noticeLabel = NSTextField(wrappingLabelWithString: notice ?? "")
         noticeLabel.font = .systemFont(ofSize: 13, weight: .medium)
         noticeLabel.textColor = .systemOrange
         noticeLabel.alignment = .center
-        noticeLabel.preferredMaxLayoutWidth = 430
+        noticeLabel.preferredMaxLayoutWidth = 420
         noticeLabel.isHidden = notice == nil
 
         dropHint.font = .systemFont(ofSize: 14, weight: .medium)
@@ -312,7 +312,7 @@ final class SetupDropView: NSView {
         NSLayoutConstraint.activate([
             dropHint.centerXAnchor.constraint(equalTo: dropZone.centerXAnchor),
             dropHint.centerYAnchor.constraint(equalTo: dropZone.centerYAnchor),
-            dropZone.widthAnchor.constraint(equalToConstant: 460),
+            dropZone.widthAnchor.constraint(equalToConstant: 420),
             dropZone.heightAnchor.constraint(equalToConstant: 88),
         ])
 
