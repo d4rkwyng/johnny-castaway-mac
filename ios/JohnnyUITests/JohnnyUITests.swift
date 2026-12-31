@@ -64,7 +64,7 @@ final class JohnnyUITests: XCTestCase {
 
     // MARK: - Welcome
 
-    /// Before there are files: a playing island with nobody on it.
+    /// Before there are files: a playing island with only a crab on it.
     func testEmptyIsland() {
         app.launch()
         XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20), app.debugDescription)

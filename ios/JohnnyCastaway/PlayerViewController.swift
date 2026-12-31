@@ -325,7 +325,7 @@ final class PlayerViewController: UIViewController {
     }
 
     private func buildInvitation() {
-        invitationText.text = "Nobody lives here yet. The castaway comes with the original 1992 screensaver."
+        invitationText.text = "Only a crab lives here so far. The castaway comes with the original 1992 screensaver."
         invitationText.font = .preferredFont(forTextStyle: .callout)
         invitationText.adjustsFontForContentSizeCategory = true
         invitationText.maximumContentSizeCategory = .accessibilityMedium
