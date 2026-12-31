@@ -13,25 +13,30 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
     private let isForSound: Bool
     private let notice: String?
     private let onImported: (InstalledAssets) -> Void
+    private let onRemoved: () -> Void
 
     private let status = UILabel()
     private var fileRows: [String: UILabel] = [:]
     private var chooseButton: UIButton!
+    private var removeButton: UIButton!
     /// Where the last file came from; the other one is most likely there too.
     private var lastFolder: URL?
     private let icon = UIImageView(image: UIImage(named: "WelcomeIcon"))
     private let rows = UIStackView()
     private let stack = UIStackView()
+    /// Under the big button: help, and removing the files.
+    private let links = UIStackView()
     private var iconSize: NSLayoutConstraint!
 
     /// `notice` explains why the files are asked for again.
     init(importer: AssetImporter, isWelcome: Bool, isForSound: Bool = false, notice: String? = nil,
-         onImported: @escaping (InstalledAssets) -> Void) {
+         onImported: @escaping (InstalledAssets) -> Void, onRemoved: @escaping () -> Void) {
         self.importer = importer
         self.isWelcome = isWelcome
         self.isForSound = isForSound
         self.notice = notice
         self.onImported = onImported
+        self.onRemoved = onRemoved
         super.init(nibName: nil, bundle: nil)
         overrideUserInterfaceStyle = .dark
         title = "Game Files"
@@ -52,18 +57,20 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         updateRows()
         if let notice { setStatus(notice, isError: true) }
         fitHeight()
-        registerForTraitChanges([UITraitVerticalSizeClass.self]) { (self: Self, _) in self.fitHeight() }
+        registerForTraitChanges([UITraitVerticalSizeClass.self, UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in self.fitHeight() }
     }
 
     // MARK: - Layout
 
-    /// Tightens the page on a phone in landscape, so the button shows
+    /// Tightens the page on a phone in landscape, so the buttons show
     /// without scrolling.
     private func fitHeight() {
         let short = traitCollection.verticalSizeClass == .compact
         iconSize.constant = short ? 52 : 96
         icon.layer.cornerRadius = iconSize.constant * 0.23
         stack.spacing = short ? 12 : 18
+        let sideBySide = short && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        links.axis = sideBySide ? .horizontal : .vertical
     }
 
     private func label(_ text: String, _ style: UIFont.TextStyle, _ color: UIColor,
@@ -154,6 +161,16 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
             self?.present(nav, animated: true)
         })
 
+        var remove = UIButton.Configuration.plain()
+        remove.title = "Remove the Game Files"
+        remove.titleTextAttributesTransformer = Self.centered
+        remove.baseForegroundColor = .systemRed
+        removeButton = UIButton(configuration: remove, primaryAction: UIAction { [weak self] _ in
+            self?.confirmRemoval()
+        })
+        removeButton.accessibilityIdentifier = "remove"
+        removeButton.isHidden = isForSound || !importer.isInstalled
+
         status.numberOfLines = 0
         status.font = .preferredFont(forTextStyle: .callout)
         status.adjustsFontForContentSizeCategory = true
@@ -161,7 +178,11 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
         status.isHidden = true
         status.accessibilityIdentifier = "status"
 
-        for v in [icon, heading, body, rows, status, chooseButton!, helpButton] {
+        links.addArrangedSubview(helpButton)
+        links.addArrangedSubview(removeButton)
+        links.alignment = .center
+        links.spacing = 8
+        for v in [icon, heading, body, rows, status, chooseButton!, links] {
             stack.addArrangedSubview(v)
         }
         stack.axis = .vertical
@@ -232,10 +253,36 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
 
     private func setBusy(_ busy: Bool) {
         chooseButton.isEnabled = !busy
+        removeButton.isEnabled = !busy
         // Cancelling half-way would still swap the files a moment later.
         navigationItem.leftBarButtonItem?.isEnabled = !busy
         chooseButton.configuration?.showsActivityIndicator = busy
         chooseButton.configuration?.title = busy ? "Importing…" : Self.chooseTitle
+    }
+
+    // MARK: - Removal
+
+    private func confirmRemoval() {
+        let alert = UIAlertController(
+            title: "Remove the game files?",
+            message: "This deletes the copies in this app, and the castaway leaves the island. "
+                + "The files you imported them from are not touched. "
+                + "If you add them again, the story goes on where it was.",
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Remove", style: .destructive) { [weak self] _ in
+            self?.remove()
+        })
+        present(alert, animated: true)
+    }
+
+    private func remove() {
+        do {
+            try importer.removeInstall()
+            onRemoved()
+        } catch {
+            setStatus("The game files couldn't be removed. \(error.localizedDescription)", isError: true)
+        }
     }
 
     // MARK: - Import

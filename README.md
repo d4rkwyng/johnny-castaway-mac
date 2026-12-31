@@ -136,7 +136,8 @@ Johnny does his thing in a window. Press **H** for the key reference:
 
 **File → Import Game Files…** replaces the files later, and **File → Show
 Game Files in Finder** finds them, for example to copy them to an iPhone or
-iPad.
+iPad. From the next version, **File → Remove Game Files…** deletes the app's and
+the screensaver's copies.
 
 Other modes:
 
@@ -178,7 +179,7 @@ Files app. If [sound](#sound) is missing, add it later with the speaker button.
 The app follows the device's silent mode. AirDrop and iCloud Drive both work for getting
 them there. Tap the picture for the controls: previous and next story day, pause,
 fast-forward (2×, 5×, 10×), sound, holidays and night, any date from a calendar, looks,
-and changing the game files.
+and changing or removing the game files. Without them, the island is empty again.
 
 A new day of the story starts with that day's scene, so you don't miss it when you
 only watch for a few minutes. On the Mac it comes at a random moment, as in the original.
