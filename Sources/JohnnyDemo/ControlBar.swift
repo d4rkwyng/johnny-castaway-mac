@@ -221,6 +221,7 @@ private final class BarButton: NSButton {
         super.init(frame: .zero)
         isBordered = false
         imagePosition = .imageOnly
+        imageHugsTitle = true
         contentTintColor = .white
         // The keys belong to the show: Space must not press the last button.
         refusesFirstResponder = true

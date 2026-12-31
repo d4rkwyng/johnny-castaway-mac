@@ -546,7 +546,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             backing: .buffered, defer: false)
         window.contentView = frameView
         window.contentAspectRatio = NSSize(width: 4, height: 3)
-        window.contentMinSize = NSSize(width: 360, height: 270)  // room for the controls
+        window.contentMinSize = NSSize(width: 480, height: 360)  // room for the list of keys
         window.collectionBehavior = [.fullScreenPrimary]
         window.center()
         setUpControls()
@@ -637,7 +637,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     func toggleSound() {
         guard hasSounds else {
             return chooseGameFiles(message: "The sounds are in the original screensaver: choose "
-                + "johnnycastaway.exe or SCRANTIC.SCR. The files sound0.wav to sound24.wav work too.")
+                + "johnnycastaway.exe or SCRANTIC.SCR.\nThe files sound0.wav to sound24.wav work too.")
         }
         isMuted.toggle()
         sound?.isMuted = isMuted
