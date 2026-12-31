@@ -47,6 +47,33 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: dest.appendingPathComponent("sound0.wav").path))
     }
 
+    @Test func removalTakesEveryCopy() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let src = try makeSource("good", map: Self.validMap, data: Self.data(0xAA), sound: true)
+        let saver = root.appendingPathComponent("saver"), own = root.appendingPathComponent("own")
+        try AssetLocator.install(from: src, into: own)
+        // Without a copy for the screensaver, and then with one.
+        try AssetLocator.removeInstalls(at: [saver, own])
+        #expect(!FileManager.default.fileExists(atPath: own.path))
+        for folder in [saver, own] { try AssetLocator.install(from: src, into: folder) }
+        try AssetLocator.removeInstalls(at: [saver, own])
+        for folder in [saver, own] { #expect(!FileManager.default.fileExists(atPath: folder.path)) }
+        #expect(AssetLocator.containsAssets(src))
+    }
+
+    /// Our own copy has to stay when the screensaver's can't be removed.
+    @Test func refusedRemovalKeepsOurCopy() throws {
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let src = try makeSource("good", map: Self.validMap, data: Self.data(0xAA))
+        let saver = root.appendingPathComponent("saver"), own = root.appendingPathComponent("own")
+        for folder in [saver, own] { try AssetLocator.install(from: src, into: folder) }
+        try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: saver.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: saver.path) }
+        #expect(throws: (any Error).self) { try AssetLocator.removeInstalls(at: [saver, own]) }
+        #expect(AssetLocator.containsAssets(own))
+    }
+
     @Test func validReimportReplacesPrevious() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let dest = root.appendingPathComponent("installed")

@@ -18,6 +18,8 @@ final class PlayerViewController: UIViewController {
     private var notice: String?
     /// Called with the game files that take the place of the sample.
     private let onArrival: ((InstalledAssets) -> Void)?
+    /// Called when the game files have been removed.
+    private let onRemoval: () -> Void
 
     /// Only on the empty island: what's missing, and the way to add it.
     private let invitation = UIStackView()
@@ -82,11 +84,12 @@ final class PlayerViewController: UIViewController {
     }
 
     init(assets: InstalledAssets, importer: AssetImporter, notice: String? = nil,
-         onArrival: ((InstalledAssets) -> Void)? = nil) {
+         onArrival: ((InstalledAssets) -> Void)? = nil, onRemoval: @escaping () -> Void) {
         self.assets = assets
         self.importer = importer
         self.notice = notice
         self.onArrival = onArrival
+        self.onRemoval = onRemoval
         super.init(nibName: nil, bundle: nil)
     }
     required init?(coder: NSCoder) { fatalError("not supported") }
@@ -486,6 +489,9 @@ final class PlayerViewController: UIViewController {
             self.assets = assets
             self.replay { $0.start(assets) }
             self.refresh()
+        } onRemoved: { [weak self] in
+            guard let self else { return }
+            self.dismiss(animated: true) { self.onRemoval() }
         }
         notice = nil
         let nav = UINavigationController(rootViewController: screen)

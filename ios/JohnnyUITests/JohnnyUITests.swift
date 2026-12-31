@@ -440,6 +440,55 @@ final class JohnnyUITests: XCTestCase {
         XCTAssertTrue(look.isSelected)
     }
 
+    /// Back to the empty island, also after a relaunch, and the story goes on
+    /// when the files return.
+    func testRemovingTheGameFiles() throws {
+        app.launchEnvironment["JC_CONTROLS_STAY"] = "1"
+        try launchPlaying()
+        showControls()
+        app.buttons["Skip to next day"].tap()
+        XCTAssertTrue(app.staticTexts["Day 2 of 11"].waitForExistence(timeout: 3))
+
+        func askToRemove() {
+            app.buttons["More"].tap()
+            app.buttons["Game Files…"].tap()
+            let remove = app.buttons["remove"]
+            XCTAssertTrue(remove.waitForExistence(timeout: 5), app.debugDescription)
+            for _ in 0..<3 where !remove.isHittable { app.swipeUp() }
+            sleep(1)
+            snap("remove-button")
+            remove.tap()
+            XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        }
+        askToRemove()
+        snap("remove-question")
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["choose"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["add-files"].exists, "cancelling must keep the files")
+
+        askToRemove()
+        app.alerts.buttons["Remove"].tap()
+        XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons["choose"].waitForNonExistence(timeout: 5))
+        sleep(1)
+        snap("removed")
+        openImport()
+        XCTAssertFalse(app.buttons["remove"].exists, "there is nothing left to remove")
+
+        app.terminate()
+        let dir = app.launchEnvironment["JC_ASSET_DIR"]
+        app.launchEnvironment = ["JC_CONTROLS_STAY": "1"]
+        app.launch()
+        XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20), app.debugDescription)
+
+        app.terminate()
+        app.launchEnvironment["JC_ASSET_DIR"] = dir
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Day 2 of 11"].waitForExistence(timeout: 20), app.debugDescription)
+    }
+
     /// Each date in the menu, to look at.
     func testEveryHolidayShows() throws {
         try launchPlaying()

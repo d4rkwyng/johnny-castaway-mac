@@ -32,7 +32,9 @@ final class RootViewController: UIViewController {
     }
 
     private func play(_ assets: InstalledAssets) {
-        show(PlayerViewController(assets: assets, importer: importer))
+        show(PlayerViewController(assets: assets, importer: importer, onRemoval: { [weak self] in
+            self?.playSample(notice: nil)
+        }))
     }
 
     /// `notice` explains why the files are asked for again.
@@ -42,6 +44,8 @@ final class RootViewController: UIViewController {
         else { return showWelcome(notice: notice) }
         show(PlayerViewController(assets: sample, importer: importer, notice: notice) { [weak self] assets in
             self?.play(assets)
+        } onRemoval: { [weak self] in
+            self?.playSample(notice: nil)
         })
     }
 
@@ -49,6 +53,8 @@ final class RootViewController: UIViewController {
     private func showWelcome(notice: String?) {
         show(ImportViewController(importer: importer, isWelcome: true, notice: notice) { [weak self] assets in
             self?.play(assets)
+        } onRemoved: { [weak self] in
+            self?.playSample(notice: nil)
         })
     }
 
