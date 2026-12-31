@@ -1,6 +1,6 @@
 //
 //  Johnny Castaway — the island before anyone has added the game files: our
-//  own pictures and sounds, and nobody on it. Scripts/make-sample.py draws it.
+//  own pictures and sounds, and a crab on it. Scripts/make-sample.py draws it.
 //
 
 import CastawayEngine
