@@ -1255,22 +1255,24 @@ def flower():
 
 
 def friend(stage):
-    """A coconut. The crab gives it eyes, a mouth and a leaf for its hair."""
+    """A coconut. One slap with a chalky claw, two eyes and a mouth in the print, and a leaf for its hair."""
     picture = layer()
     if stage > 2:
-        for x, y in ((186, 163), (194, 157), (204, 156), (213, 162)):
-            paint(picture, shape("polygon", [(196, 173), (x, y), (204, 173)]), LIME, GREEN)
-    ball = shape("ellipse", (184, 170, 216, 200))
-    paint(picture, ball, ramp((XX - 184 + YY - 170) / 62, [BROWN, RED, RED, BLACK]), BLACK)
-    for x, y in ((188, 180), (211, 178), (190, 193), (209, 194), (200, 173)):
-        paint(picture, shape("line", [(x, y), (x + 2, y + 3)]) & ball, BLACK)
-    if stage > 0:
-        for x in (194, 206):
-            paint(picture, shape("ellipse", (x - 4, 177, x + 4, 187)), WHITE, BLACK)
-            picture[182:185, x - 1:x + 1] = BLACK
+        for x, y in ((190, 168), (197, 163), (205, 163), (211, 168)):
+            paint(picture, shape("polygon", [(197, 178), (x, y), (204, 178)]), LIME, GREEN)
+    ball = shape("ellipse", (187, 175, 213, 200))
+    paint(picture, ball, ramp((XX - 187 + YY - 175) / 51, [BROWN, RED, RED, BLACK]), BLACK)
+    for x, y in ((189, 192), (208, 195), (200, 176)):
+        paint(picture, shape("line", [(x, y), (x + 2, y + 2)]) & ball, BLACK)
+    if stage > 0:  # Smudged, as a print is.
+        hand = shape("ellipse", (194, 185, 207, 197))
+        for root, tip in (((196, 188), (191, 183)), ((198, 187), (195, 179)), ((201, 186), (201, 178)), ((204, 187), (206, 180)), ((205, 191), (210, 187))):
+            hand |= shape("line", [root, tip], width=3)
+        paint(picture, hand & ball, WHITE)
     if stage > 1:
-        paint(picture, blob([(191, 189), (200, 192), (209, 189), (205, 196), (200, 197), (195, 196)]), WHITE, BLACK)
-        paint(picture, shape("line", [(200, 191), (200, 196)]), BLACK)
+        for x in (197, 203):
+            picture[187:190, x:x + 2] = BLACK
+        paint(picture, shape("line", [(196, 192), (198, 194), (203, 194), (205, 192)]), BLACK)
     return add(picture, 200, 199)
 
 
@@ -1841,12 +1843,7 @@ def events():
         for low in (14, 6):
             for _ in range(3):
                 crab.pose(low=low)
-        perch = 524, 148
-        judge = Actor(760, 40).go(*perch, 7, flap, 1)
-        comes = crab.now + 4
-        lands = comes + len(judge.frames)
-        crab.watch(lands - crab.now + 6, lambda frame: (560, 60), 4)
-        crab.rest(14, (2, 0), stalk=2).to(462, 141, 3)
+        crab.rest(12, (0, -1)).rest(12, (2, 0), stalk=2).to(462, 141, 3)
         if style == "flat":
             crab.wave(14, (2, 0), 7, (3, 0)).to(446, 141, 2).rest(8, (2, 0), claws=3)
             for index in range(18):  # Nobody has looked at that leaf yet.
@@ -1883,6 +1880,8 @@ def events():
             for side in (-34, 34):
                 event.lay(crab.now, drop(water[0] + side, water[1] + 3, large))
         bubbling = crab.now + 12
+        perch, comes = (524, 148), crab.now + 6  # Only now does it come. It has seen enough.
+        judge = Actor(760, 40).go(*perch, 7, flap, 1)
         crab.gone(28)
         crab.x, crab.y = 214, water[1]
         crab.bobs(4, deep=29)
@@ -2985,7 +2984,7 @@ def events():
     crab.to(450, 326, 4.5, 3).rest(8, (2, 0), claws=3)
     crab.carries = None
     sits = crab.now
-    pal = Actor(496, 327)
+    pal = Actor(488, 327)
     talks = []
 
     def talk(what, count, look=(2, 0), lids=0):
@@ -2996,12 +2995,17 @@ def events():
 
     crab.rest(12, (2, 0), stalk=3).rest(10, (0, -1))
     stages = []
-    for dabs in (22, 22):
+    for index in range(14):
+        crab.pose(0, 1, (2, 0), rise=index * 0.6)
+    crab.pose(0, 0, (2, 1), sound=THUD)
+    stages.append(crab.now)
+    crab.rest(18, (2, 0), stalk=5)
+    for dabs in (24,):
         for index in range(dabs):
             crab.pose(0, (1, 0)[index // 3 % 2], (2, 1), sound=SCRATCH if index % 11 == 0 else None)
         stages.append(crab.now)
         crab.rest(14, (2, 0), stalk=4)
-    crab.to(478, 326, 4, 1, (2, -1)).rest(5, (2, 0), claws=1)
+    crab.to(468, 326, 4, 1, (2, -1)).rest(5, (2, 0), claws=1)
     stages.append(crab.now)
     crab.to(446, 326, 4).rest(14, (2, 0), stalk=5).hop(2, 10, (2, 0)).wave(20, (2, 0), 5, (1, 0))
     talk("fish", 34)
