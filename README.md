@@ -138,7 +138,8 @@ Johnny does his thing in a window. Press **H** for the key reference:
 From the next version, the app and the screensaver also work without the original
 files: they play the same [island of our own](#iphone-and-ipad) as the iPhone and
 iPad app. **Add the Original Files…** at the top of the window brings Johnny, and
-so does dropping them on the picture. Move the mouse if the button has gone.
+so does dropping them on the picture. Move the mouse if the button has gone. A short
+scene in the app then shows him coming ashore; click to skip it.
 
 **File → Import Game Files…** replaces the files later, and **File → Show
 Game Files in Finder** finds them, for example to copy them to an iPhone or
@@ -185,7 +186,7 @@ Files app. If [sound](#sound) is missing, add it later with the speaker button.
 The app follows the device's silent mode. AirDrop and iCloud Drive both work for getting
 them there. Tap the picture for the controls: previous and next story day, pause,
 fast-forward (2×, 5×, 10×), sound, holidays and night, any date from a calendar, looks,
-and changing or removing the game files. Without them, the island is empty again.
+and changing or removing the game files. Without them, the island is the crab's again.
 
 A new day of the story starts with that day's scene, so you don't miss it when you
 only watch for a few minutes. On the Mac it comes at a random moment, as in the original.
