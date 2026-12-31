@@ -26,8 +26,15 @@ func locateAssets() -> URL? {
     AssetLocator.find() ?? (AssetLocator.containsAssets(localAssets) ? localAssets : nil)
 }
 
+/// The island that plays until there are game files. `swift run` has no
+/// bundle around it and takes the one in the repository.
+func loadSample() -> InstalledAssets? {
+    (try? SampleIsland.load(from: .main))
+        ?? (try? SampleIsland.load(from: URL(fileURLWithPath: "ios/JohnnyCastaway/Sample")))
+}
+
 // Windowed launches (Finder double-click, `Johnny story`, --fullscreen) show
-// an import window on first run; CLI subcommands keep the terse failure.
+// the sample island without the files; CLI subcommands keep the terse failure.
 let isWindowedLaunch = arguments.allSatisfy { $0.hasPrefix("-") || $0 == "story" }
 
 let assetDir = locateAssets()
@@ -90,16 +97,141 @@ final class FrameView: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    // MARK: On the sample island
+
+    /// Takes game files dropped on the picture. Set only while there are none.
+    var onURLsDropped: (([URL]) -> Void)? {
+        didSet {
+            if onURLsDropped == nil { unregisterDraggedTypes() } else { registerForDraggedTypes([.fileURL]) }
+        }
+    }
+    var onMouseMoved: (() -> Void)?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self))
+    }
+
+    override func mouseMoved(with event: NSEvent) { onMouseMoved?() }
+    override func mouseEntered(with event: NSEvent) { onMouseMoved?() }
+
+    private func setHighlighted(_ on: Bool) {
+        layer?.borderColor = NSColor.controlAccentColor.cgColor
+        layer?.borderWidth = on ? 4 : 0
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        setHighlighted(true)
+        return .copy
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) { setHighlighted(false) }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        setHighlighted(false)
+        let urls = sender.draggedFiles
+        guard !urls.isEmpty, let onURLsDropped else { return false }
+        onURLsDropped(urls)
+        return true
+    }
 }
 
-// MARK: - First-run import (drop target)
+extension NSDraggingInfo {
+    var draggedFiles: [URL] {
+        draggingPasteboard.readObjects(
+            forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+    }
+}
 
-/// First-run welcome, shown until the game files are imported: drop them,
-/// their folder or a zip anywhere in the window, or click Choose Files…
+// MARK: - The way from the sample island to the game files
+
+/// Lies over the top of the picture. It is there at first, and later whenever
+/// the mouse moves.
+final class InvitationView: NSVisualEffectView {
+    var onAdd: (() -> Void)?
+    private var hideTimer: Timer?
+    private var isLeaving = false
+
+    init() {
+        super.init(frame: .zero)
+        material = .hudWindow
+        appearance = NSAppearance(named: .vibrantDark)
+        blendingMode = .withinWindow
+        state = .active
+        wantsLayer = true
+        layer?.cornerRadius = 12
+
+        let text = NSTextField(wrappingLabelWithString: "The castaway comes with the original 1992 screensaver.")
+        text.isSelectable = false
+        text.font = .systemFont(ofSize: 13)
+        text.textColor = .labelColor
+        let button = NSButton(title: "Add the Original Files…", target: self, action: #selector(add(_:)))
+        button.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        let stack = NSStackView(views: [text, button])
+        stack.spacing = 14
+        stack.edgeInsets = NSEdgeInsets(top: 10, left: 16, bottom: 10, right: 12)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    deinit { hideTimer?.invalidate() }
+
+    @objc private func add(_ sender: NSButton) { onAdd?() }
+
+    func appear(for seconds: TimeInterval) {
+        // A short stay doesn't cut the first, long one off.
+        let end = max(Date(timeIntervalSinceNow: seconds), hideTimer?.fireDate ?? .distantPast)
+        hideTimer?.invalidate()
+        if isLeaving || isHidden {
+            isLeaving = false
+            isHidden = false
+            animator().alphaValue = 1
+        }
+        let timer = Timer(fire: end, interval: 0, repeats: false) { [weak self] _ in self?.disappear() }
+        RunLoop.main.add(timer, forMode: .common)
+        hideTimer = timer
+    }
+
+    private func disappear() {
+        hideTimer = nil
+        // VoiceOver doesn't move the mouse.
+        if NSWorkspace.shared.isVoiceOverEnabled { return }
+        isLeaving = true
+        NSAnimationContext.runAnimationGroup { _ in
+            animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            // Unless the mouse has moved in the meantime.
+            if let self, self.isLeaving { self.isHidden = true }
+        }
+    }
+}
+
+// MARK: - Import (drop target)
+
+/// Asks for the game files: drop them, their folder or a zip anywhere in the
+/// window, or click Choose Files…
 final class SetupDropView: NSView {
     var onURLsDropped: (([URL]) -> Void)?
     var onBrowse: (() -> Void)?
+    /// Back to the island, where there is one.
+    var onBack: (() -> Void)? {
+        didSet { backButton.isHidden = onBack == nil }
+    }
 
+    private let backButton = NSButton(title: "Back to the Island", target: nil, action: nil)
     private let dropZone = NSView()
     private let dropHint = NSTextField(labelWithString: SetupDropView.dropText)
     private let browseButton = NSButton(title: "Choose Files…", target: nil, action: nil)
@@ -109,6 +241,7 @@ final class SetupDropView: NSView {
     var isBusy = false {
         didSet {
             browseButton.isEnabled = !isBusy
+            backButton.isEnabled = !isBusy
             dropHint.stringValue = isBusy ? "Importing…" : Self.dropText
         }
     }
@@ -171,7 +304,10 @@ final class SetupDropView: NSView {
         browseButton.action = #selector(browse(_:))
         browseButton.keyEquivalent = "\r"
         let help = NSButton(title: "How to Get the Files", target: self, action: #selector(openHelp(_:)))
-        let buttons = NSStackView(views: [browseButton, help])
+        backButton.target = self
+        backButton.action = #selector(goBack(_:))
+        backButton.isHidden = true
+        let buttons = NSStackView(views: [backButton, help, browseButton])
         buttons.orientation = .horizontal
         buttons.spacing = 12
 
@@ -192,6 +328,7 @@ final class SetupDropView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     @objc private func browse(_ sender: NSButton) { onBrowse?() }
+    @objc private func goBack(_ sender: NSButton) { onBack?() }
 
     @objc private func openHelp(_ sender: NSButton) {
         NSWorkspace.shared.open(URL(string:
@@ -217,9 +354,7 @@ final class SetupDropView: NSView {
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         setHighlighted(false)
-        let urls = sender.draggingPasteboard.readObjects(
-            forClasses: [NSURL.self],
-            options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        let urls = sender.draggedFiles
         guard !urls.isEmpty else { return false }
         onURLsDropped?(urls)
         return true
@@ -229,7 +364,8 @@ final class SetupDropView: NSView {
 // MARK: - Help overlay
 
 final class HelpOverlay: NSVisualEffectView {
-    init() {
+    /// The sample island has no story days to go through.
+    init(hasStory: Bool) {
         super.init(frame: .zero)
         material = .hudWindow
         appearance = NSAppearance(named: .vibrantDark)
@@ -242,7 +378,7 @@ final class HelpOverlay: NSVisualEffectView {
         title.font = .boldSystemFont(ofSize: 16)
         title.textColor = .labelColor
 
-        let keys: [(String, String)] = [
+        var keys: [(String, String)] = [
             ("H or ?", "show / hide this help"),
             ("Space", "pause / resume"),
             ("Return", "advance one picture (while paused)"),
@@ -255,6 +391,7 @@ final class HelpOverlay: NSVisualEffectView {
             ("F", "toggle fullscreen"),
             ("Q or Esc", "quit"),
         ]
+        if !hasStory { keys.removeAll { $0.0 == "D" || $0.0 == "Shift-D" } }
 
         let grid = NSGridView(views: keys.map { key, desc in
             let k = NSTextField(labelWithString: key)
@@ -368,9 +505,15 @@ final class DateOverrideAccessory: NSView {
 
 final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     let scene: SceneID?
-    // Nil until the first-run import succeeds.
+    // Nil until they are imported. The sample island plays instead.
     var gameFiles: GameFiles?
-    var setupView: SetupDropView?
+    var setupView: SetupDropView? {
+        didSet { updateHidden() }
+    }
+    var invitation: InvitationView?
+    var isPlayingSample: Bool { gameFiles == nil && runner != nil }
+    /// The scene from the command line, which only the game files have.
+    var onlyScene: SceneID? { isPlayingSample ? nil : scene }
     // The story day persists across launches, like the real screensaver.
     let story = StoryKeeper(defaults: .standard)
     var window: NSWindow!
@@ -413,7 +556,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         ) { [weak self] _ in
             guard let self else { return }
             self.isWindowHidden = !self.window.occlusionState.contains(.visible)
-            self.runner?.isHidden = self.isWindowHidden
+            self.updateHidden()
         }
 
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -428,11 +571,53 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             start(gameFiles, in: assetDir)
         } else {
             // Files that are there but don't load: say why we ask again.
-            showSetupUI(notice: locateAssets() == nil ? nil : ImportError.damagedInstallMessage)
+            playSample(notice: locateAssets() == nil ? nil : ImportError.damagedInstallMessage)
         }
     }
 
-    // MARK: First-run import
+    /// The show rests while the window is out of sight or asks for files.
+    func updateHidden() { runner?.isHidden = isWindowHidden || setupView != nil }
+
+    // MARK: Without game files
+
+    /// `notice` explains why the files are asked for again.
+    func playSample(notice: String? = nil) {
+        guard let sample = loadSample() else { return showSetupUI(notice: notice) }
+        closeSetupUI()
+        start(sample.files, in: sample.directory, isSample: true)
+
+        let invitation = InvitationView()
+        invitation.onAdd = { [weak self] in self?.showSetupUI() }
+        invitation.translatesAutoresizingMaskIntoConstraints = false
+        frameView.addSubview(invitation)
+        NSLayoutConstraint.activate([
+            invitation.topAnchor.constraint(equalTo: frameView.topAnchor, constant: 14),
+            invitation.centerXAnchor.constraint(equalTo: frameView.centerXAnchor),
+            invitation.widthAnchor.constraint(lessThanOrEqualTo: frameView.widthAnchor, constant: -28),
+        ])
+        self.invitation = invitation
+        invitation.appear(for: 15)
+        frameView.onMouseMoved = { [weak invitation] in invitation?.appear(for: 4) }
+        frameView.onURLsDropped = { [weak self] urls in self?.importAssets(picked: urls) }
+        if notice != nil { showSetupUI(notice: notice) }
+    }
+
+    private func leaveSample() {
+        invitation?.removeFromSuperview()
+        invitation = nil
+        frameView.onMouseMoved = nil
+        frameView.onURLsDropped = nil
+    }
+
+    private func closeSetupUI() {
+        guard setupView != nil else { return }
+        setupView?.removeFromSuperview()
+        setupView = nil
+        window.makeFirstResponder(frameView)
+        updateTitle()
+    }
+
+    // MARK: Import
 
     func showSetupUI(notice: String? = nil) {
         setupView?.removeFromSuperview()
@@ -440,6 +625,8 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         setup.autoresizingMask = [.width, .height]
         setup.onURLsDropped = { [weak self] urls in self?.importAssets(picked: urls) }
         setup.onBrowse = { [weak self] in self?.browseForAssets() }
+        if runner != nil { setup.onBack = { [weak self] in self?.closeSetupUI() } }
+        if helpOverlay != nil { toggleHelp() }
         frameView.addSubview(setup)
         setupView = setup
         window.title = "Welcome to Johnny Castaway"
@@ -448,6 +635,8 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     func importAssets(picked urls: [URL]) {
         guard !isImporting else { return }
         isImporting = true
+        // Dropped on the island: this shows that something is happening.
+        if gameFiles == nil, setupView == nil { showSetupUI() }
         setupView?.isBusy = true
         // Off the main thread: files in iCloud have to download first.
         DispatchQueue.global(qos: .userInitiated).async {
@@ -468,11 +657,10 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         case .failure(let error):
             showImportError(ImportError.message(for: error))
         case .success(let (dir, files, saverReady)):
+            leaveSample()
             gameFiles = files
             start(files, in: dir)
-            setupView?.removeFromSuperview()
-            setupView = nil
-            if isFirstImport { window.makeFirstResponder(frameView) }
+            closeSetupUI()
             // Later imports need a word only if the screensaver was left out.
             if AssetLocator.isSaverInstalled, isFirstImport || !saverReady { offerScreenSaver(ready: saverReady) }
         }
@@ -569,7 +757,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         runner = nil
         gameFiles = nil
         if helpOverlay != nil { toggleHelp() }
-        showSetupUI()
+        playSample()
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
@@ -577,8 +765,10 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         case #selector(showGameFiles): return gameFiles != nil
         case #selector(browseForAssets): return !isImporting
         case #selector(removeGameFiles): return !isImporting && AssetLocator.hasImportedAssets
-        case #selector(showNextDay), #selector(showPreviousDay), #selector(promptDateOverride):
-            return runner != nil && scene == nil
+        case #selector(showNextDay), #selector(showPreviousDay):
+            return gameFiles != nil && scene == nil
+        case #selector(promptDateOverride):
+            return runner != nil && setupView == nil && onlyScene == nil
         case #selector(chooseLook):
             item.state = item.representedObject as? String == frameView.screen.look.rawValue ? .on : .off
             return true
@@ -602,11 +792,11 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     }()
 
     func updateTitle() {
-        guard let runner else { return }
+        guard let runner, setupView == nil else { return }
         var title = "Johnny Castaway"
-        if let scene {
-            title += " — \(scene)"
-        } else {
+        if let onlyScene {
+            title += " — \(onlyScene)"
+        } else if !isPlayingSample {
             title += " — day \(runner.storyDay)"
         }
         if let offset = dateOverrideOffset {
@@ -629,9 +819,12 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         }
         // Leave ⌘H, ⌘M and friends to the menus.
         if !event.modifierFlags.isDisjoint(with: [.command, .control, .option]) { return event }
-        // During first-run import only window-level keys make sense.
-        guard let runner else {
+        // While files are asked for, only window-level keys make sense.
+        guard let runner, setupView == nil else {
             switch event.charactersIgnoringModifiers?.lowercased() {
+            case "\u{1b}" where self.runner != nil:
+                if !isImporting { closeSetupUI() }
+                return nil
             case "f":
                 window.toggleFullScreen(nil)
                 return nil
@@ -715,7 +908,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             helpOverlay = nil
             return
         }
-        let overlay = HelpOverlay()
+        let overlay = HelpOverlay(hasStory: !isPlayingSample)
         overlay.translatesAutoresizingMaskIntoConstraints = false
         frameView.addSubview(overlay)
         NSLayoutConstraint.activate([
@@ -729,7 +922,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     /// (days 11 and 1 are neighbors) and restart the loop so the island
     /// reflects it immediately.
     func changeDay(back: Bool) {
-        guard scene == nil else { return }
+        guard scene == nil, gameFiles != nil else { return }
 
         if back { story.goBackADay() } else { story.skipToNextDay() }
         restart()
@@ -741,7 +934,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     /// T key: run the island on a different date and time — see the
     /// holidays and night scenes without waiting for the real calendar.
     @objc func promptDateOverride() {
-        guard scene == nil else { return }
+        guard onlyScene == nil else { return }
 
         let alert = NSAlert()
         alert.messageText = "Set Date & Time"
@@ -767,18 +960,19 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
         restart()
     }
 
-    func start(_ files: GameFiles, in folder: URL) {
+    func start(_ files: GameFiles, in folder: URL, isSample: Bool = false) {
         runner?.stop()
         let runner = ShowRunner(
-            files: files, sound: SoundPlayer(folder: folder), story: story, scene: scene
+            files: files, sound: SoundPlayer(folder: folder), story: isSample ? .forSample() : story,
+            scene: isSample ? nil : scene
         ) { [weak self] picture in
             self?.frameView.screen.show(picture)
         }
         runner.speed = speed
         runner.dateOffset = dateOverrideOffset
-        runner.isHidden = isWindowHidden
         runner.onStoryChange = { [weak self] in self?.updateTitle() }
         self.runner = runner
+        updateHidden()
         runner.restart()
     }
 
@@ -802,7 +996,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
             string: """
             A native recreation of Screen Antics: Johnny Castaway \
             (© 1992 Sierra On-Line / Dynamix — not affiliated).
-            Requires the original RESOURCE.MAP / RESOURCE.001.
+            Johnny himself comes with the original files.
             Open source under the MIT license.
 
             Made by d4rkwyng

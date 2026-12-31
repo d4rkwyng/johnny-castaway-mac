@@ -131,8 +131,8 @@ final class ConfigureSheet: NSObject {
 
     private func refreshStatus() {
         guard let folder = AssetLocator.find() else {
-            show("Johnny needs the original screensaver. Choose its installer, "
-                + "johnnycastaway.exe, or the folder with its files.")
+            show("Johnny isn't on the island yet. He comes with the original screensaver: choose "
+                + "its installer, johnnycastaway.exe, or the folder with its files.")
             return
         }
         if (try? GameFiles(folder: folder)) != nil {

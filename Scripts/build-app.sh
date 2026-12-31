@@ -24,6 +24,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create "$PARTS"/* -output "$APP/Contents/MacOS/Johnny Castaway"
 swift Scripts/make-icon.swift "$APP/Contents/Resources/AppIcon.icns"
 cp Licenses.txt "$APP/Contents/Resources/"
+# The island that plays until there are game files, the same as on iPhone.
+cp -R ios/JohnnyCastaway/Sample "$APP/Contents/Resources/Sample"
 
 # Version from the latest tag (v0.2.0 -> 0.2.0). CFBundleVersion is set to the
 # same string so the About panel shows just "Version 0.2.0", no "(build)".

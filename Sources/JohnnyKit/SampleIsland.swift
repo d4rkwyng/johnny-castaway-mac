@@ -12,6 +12,14 @@ public enum SampleIsland {
     static let indexName = "SAMPLE.MAP"
     static let volumeName = "SAMPLE.001"
 
+    /// Reads the copy inside an app or a screensaver.
+    public static func load(from bundle: Bundle) throws -> InstalledAssets {
+        guard let folder = bundle.url(forResource: "Sample", withExtension: nil) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return try load(from: folder)
+    }
+
     /// Reads it from the folder that comes with the app.
     public static func load(from folder: URL) throws -> InstalledAssets {
         let files = try GameFiles(
