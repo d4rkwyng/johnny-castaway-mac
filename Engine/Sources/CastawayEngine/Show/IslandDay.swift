@@ -1,19 +1,28 @@
 /// A whole day on an island of our own, for files that come with one: the crab
-/// gets up, has things to do, and goes to bed. Each part of the day is a session
-/// with its own light, which comes slowly while the crab goes on. Then the next
-/// day begins, with other things to do.
+/// gets up, has things to do, and goes to bed. The day is as long as Johnny's, so
+/// each part of it has many sessions. All of a part have the same light, and the
+/// next one's comes slowly while the crab goes on.
 enum IslandDay {
     struct Part: Sendable {
         let name: String
         /// Which of the three skies. nil is the night's.
         let sky: Int?
-        /// What it always begins and ends with.
-        var first: [SceneID] = []
-        var last: [SceneID] = []
-        /// What it may do in between, in this order, and how many of these.
+        /// What the part begins with.
+        var opening: [SceneID] = []
+        /// What it does in between, and how many of these there are in a session.
         let pool: [SceneID]
         let count: Int
+        /// Those of the pool that come before or after the others.
+        var early: Set<SceneID> = []
+        var late: Set<SceneID> = []
     }
+
+    /// How a night goes: it's up for a while, goes to bed, and sleeps.
+    static let gettingUp = SceneID(file, 44), goingToBed = SceneID(file, 29)
+    static let sleeping = ids(40, 41, 42, 43)
+    static let sleepsPerSession = 4
+    /// Little things to do after every other scene, so the day isn't in a hurry.
+    static let quiet = ids(45, 46, 47, 48, 49)
 
     /// How strong red, green and blue are in the light of a part of the day.
     struct Light: Equatable, Sendable {
@@ -59,6 +68,10 @@ enum IslandDay {
         }
     }
 
+    /// What gives light at night. The original has nothing by this name.
+    static let fireSheet = "FIRE.BMP"
+    static let firelight = Light(red: 1, green: 0.94, blue: 0.9)
+
     static let file = "CRAB"
     static var fileName: String { file + ".ADS" }
 
@@ -103,40 +116,38 @@ enum IslandDay {
         Scene(file, 37, "Has a visitor, and a flower for her", from: .d, to: .a, shift: 0...0, [.touchesWater]),
         Scene(file, 38, "Has a visitor, and a boot for her", from: .d, to: .a, shift: 0...0, [.touchesWater]),
         Scene(file, 39, "Talks to a friend", from: .d, to: .d, shift: -272...40),
+        Scene(file, 40, "Dreams", shift: -272...40, [.night]),
+        Scene(file, 41, "Sleeps, and so does the gull", shift: -272...40, [.night]),
+        Scene(file, 42, "Sleeps, and is looked at", shift: 0...0, [.night, .touchesWater]),
+        Scene(file, 43, "Sleeps while a ship goes by", shift: -272...40, [.night]),
+        Scene(file, 44, "Gets up at night", to: .d, shift: -272...40, [.night]),
+        Scene(file, 45, "Does nothing much", from: .d, to: .f, shift: -272...40),
+        Scene(file, 46, "Draws in the sand", from: .d, to: .d, shift: -272...40),
+        Scene(file, 47, "Blows bubbles", from: .d, to: .d, shift: -272...40),
+        Scene(file, 48, "Juggles", from: .d, to: .d, shift: -272...40),
+        Scene(file, 49, "Meets a snail", from: .d, to: .f, shift: -272...40),
     ]
     /// Of these, one in a session is enough.
     static let alike: [Set<SceneID>] = [Set(ids(8, 35, 36)), Set(ids(15, 37, 38))]
     static let byID = Dictionary(uniqueKeysWithValues: scenes.map { ($0.id, $0) })
 
+    /// What it may do at any time while it's light.
+    private static let anytime = ids(
+        4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39)
     static let parts: [Part] = [
-        Part(name: "morning", sky: 0, first: ids(1), pool: ids(33, 2, 3, 4, 5, 6), count: 3),
-        Part(name: "midday", sky: 1, last: ids(13), pool: ids(7, 8, 35, 36, 9, 10, 11, 12, 30, 31, 32), count: 3),
-        Part(name: "afternoon", sky: 1, pool: ids(34, 14, 39, 15, 37, 38, 16, 17, 18, 19, 20, 21, 22), count: 4),
-        Part(name: "evening", sky: 2, pool: ids(10, 16, 23, 24, 25), count: 3),
-        Part(name: "night", sky: nil, last: ids(29), pool: ids(26, 27, 28), count: 2),
+        Part(name: "morning", sky: 0, opening: ids(1), pool: ids(2, 3) + anytime, count: 5, early: Set(ids(2, 3))),
+        Part(name: "midday", sky: 1, pool: anytime, count: 5),
+        Part(name: "afternoon", sky: 1, pool: anytime, count: 5),
+        Part(name: "evening", sky: 2, pool: ids(23, 25) + anytime, count: 5, late: Set(ids(25))),
+        Part(name: "night", sky: nil, pool: ids(23, 24, 26, 27, 28, 39, 45, 47), count: 1),
     ]
 
     private static func ids(_ numbers: Int...) -> [SceneID] { numbers.map { SceneID(file, $0) } }
 
-    /// The part that comes next. The first goes by the clock, and from there the
-    /// day goes on at its own speed. Whoever wants only day or only night, or
-    /// night when it's night outside, gets that.
-    static func part(after last: Int?, hour: Int, light: ShowSettings.Light, isNight: Bool) -> Int {
-        let night = parts.count - 1
-        let next: Int
-        if let last {
-            next = (last + 1) % parts.count
-        } else {
-            switch hour {
-            case 5..<11: next = 0
-            case 11..<14: next = 1
-            case 14..<18: next = 2
-            case 18..<21: next = 3
-            default: next = night
-            }
-        }
-        if case .cycle = light { return next }
-        if isNight { return night }
-        return next == night ? 0 : next
+    /// The part that's on now, by the same clock as Johnny's day and night.
+    static func part(light: ShowSettings.Light, minuteOfDay: Int) -> Int {
+        guard let share = light.shareOfDay(minuteOfDay: minuteOfDay) else { return parts.count - 1 }
+        // Until when each part but the night goes.
+        return [0.25, 0.52, 0.78].firstIndex { share < $0 } ?? 3
     }
 }

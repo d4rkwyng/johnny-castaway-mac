@@ -84,7 +84,7 @@ struct Canvas: Equatable, Sendable {
 
     /// The numbers 0 to 63 in a square, spread so that any first few of them are
     /// evenly apart.
-    private static let pattern: [Int] = (0..<64).map { place in
+    static let pattern: [Int] = (0..<64).map { place in
         let x = place & 7, y = place >> 3
         var number = 0
         for bit in 0..<3 {

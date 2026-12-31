@@ -13,8 +13,10 @@ struct SessionPlanner {
     /// What the next session of a day of its own is made of.
     struct Program {
         let part: IslandDay.Part
-        /// How often each scene was on since the show began.
-        let timesShown: [SceneID: Int]
+        /// Whether another part, or nothing, was on before.
+        let isNew: Bool
+        /// When each scene was last on, in scenes since the show began.
+        let lastShown: [SceneID: Int]
         /// How the island is now. It stays like that if it can.
         var now: Setting?
     }
@@ -39,7 +41,7 @@ struct SessionPlanner {
 
     func plan(dice: inout Dice) -> SessionPlan {
         if let id = settings.forcedScene, let scene = SceneCatalog.scene(id) {
-            let part = IslandDay.parts.first { ($0.first + $0.pool + $0.last).contains(id) }
+            let part = IslandDay.parts.first { ($0.opening + $0.pool).contains(id) }
             let night = isNight || scene.is(.night)
             // A chapter by itself still gets the raft of its own day.
             let ownChapter = Story.chapters.firstIndex(of: id).map { $0 + 1 }
@@ -89,44 +91,79 @@ struct SessionPlanner {
             chapter: chapter)
     }
 
-    /// A part of the crab's day. What it hasn't done for longest comes first, so
-    /// nothing comes back before all of its part of the day was on.
+    /// A session of the crab's day. What it hasn't done for longest comes first,
+    /// so little comes back before everything else was on.
     func plan(_ program: Program, dice: inout Dice) -> SessionPlan {
-        let part = program.part
-        let fixed = (part.first + part.last).compactMap(SceneCatalog.scene)
+        let part = program.part, isNight = part.sky == nil
+        let opening = (program.isNew ? part.opening : []).compactMap(SceneCatalog.scene)
         let pool = part.pool.compactMap(SceneCatalog.scene)
         var chosen: [Scene] = []
 
+        func lastShown(_ scene: Scene) -> Int {
+            // Those that are alike take turns.
+            let group = IslandDay.alike.first { $0.contains(scene.id) } ?? [scene.id]
+            return group.map { program.lastShown[$0] ?? -1 }.max() ?? -1
+        }
         func pick(from scenes: [Scene]) -> Scene? {
             let done = Set(chosen.map(\.id))
-            let left = scenes.filter { scene in
+            var left = scenes.filter { scene in
                 !done.contains(scene.id)
                     && !IslandDay.alike.contains { $0.contains(scene.id) && !$0.isDisjoint(with: done) }
             }
-            let times = left.map { program.timesShown[$0.id] ?? 0 }
-            let rarest = zip(left, times).filter { $0.1 == times.min() }.map(\.0)
-            let fresh = rarest.filter { !progress.recentScenes.contains($0.id) }
-            return dice.pick(fresh.isEmpty ? rarest : fresh)
+            // Of those that are alike, only what was on longest ago.
+            left = left.filter { scene in
+                guard let group = IslandDay.alike.first(where: { $0.contains(scene.id) }) else { return true }
+                let own = program.lastShown[scene.id] ?? -1
+                return group.allSatisfy { other in
+                    !left.contains { $0.id == other } || own <= program.lastShown[other] ?? -1
+                }
+            }
+            left.sort { lastShown($0) < lastShown($1) }
+            let never = left.prefix { lastShown($0) < 0 }
+            let oldest = never.isEmpty ? left.prefix(max(2, left.count / 4)) : never
+            let fresh = oldest.filter { !progress.recentScenes.contains($0.id) }
+            return dice.pick(fresh.isEmpty ? Array(oldest) : fresh)
         }
 
         // The first choice settles where the island is. If too little suits
         // that place, it's the usual one, which suits nearly everything.
         if let scene = pick(from: pool) { chosen.append(scene) }
-        var limits = self.limits(after: fixed + chosen, dice: &dice)
+        var limits = self.limits(after: opening + chosen, dice: &dice)
         let other = limits
         if let now = program.now { limits = Limits(place: now.offset, tide: settings.tide ?? now.tide) }
         func fits(_ scene: Scene) -> Bool {
             scene.suits(limits.place) && !(settings.tide == nil && limits.tide == .low && scene.is(.touchesWater))
         }
-        if !(fixed + chosen).allSatisfy(fits) || pool.filter(fits).count < part.count { limits = other }
-        if pool.filter(fits).count < part.count, (fixed + chosen).allSatisfy({ $0.suits(Self.usualPlace) }) {
+        if !(opening + chosen).allSatisfy(fits) || pool.filter(fits).count < part.count { limits = other }
+        if pool.filter(fits).count < part.count, (opening + chosen).allSatisfy({ $0.suits(Self.usualPlace) }) {
             limits = Limits(place: Self.usualPlace, tide: settings.tide ?? .high)
         }
         while chosen.count < part.count, let scene = pick(from: pool.filter(fits)) { chosen.append(scene) }
-        // In the order of the day: the wash before the breakfast, the sunset last.
-        chosen = pool.filter { scene in chosen.contains { $0.id == scene.id } }
-        let scenes = part.first.compactMap(SceneCatalog.scene) + chosen + part.last.compactMap(SceneCatalog.scene)
-        var setting = self.setting(for: scenes, within: limits, isNight: part.sky == nil, storyChapter: storyChapter)
+        chosen = chosen.filter { part.early.contains($0.id) }
+            + chosen.filter { !part.early.contains($0.id) && !part.late.contains($0.id) }
+            + chosen.filter { part.late.contains($0.id) }
+
+        var scenes = opening
+        if isNight {
+            // The first time it was still up. Later it gets up for a moment.
+            if !program.isNew { scenes += [IslandDay.gettingUp].compactMap(SceneCatalog.scene) }
+            scenes += chosen + [IslandDay.goingToBed].compactMap(SceneCatalog.scene)
+            let sleeping = IslandDay.sleeping.compactMap(SceneCatalog.scene).filter(fits)
+            for _ in 0..<IslandDay.sleepsPerSession {
+                guard let scene = pick(from: sleeping) else { break }
+                chosen.append(scene)
+                scenes.append(scene)
+            }
+        } else {
+            let quiet = IslandDay.quiet.compactMap(SceneCatalog.scene).filter(fits)
+            for (number, scene) in chosen.enumerated() {
+                scenes.append(scene)
+                guard number % 2 == 1, let between = pick(from: quiet) else { continue }
+                chosen.append(between)
+                scenes.append(between)
+            }
+        }
+        var setting = self.setting(for: scenes, within: limits, isNight: isNight, storyChapter: storyChapter)
         setting.sky = part.sky
         return SessionPlan(scenes: scenes, setting: setting, chapter: nil)
     }

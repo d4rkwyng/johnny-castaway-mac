@@ -22,6 +22,22 @@ public struct ShowSettings: Codable, Equatable, Sendable {
 
         static let usualStart = 9
 
+        /// How much of the day is over, from 0 to 1, or nil at night. Where it's
+        /// always day, that goes through its hours again and again.
+        func shareOfDay(minuteOfDay: Int) -> Double? {
+            guard !isNight(minuteOfDay: minuteOfDay) else { return nil }
+            func since(_ hour: Int, within minutes: Int) -> Int {
+                ((minuteOfDay - hour * 60) % minutes + minutes) % minutes
+            }
+            switch self {
+            case .cycle(let start): return Double(since(start, within: 480)) / 360
+            case .alwaysDay, .alwaysNight: return Double(since(Self.usualStart, within: 360)) / 360
+            case .realNight(let from, let to):
+                let length = ((from - to) * 60 % 1440 + 1440) % 1440
+                return Double(since(to, within: 1440)) / Double(length == 0 ? 1440 : length)
+            }
+        }
+
         func isNight(minuteOfDay: Int) -> Bool {
             switch self {
             case .alwaysDay: return false

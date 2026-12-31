@@ -14,6 +14,8 @@ struct Stage {
     private(set) var scenery: Scenery?
     /// What has been drawn since the background was laid down.
     private(set) var strokes: [Stroke] = []
+    /// Where something glows in the picture, and how far that reaches.
+    private(set) var lamps: [(place: Point, reach: Double)] = []
 
     /// Sets up the island for a session.
     mutating func set(_ scenery: Scenery) {
@@ -51,6 +53,7 @@ struct Stage {
 
     mutating func layBackground(time: Timebase) {
         strokes.removeAll(keepingCapacity: true)
+        lamps.removeAll(keepingCapacity: true)
         picture.copy(Canvas.area, from: background)
         guard let scenery else { return }
         scenery.drawWaves(on: &picture, added: added, time: time)
@@ -59,6 +62,9 @@ struct Stage {
 
     mutating func draw(_ stroke: Stroke) {
         strokes.append(stroke)
+        if case .sprite(let sheet, let number, let place, _, _) = stroke, sheet.glows, let size = sheet[number] {
+            lamps.append((Point(x: place.x + size.width / 2, y: place.y + size.height / 2), Double(size.height) * 4))
+        }
         Self.draw(stroke, on: &picture)
     }
 

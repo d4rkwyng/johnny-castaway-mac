@@ -156,6 +156,9 @@ extension PaletteColor {
 
     /// The color for each result of `Dithering.pairs`.
     static func blends(of palette: [PaletteColor]) -> [PaletteColor] {
+        if palette.count > 16 {
+            return stride(from: 0, to: palette.count, by: 16).flatMap { PaletteColor.blends(of: Array(palette[$0..<min($0 + 16, palette.count)])) }
+        }
         let black = PaletteColor(red: 0, green: 0, blue: 0)
         let colors = palette.prefix(16) + Array(repeating: black, count: max(0, 16 - palette.count))
         var blends = [PaletteColor](repeating: black, count: 256)

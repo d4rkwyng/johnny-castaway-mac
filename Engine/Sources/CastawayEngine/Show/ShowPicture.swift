@@ -10,8 +10,45 @@ public struct ShowPicture: Equatable, Sendable {
     public static let height = Canvas.height
 
     public let pixels: [UInt8]
-    /// 16 colors. They get darker during a fade, and the pixels stay the same.
+    /// 16 colors. They change with the light, and the pixels stay the same. Near a
+    /// fire there are more: 16 for each step from the dark to the light.
     public let palette: [PaletteColor]
+    /// For every pixel which of these steps it's in, or nil if all are in the first.
+    var steps: [UInt8]?
+
+    init(pixels: [UInt8], palette: [PaletteColor], steps: [UInt8]? = nil) {
+        self.pixels = pixels
+        self.palette = palette
+        self.steps = steps
+    }
+
+    /// How many steps there are from the dark to the light of a fire.
+    static let lightSteps = 6
+
+    /// Which step each pixel is in. Between two of them the pixels take turns, so
+    /// the light has no edges.
+    static func steps(around lamps: [(place: Point, reach: Double)]) -> [UInt8] {
+        var steps = [UInt8](repeating: 0, count: width * height)
+        for lamp in lamps {
+            let reach = Int(lamp.reach.rounded(.up))
+            let area = Area(x: lamp.place.x - reach, y: lamp.place.y - reach, width: reach * 2, height: reach * 2)
+                .intersection(Canvas.area)
+            guard !area.isEmpty else { continue }
+            for y in area.top..<area.bottom {
+                let down = Double(y - lamp.place.y) * 1.3
+                for x in area.left..<area.right {
+                    let across = Double(x - lamp.place.x)
+                    let away = (across * across + down * down).squareRoot() / lamp.reach
+                    guard away < 1 else { continue }
+                    let strength = min(1, (1 - away) * 1.3) * Double(lightSteps)
+                    let step = UInt8(min(Double(lightSteps), strength + Double(Canvas.pattern[(y & 7) << 3 | x & 7]) / 64))
+                    let index = y * width + x
+                    if step > steps[index] { steps[index] = step }
+                }
+            }
+        }
+        return steps
+    }
 
     /// Four bytes per pixel: red, green, blue and 255. With `blendsDithering`,
     /// checkerboards of two colors become the shade in between.
@@ -21,7 +58,7 @@ public struct ShowPicture: Equatable, Sendable {
         let mask = blendsDithering ? 0xFF : 0xF
         return [UInt8](unsafeUninitializedCapacity: numbers.count * 4) { buffer, filled in
             for (index, number) in numbers.enumerated() {
-                let color = colors[Int(number) & mask]
+                let color = colors[(Int(number) & mask) + Int(steps?[index] ?? 0) * (mask + 1)]
                 buffer[index * 4] = color.red
                 buffer[index * 4 + 1] = color.green
                 buffer[index * 4 + 2] = color.blue
@@ -35,7 +72,7 @@ public struct ShowPicture: Equatable, Sendable {
 
     /// Compares the memory as a whole. Hosts do this for every picture.
     public static func == (a: ShowPicture, b: ShowPicture) -> Bool {
-        guard a.palette == b.palette, a.pixels.count == b.pixels.count else { return false }
+        guard a.palette == b.palette, a.pixels.count == b.pixels.count, a.steps == b.steps else { return false }
         return a.pixels.withUnsafeBytes { one in
             b.pixels.withUnsafeBytes { two in
                 one.baseAddress == two.baseAddress || memcmp(one.baseAddress!, two.baseAddress!, one.count) == 0
@@ -62,6 +99,11 @@ public struct ShowPicture: Equatable, Sendable {
         bytes.withMemoryRebound(to: UInt32.self, capacity: pixels.count) { target in
             colors.table.withUnsafeBufferPointer { table in
                 numbers.withUnsafeBufferPointer { source in
+                    if let steps {
+                        let size = Int(mask) + 1
+                        for index in source.indices { target[index] = table[Int(source[index] & mask) + Int(steps[index]) * size] }
+                        return
+                    }
                     for index in source.indices { target[index] = table[Int(source[index] & mask)] }
                 }
             }
@@ -84,7 +126,7 @@ public struct ScreenColors {
     public let space: CGColorSpace
     /// Whether checkerboards of two colors become the shade in between.
     public let blendsDithering: Bool
-    /// 16 pixels, or 256 for the blends: blue, green, red and 255 in memory.
+    /// 16 pixels, or 256 for the blends, for each step of light: blue, green, red and 255 in memory.
     fileprivate let table: [UInt32]
 
     /// Without a space that these colors can be put in, they stay in sRGB.

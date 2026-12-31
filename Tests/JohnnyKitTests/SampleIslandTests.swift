@@ -97,29 +97,33 @@ final class SampleIslandTests: XCTestCase {
         XCTAssertFalse(Show.allScenes.contains(.arrival), "it must never come by chance")
     }
 
-    /// The crab's day goes from getting up to going to bed, and three days show
-    /// everything it does. Whatever time it is, the light suits the scene.
+    /// The crab's day is as long as Johnny's, six hours and then two of night. It
+    /// gets up once, sleeps for most of the night, and does everything it can.
     func testCrabHasAWholeDay() throws {
         let files = try SampleIsland.load(from: folder).files
         var settings = ShowSettings()
         settings.showsIntro = false
         settings.wipes = false
-        let morning = Date(timeIntervalSince1970: 1_798_700_400) // 7:00 UTC
+        var now = Date(timeIntervalSince1970: 1_798_707_600) // 9:00 UTC
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
-        let show = Show(files: files, seed: 4, settings: settings, clock: Show.Clock(calendar: calendar) { morning })
+        let show = Show(files: files, seed: 4, settings: settings, clock: Show.Clock(calendar: calendar) { now })
         var sessions: [[SceneID]] = []
-        while sessions.count < 15 {
+        while sessions.count <= 96 {
             show.step()
-            if show.sessionCount > sessions.count { sessions.append(show.sessionScenes) }
+            sessions.append(show.sessionScenes)
             show.startNewSession()
+            now += 5 * 60
         }
-        XCTAssertEqual(sessions[0].first, SceneID("CRAB", 1), "it gets up")
-        XCTAssertEqual(sessions[4].last, SceneID("CRAB", 29), "it goes to bed")
-        XCTAssertEqual(sessions[5].first, SceneID("CRAB", 1), "and gets up again")
-        XCTAssertGreaterThanOrEqual(sessions[0..<5].joined().count, 16)
-        for session in sessions { XCTAssertEqual(Set(session).count, session.count) }
-        XCTAssertGreaterThanOrEqual(Set(sessions.joined()).count, 28)
+        func crab(_ numbers: Int...) -> [SceneID] { numbers.map { SceneID("CRAB", $0) } }
+        XCTAssertEqual(sessions.indices.filter { sessions[$0].contains(crab(1)[0]) }, [0, 96], "it gets up once a day")
+        for (index, session) in sessions.enumerated() {
+            XCTAssertEqual(Set(session).count, session.count)
+            let isNight = (72..<96).contains(index)
+            XCTAssertEqual(session.contains(crab(29)[0]), isNight, "it goes to bed at night, session \(index)")
+            if isNight { XCTAssertTrue(Set(crab(40, 41, 42, 43)).isSuperset(of: session.suffix(3)), "and sleeps") }
+        }
+        XCTAssertEqual(Set(sessions.joined()), Set(Show.islandDayScenes))
     }
 
     /// From the evening to the night the light takes its time.
@@ -128,19 +132,44 @@ final class SampleIslandTests: XCTestCase {
         var settings = ShowSettings()
         settings.showsIntro = false
         settings.decoration = .none
-        let evening = Date(timeIntervalSince1970: 1_798_743_600) // 19:00 UTC
+        var now = Date(timeIntervalSince1970: 1_798_727_400) // 14:30 UTC
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
-        let show = Show(files: files, seed: 3, settings: settings, clock: Show.Clock(calendar: calendar) { evening })
+        let show = Show(files: files, seed: 3, settings: settings, clock: Show.Clock(calendar: calendar) { now })
+        show.step()
+        now += 3600
         while show.sessionCount < 2 { show.step() }
         var reds = [Int(show.picture.palette[15].red)]
-        for _ in 0..<600 {
+        for _ in 0..<700 {
             show.step()
             reds.append(Int(show.picture.palette[15].red))
         }
         XCTAssertEqual(reds[0], 255)
-        XCTAssertLessThan(reds[600], 190)
+        XCTAssertLessThan(reds[700], 190)
         for (before, after) in zip(reds, reds.dropFirst()) { XCTAssertTrue((0...2).contains(before - after)) }
+    }
+
+    /// A fire doesn't get dark with the night, and it lights up what's near it.
+    func testFireLightsUpTheNight() throws {
+        let files = try SampleIsland.load(from: folder).files
+        var settings = ShowSettings()
+        settings.showsIntro = false
+        settings.decoration = .none
+        settings.forcedScene = SceneID("CRAB", 28)
+        settings.light = .alwaysNight
+        let show = Show(files: files, seed: 1, settings: settings)
+        show.step()
+        XCTAssertEqual(show.picture.palette.count, 16)
+        XCTAssertLessThan(show.picture.rgbaReds.max() ?? 0, 190)
+        for _ in 0..<270 { show.step() }
+        XCTAssertGreaterThan(show.picture.palette.count, 16)
+        let reds = show.picture.rgbaReds
+        XCTAssertEqual(reds.max(), 255)
+        XCTAssertLessThan(reds[0], 190, "the sky far away stays dark")
+        XCTAssertGreaterThan(reds.filter { $0 > 230 }.count, 3000, "the sand is lit too")
+        #if canImport(CoreGraphics)
+        XCTAssertNotNil(show.picture.cgImage())
+        #endif
     }
 
     /// The crab writes the name once. After that it's there already.
@@ -185,5 +214,12 @@ final class SampleIslandTests: XCTestCase {
         XCTAssertEqual(sample.progress.chapter, 2)
         XCTAssertEqual(story.progress, before)
         sample.restart()
+    }
+}
+
+private extension ShowPicture {
+    var rgbaReds: [UInt8] {
+        let rgba = rgba()
+        return stride(from: 0, to: rgba.count, by: 4).map { rgba[$0] }
     }
 }
