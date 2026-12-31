@@ -700,7 +700,11 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
                 self.start(files, in: dir)
                 // Later imports need a word only if the screensaver was left out.
                 if AssetLocator.isSaverInstalled, isFirstImport || !saverReady {
-                    self.offerScreenSaver(ready: saverReady)
+                    // Not over the opening picture.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+                        guard let self, self.gameFiles != nil, self.window.attachedSheet == nil else { return }
+                        self.offerScreenSaver(ready: saverReady)
+                    }
                 }
             }
             if let island { playArrival(on: island, then: play) } else { play() }
