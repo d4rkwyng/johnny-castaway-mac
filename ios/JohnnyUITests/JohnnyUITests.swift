@@ -149,6 +149,7 @@ final class JohnnyUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(2)
         snap("welcome-landscape")
+        XCTAssertTrue(app.buttons["How do I get the files?"].isHittable, "It needs scrolling in landscape")
         XCUIDevice.shared.orientation = .portrait
         sleep(1)
         app.buttons["How do I get the files?"].tap()

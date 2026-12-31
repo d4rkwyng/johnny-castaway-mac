@@ -26,7 +26,6 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
     private let stack = UIStackView()
     /// Under the big button: help, and removing the files.
     private let links = UIStackView()
-    private var iconSize: NSLayoutConstraint!
 
     /// `notice` explains why the files are asked for again.
     init(importer: AssetImporter, isWelcome: Bool, isForSound: Bool = false, notice: String? = nil,
@@ -62,12 +61,11 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
 
     // MARK: - Layout
 
-    /// Tightens the page on a phone in landscape, so the buttons show
-    /// without scrolling.
+    /// Tightens the page on a phone in landscape and leaves out the icon, so
+    /// the buttons show without scrolling.
     private func fitHeight() {
         let short = traitCollection.verticalSizeClass == .compact
-        iconSize.constant = short ? 52 : 96
-        icon.layer.cornerRadius = iconSize.constant * 0.23
+        icon.isHidden = short
         stack.spacing = short ? 12 : 18
         let sideBySide = short && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         links.axis = sideBySide ? .horizontal : .vertical
@@ -101,9 +99,9 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
     private func buildUI() {
         icon.contentMode = .scaleAspectFit
         icon.layer.cornerCurve = .continuous
+        icon.layer.cornerRadius = 22
         icon.clipsToBounds = true
-        iconSize = icon.widthAnchor.constraint(equalToConstant: 96)
-        iconSize.isActive = true
+        icon.widthAnchor.constraint(equalToConstant: 96).isActive = true
         icon.heightAnchor.constraint(equalTo: icon.widthAnchor).isActive = true
 
         let heading = label(
