@@ -40,6 +40,7 @@ public final class GameFiles: Sendable {
         palette = try Artwork.palette(from: ChunkedEntry(name: "JOHNCAST.PAL", archive: archive))
         self.reels = reels
         self.screenplays = screenplays
+        sheets[IslandDay.fireSheet]?.glows = true
         self.sheets = sheets
         self.backdrops = backdrops
         try checkNothingIsMissing()

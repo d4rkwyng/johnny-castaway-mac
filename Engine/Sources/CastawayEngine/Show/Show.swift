@@ -94,10 +94,11 @@ public final class Show {
     /// Stands in for `progress` while a chapter is forced, so that scenes still
     /// don't repeat and the real story isn't touched.
     private var forcedProgress = StoryProgress()
-    /// For files with a day of their own: which part of it is on, and how often
-    /// each of its scenes was.
+    /// For files with a day of their own: which part of it is on, and when each
+    /// of its scenes was, counted in scenes.
     private var partOfDay: Int?
-    private var timesShown: [SceneID: Int] = [:]
+    private var lastShown: [SceneID: Int] = [:]
+    private var scenesShown = 0
     /// Where the crab is once the session is over. It goes on from there.
     private var lastPlace: Place?
     private var light = IslandDay.Light()
@@ -161,9 +162,14 @@ public final class Show {
     }
 
     public var picture: ShowPicture {
-        ShowPicture(
-            pixels: stage.picture.pixels,
-            palette: light == IslandDay.Light() ? files.palette : files.palette.map(light.color))
+        guard light != IslandDay.Light() else { return ShowPicture(pixels: stage.picture.pixels, palette: files.palette) }
+        let palette = files.palette.prefix(16)
+        guard !stage.lamps.isEmpty else { return ShowPicture(pixels: stage.picture.pixels, palette: palette.map(light.color)) }
+        let count = ShowPicture.lightSteps
+        let lit = (0...count).flatMap { step in
+            palette.map(light.toward(IslandDay.firelight, share: Double(step) / Double(count)).color)
+        }
+        return ShowPicture(pixels: stage.picture.pixels, palette: lit, steps: ShowPicture.steps(around: stage.lamps))
     }
 
     /// Drops what's on and begins a new session with the present settings.
@@ -366,16 +372,23 @@ public final class Show {
         case .always(let fixed): holiday = fixed
         case .byCalendar: holiday = Holiday(month: date.month ?? 0, day: date.day ?? 0)
         }
-        let isNight = settings.light.isNight(minuteOfDay: (date.hour ?? 0) * 60 + (date.minute ?? 0))
+        let minuteOfDay = (date.hour ?? 0) * 60 + (date.minute ?? 0)
+        let isNight = settings.light.isNight(minuteOfDay: minuteOfDay)
 
         let isForced = settings.forcedChapter != nil
         let planner = SessionPlanner(
             settings: settings, progress: isForced ? forcedProgress : progress, isNight: isNight, holiday: holiday)
         let plan: SessionPlan
         if files.hasIslandDay, settings.forcedScene == nil, !isForced {
-            partOfDay = IslandDay.part(after: partOfDay, hour: date.hour ?? 0, light: settings.light, isNight: isNight)
-            plan = planner.plan(.init(part: IslandDay.parts[partOfDay!], timesShown: timesShown, now: before), dice: &dice)
-            for scene in plan.scenes { timesShown[scene.id, default: 0] += 1 }
+            let part = IslandDay.part(light: settings.light, minuteOfDay: minuteOfDay)
+            plan = planner.plan(
+                .init(part: IslandDay.parts[part], isNew: part != partOfDay, lastShown: lastShown, now: before),
+                dice: &dice)
+            partOfDay = part
+            for scene in plan.scenes {
+                scenesShown += 1
+                lastShown[scene.id] = scenesShown
+            }
         } else {
             plan = planner.plan(dice: &dice)
         }

@@ -23,6 +23,8 @@ struct SpriteSheet: Sendable {
 
     let sprites: [Sprite]
     let pixels: [UInt8]
+    /// Whether these are flames and the like, which light up what's near them.
+    var glows = false
 
     subscript(number: Int) -> Sprite? {
         sprites.indices.contains(number) ? sprites[number] : nil

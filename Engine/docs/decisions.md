@@ -130,11 +130,22 @@ order as here. Where nothing is left to chance, they come mostly within 0.3
 seconds of each other, and never more than 0.7 apart.
 
 **The crab's day.** Our own island isn't part of the original, so its scenes don't
-go by chance. Morning, midday, afternoon, evening and night are a session each,
-and what the crab hasn't done for longest comes first. If the next part of the day
-suits the place where the island is, it goes on there without a wipe, and the light
-changes within half a minute while the crab is busy. At each change of light the
-picture is a pattern of the two skies, and the palette goes along with it.
+go by chance. The day is as long as Johnny's, six hours and two of night by the same
+clock, and has a morning, midday, afternoon, evening and night with their own light.
+Each of them has many sessions, and what the crab hasn't done for longest comes first.
+At night it sleeps, and gets up for a moment in each session. If the next session suits
+the place where the island is, it goes on there without a wipe. Between two parts of
+the day the light changes within half a minute while the crab is busy. The picture is
+then a pattern of the two skies, and the palette goes along with it.
+
+The crab keeps Johnny's pace. Played by themselves, 47 of Johnny's scenes take 28
+seconds in the middle, and he walks 45 dots in a second. The crab's were drawn at less
+than half of that, so `quicken` in Scripts/make-sample.py leaves out every other frame,
+or every third where animals are the show. Only its sleep keeps its time.
+
+At night the palette is darker, which would make a fire dark too. So sprites in
+`FIRE.BMP` glow: they and what's near them get steps of a second, warmer palette. The
+original has no file by that name, and its pictures stay as they are.
 
 Decorations are drawn behind the crab, because it spends its day in front of where
 they stand. In the original they are drawn last, over Johnny. The crab also keeps
