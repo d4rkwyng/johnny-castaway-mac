@@ -21,9 +21,12 @@ import ScreenSaver
 public final class JohnnyCastawayView: ScreenSaverView {
 
     private var runner: ShowRunner?
-    /// Set once Johnny has been shown; later starts are restarts (view
-    /// re-shown, un-occluded) and skip the title picture.
-    private var introPlayed = false
+    /// Set once something has been shown, to whether that was the sample
+    /// island. Later starts are restarts (view re-shown, un-occluded) and skip
+    /// the title picture, unless the game files have come or gone since.
+    private var introPlayedForSample: Bool?
+    /// On the sample island: how to add the game files.
+    private var hint: NSView?
     private var soundPlayer: SoundPlayer?
     private var wasStarted = false
     /// The one view that is heard. Each display has its own show, and the
@@ -84,10 +87,21 @@ public final class JohnnyCastawayView: ScreenSaverView {
 
     @objc private func saverDidStart(_ note: Notification) {
         soundPlayer?.isMuted = false
+        guard runner != nil, introPlayedForSample == true else { return }
+        // This view may have been the desktop picture since before the game
+        // files came.
+        if loadAssets()?.isSample == false {
+            stopShow()
+            startShow()
+        } else {
+            showHint()
+        }
     }
 
     @objc private func saverDidStop(_ note: Notification) {
         soundPlayer?.isMuted = true
+        hint?.removeFromSuperview()
+        hint = nil
     }
 
     @objc private func willStop(_ note: Notification) {
@@ -104,6 +118,8 @@ public final class JohnnyCastawayView: ScreenSaverView {
     public override func layout() {
         super.layout()
         updateScreen()
+        // Nothing else draws a still picture again.
+        if treatAsPreview { screen.redraw() }
     }
 
     public override func viewDidChangeBackingProperties() {
@@ -148,6 +164,9 @@ public final class JohnnyCastawayView: ScreenSaverView {
             NotificationCenter.default.removeObserver(observer)
             occlusionObserver = nil
         }
+        // macOS 15 sometimes never calls startAnimation for a preview, which
+        // then stayed black.
+        if window != nil, treatAsPreview { showStaticPreview() }
         guard let window, !treatAsPreview else { return }
         if wasStarted, runner == nil {
             startShow()
@@ -167,6 +186,8 @@ public final class JohnnyCastawayView: ScreenSaverView {
     private func stopShow() {
         runner?.stop()
         runner = nil
+        hint?.removeFromSuperview()
+        hint = nil
         if Self.soundOwner === self { Self.soundOwner = nil }
     }
 
@@ -183,8 +204,16 @@ public final class JohnnyCastawayView: ScreenSaverView {
 
     // MARK: - The show
 
+    /// The game files, or the island that comes with the screensaver.
+    private func loadAssets() -> InstalledAssets? {
+        if let folder = AssetLocator.find(), let files = try? GameFiles(folder: folder) {
+            return InstalledAssets(directory: folder, files: files)
+        }
+        return try? SampleIsland.load(from: Bundle(for: JohnnyCastawayView.self))
+    }
+
     private func startShow() {
-        guard let folder = AssetLocator.find(), let files = try? GameFiles(folder: folder) else {
+        guard let assets = loadAssets() else {
             showMissingAssetsMessage()
             return
         }
@@ -198,21 +227,62 @@ public final class JohnnyCastawayView: ScreenSaverView {
         // as wallpaper, but never play audio under the user's desktop.
         if Self.soundOwner == nil { Self.soundOwner = self }
         let isHeard = settings.soundEnabled && Self.soundOwner === self
-        let sound = isHeard ? SoundPlayer(folder: folder) : nil
+        let sound = isHeard ? SoundPlayer(folder: assets.directory) : nil
         sound?.isMuted = !Self.screensaverEngineRunning
         soundPlayer = sound
 
         let runner = ShowRunner(
-            files: files, sound: sound, story: StoryKeeper(defaults: settings.defaults ?? .standard),
-            showsIntro: !introPlayed
+            files: assets.files, sound: sound,
+            story: assets.isSample ? .forSample() : StoryKeeper(defaults: settings.defaults ?? .standard),
+            showsIntro: introPlayedForSample != assets.isSample
         ) { [weak self] picture in
             self?.screen.show(picture)
         }
-        introPlayed = true
+        introPlayedForSample = assets.isSample
         screen.look = settings.look
         screen.scale = window?.backingScaleFactor
         self.runner = runner
         runner.restart()
+        // Not on the desktop picture, which this view also is.
+        if assets.isSample, Self.screensaverEngineRunning { showHint() }
+    }
+
+    /// Says for a while where the castaway is.
+    private func showHint() {
+        hint?.removeFromSuperview()
+        let label = NSTextField(wrappingLabelWithString: AssetLocator.find() == nil
+            ? "The castaway comes with the original 1992 screensaver. Add it in the Johnny Castaway app, or under Options…"
+            : "The game files are damaged. Add them again in the Johnny Castaway app, or under Options…")
+        label.isSelectable = false
+        label.font = .systemFont(ofSize: 17, weight: .medium)
+        label.textColor = .white
+        label.alignment = .center
+        // The sky behind it is pale.
+        let box = NSView()
+        box.wantsLayer = true
+        box.layer?.backgroundColor = NSColor(white: 0.08, alpha: 0.88).cgColor
+        box.layer?.cornerRadius = 12
+        for view in [box, label] { view.translatesAutoresizingMaskIntoConstraints = false }
+        box.addSubview(label)
+        addSubview(box)
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: box.topAnchor, constant: 12),
+            label.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -12),
+            label.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 18),
+            label.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -18),
+            box.topAnchor.constraint(equalTo: topAnchor, constant: 40),
+            box.centerXAnchor.constraint(equalTo: centerXAnchor),
+            box.widthAnchor.constraint(lessThanOrEqualToConstant: 560),
+            box.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -40),
+        ])
+        hint = box
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self, weak box] in
+            guard let box, self?.hint === box else { return }
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 1
+                box.animator().alphaValue = 0
+            } completionHandler: { box.removeFromSuperview() }
+        }
     }
 
     // MARK: - Preview / fallback content
@@ -220,15 +290,19 @@ public final class JohnnyCastawayView: ScreenSaverView {
     private func showStaticPreview() {
         // A cheap static card — never run the whole show inside
         // System Settings, where instances leak.
-        if let folder = AssetLocator.find(), let files = try? GameFiles(folder: folder) {
+        if let assets = loadAssets() {
             screen.look = SaverSettings().look
             screen.scale = window?.backingScaleFactor
-            screen.show(files.stillPicture())
+            let picture = assets.files.stillPicture()
+            // A moment later: drawn as soon as the view has its window, it was
+            // gone again on macOS 15.
+            DispatchQueue.main.async { [weak self] in self?.screen.show(picture) }
         } else {
             showMissingAssetsMessage()
         }
     }
 
+    /// Only if the sample can't be read either.
     private func showMissingAssetsMessage() {
         let text = "Johnny Castaway\n\nJohnny needs his game files.\nOpen the Johnny Castaway app,\nor click Options… here."
         let size = NSSize(width: 640, height: 480)

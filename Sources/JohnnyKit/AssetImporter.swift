@@ -18,6 +18,12 @@ public struct InstalledAssets: Sendable {
     public let files: GameFiles
     /// The island that comes with the app, not somebody's game files.
     public var isSample = false
+
+    public init(directory: URL, files: GameFiles, isSample: Bool = false) {
+        self.directory = directory
+        self.files = files
+        self.isSample = isSample
+    }
 }
 
 /// Picks files up in one go or one at a time. Selecting several files in

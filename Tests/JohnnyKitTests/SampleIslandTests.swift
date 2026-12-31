@@ -18,6 +18,26 @@ final class SampleIslandTests: XCTestCase {
         XCTAssertTrue(SoundPlayer(folder: sample.directory).hasSounds)
     }
 
+    /// How the Mac app and the screensaver find it, and what the preview in
+    /// System Settings shows of it.
+    func testLoadsFromABundle() throws {
+        let fm = FileManager.default
+        let parent = fm.temporaryDirectory.appendingPathComponent("SampleBundle-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: parent) }
+        // Two of them, because a Bundle remembers what it didn't find.
+        func makeApp(_ name: String, withSample: Bool) throws -> Bundle {
+            let app = parent.appendingPathComponent(name)
+            let resources = app.appendingPathComponent("Contents/Resources")
+            try fm.createDirectory(at: resources, withIntermediateDirectories: true)
+            if withSample { try fm.copyItem(at: folder, to: resources.appendingPathComponent("Sample")) }
+            return try XCTUnwrap(Bundle(url: app))
+        }
+        XCTAssertThrowsError(try SampleIsland.load(from: makeApp("Without.app", withSample: false)))
+        let sample = try SampleIsland.load(from: makeApp("With.app", withSample: true))
+        XCTAssertTrue(sample.isSample)
+        XCTAssertNotEqual(sample.files.stillPicture(), Show(files: sample.files).picture)
+    }
+
     /// Every scene shows something and comes to an end by itself. They run side
     /// by side, because playing them all takes minutes in a debug build.
     func testEverySceneEnds() throws {

@@ -18,8 +18,9 @@ It comes as a screensaver and as an app with a window, and shows the original
 640×480 pixel art crisply on Retina displays. An
 [iPhone and iPad app](#iphone-and-ipad) is in the works.
 
-You need an original copy of the screensaver.
-[It isn't included.](#you-must-supply-the-original-game-files)
+Johnny himself comes with an original copy of the screensaver.
+[It isn't included.](#you-must-supply-the-original-game-files) From the next
+version, an island of our own plays until you add it.
 
 ## New in 0.4.2
 
@@ -134,6 +135,12 @@ Johnny does his thing in a window. Press **H** for the key reference:
 | F | toggle fullscreen |
 | Q / Esc | quit |
 
+From the next version, the app and the screensaver also work without the original
+files: they play the same [island of our own](#iphone-and-ipad) as the iPhone and
+iPad app. **Add the Original Files…** at the top of the window brings Johnny, and
+so does dropping them on the picture. Move the mouse if the button has gone. A short
+scene in the app then shows him coming ashore; click to skip it.
+
 **File → Import Game Files…** replaces the files later, and **File → Show
 Game Files in Finder** finds them, for example to copy them to an iPhone or
 iPad. From the next version, **File → Remove Game Files…** deletes the app's and
@@ -179,7 +186,7 @@ Files app. If [sound](#sound) is missing, add it later with the speaker button.
 The app follows the device's silent mode. AirDrop and iCloud Drive both work for getting
 them there. Tap the picture for the controls: previous and next story day, pause,
 fast-forward (2×, 5×, 10×), sound, holidays and night, any date from a calendar, looks,
-and changing or removing the game files. Without them, the island is empty again.
+and changing or removing the game files. Without them, the island is the crab's again.
 
 A new day of the story starts with that day's scene, so you don't miss it when you
 only watch for a few minutes. On the Mac it comes at a random moment, as in the original.
@@ -263,7 +270,7 @@ md5 Assets/RESOURCE.*                  # compare with the table above
 | `Sources/JohnnyKit` | shared by all three: runs the show, sound, the saved story, importing the files |
 | `Sources/JohnnyDemo` | the Mac app |
 | `Sources/JohnnySaver` | the screensaver |
-| `ios` | the iPhone and iPad app, with the crab's island it opens with |
+| `ios` | the iPhone and iPad app, and the crab's island that all three play without the original files |
 
 The engine is a Swift package of its own and knows nothing about the apps. Its
 tests need full Xcode:

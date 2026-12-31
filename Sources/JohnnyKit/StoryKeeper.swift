@@ -21,10 +21,17 @@ public final class StoryKeeper {
 
     public init(defaults: UserDefaults) { self.defaults = defaults }
 
+    #if os(macOS)
+    // Outside a sandbox this names a file in the user's own Preferences.
+    static let sampleSuite = "net.cyduck.JohnnyCastaway.sample-island"
+    #else
     static let sampleSuite = "sample-island"
+    #endif
     /// The sample island counts its own days, so that the story starts at the
     /// beginning when the game files come.
-    static func forSample() -> StoryKeeper { StoryKeeper(defaults: UserDefaults(suiteName: sampleSuite) ?? .standard) }
+    public static func forSample() -> StoryKeeper {
+        StoryKeeper(defaults: UserDefaults(suiteName: sampleSuite) ?? .standard)
+    }
 
     public var progress: StoryProgress {
         get {
