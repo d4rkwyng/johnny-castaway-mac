@@ -119,7 +119,12 @@ All zips (combined, app-only, saver-only) are on the
 ## The app
 
 Double-click it (or `swift run -c release JohnnyDemo` from the repo) and
-Johnny does his thing in a window. Press **H** for the key reference:
+Johnny does his thing in a window.
+
+From the next version, move the mouse over the window for a play bar like the one
+on iPhone and iPad: go back or skip a day, pause, fast forward, sound, and a ⋯ menu
+with the dates, the looks and full screen. The keys do the same and a little more.
+**H** lists them:
 
 | Key | Action |
 |-----|--------|
@@ -128,6 +133,7 @@ Johnny does his thing in a window. Press **H** for the key reference:
 | Return | advance one picture while paused |
 | − / + | step speed down / up (0.25×–50×) |
 | M | toggle 50× max speed |
+| S | sound on / off (from the next version) |
 | D | skip to the next story day (1–11) |
 | Shift-D | go back to the previous story day |
 | T | set date & time (preview holidays / night) |
