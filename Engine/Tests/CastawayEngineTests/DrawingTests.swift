@@ -19,6 +19,22 @@ final class DrawingTests: XCTestCase {
         XCTAssertEqual(pixels(canvas, 1), [Point(x: 2, y: 3), Point(x: 3, y: 3), Point(x: 4, y: 3)])
     }
 
+    func testAPictureTurnsIntoAnother() {
+        let old = Canvas(filledWith: 1), new = Canvas(filledWith: 2)
+        for inward in [false, true] {
+            var canvas = blank, last = 0
+            for step in 0...10 {
+                canvas.mix(old, new, share: Double(step) / 10, from: 190, inward: inward)
+                let count = canvas.pixels.filter { $0 == 2 }.count
+                XCTAssertGreaterThanOrEqual(count, last)
+                last = count
+                if step == 0 { XCTAssertEqual(canvas, old) }
+                if step == 5 { XCTAssertNotEqual(canvas[0, 190], canvas[0, 0]) }
+            }
+            XCTAssertEqual(canvas, new)
+        }
+    }
+
     func testABoxHasAnOutlineAndAFill() {
         var canvas = blank
         canvas.box(Area(x: 10, y: 10, width: 4, height: 3), outline: 1, fill: 2)

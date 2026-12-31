@@ -220,6 +220,11 @@ final class JohnnyUITests: XCTestCase {
         let cell = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
         XCTAssertTrue(cell.waitForExistence(timeout: 10), app.debugDescription)
         cell.tap()
+        // On iOS 18 the picker can ignore this tap too. Then it's still there, with
+        // nothing to open.
+        let open = app.buttons["Open"].firstMatch
+        if open.waitForExistence(timeout: 2), open.isEnabled { return }
+        if !cell.waitForNonExistence(timeout: 3), cell.isHittable { cell.tap() }
     }
 
     /// Where the picker wants more than a tap on the file. Its button on iOS 18

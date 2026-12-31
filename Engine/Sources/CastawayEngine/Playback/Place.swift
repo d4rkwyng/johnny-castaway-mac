@@ -50,6 +50,10 @@ enum Place: String, CaseIterable, Sendable {
         }
     }
 
+    /// The same on our own island. A crab is wider than Johnny, and at Johnny's
+    /// place it would stand half behind the trunk and then walk out through it.
+    var crabFeet: Point { self == .d ? Point(x: 514, y: 292) : feet }
+
     struct Wait: Sendable {
         let id: SceneID
         /// nil for a turn at the telescope, which runs to its own end.

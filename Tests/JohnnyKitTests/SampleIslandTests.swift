@@ -122,6 +122,27 @@ final class SampleIslandTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(Set(sessions.joined()).count, 28)
     }
 
+    /// From the evening to the night the light takes its time.
+    func testNightFallsSlowly() throws {
+        let files = try SampleIsland.load(from: folder).files
+        var settings = ShowSettings()
+        settings.showsIntro = false
+        settings.decoration = .none
+        let evening = Date(timeIntervalSince1970: 1_798_743_600) // 19:00 UTC
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let show = Show(files: files, seed: 3, settings: settings, clock: Show.Clock(calendar: calendar) { evening })
+        while show.sessionCount < 2 { show.step() }
+        var reds = [Int(show.picture.palette[15].red)]
+        for _ in 0..<600 {
+            show.step()
+            reds.append(Int(show.picture.palette[15].red))
+        }
+        XCTAssertEqual(reds[0], 255)
+        XCTAssertLessThan(reds[600], 190)
+        for (before, after) in zip(reds, reds.dropFirst()) { XCTAssertTrue((0...2).contains(before - after)) }
+    }
+
     /// The crab writes the name once. After that it's there already.
     func testTitlePlaysInFullOnlyOnce() throws {
         let files = try SampleIsland.load(from: folder).files

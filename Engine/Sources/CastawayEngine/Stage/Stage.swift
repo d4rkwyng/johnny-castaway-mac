@@ -23,6 +23,15 @@ struct Stage {
         self.scenery = scenery
     }
 
+    /// Another light on the same island. Nothing of what scripts have added stays.
+    mutating func replaceBackground(with canvas: Canvas) { background = canvas }
+
+    /// The background on its way from one picture to another. Light comes from the
+    /// horizon, and goes there.
+    mutating func dissolve(from old: Canvas, to new: Canvas, share: Double, getsDark: Bool) {
+        background.mix(old, new, share: share, from: Scenery.horizon, inward: getsDark)
+    }
+
     /// Clears everything, the island and the sea included.
     mutating func clear() {
         background = Canvas(filledWith: Self.black)

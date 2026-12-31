@@ -57,6 +57,43 @@ struct Canvas: Equatable, Sendable {
 
     // MARK: Pictures
 
+    /// Two pictures at once: the share of dots that are from the second one grows
+    /// from 0 to 1, in an even pattern. It begins at one row and spreads up and
+    /// down from there, or the other way round. All over at once, blue and yellow
+    /// would make a green sky.
+    mutating func mix(_ old: Canvas, _ new: Canvas, share: Double, from row: Int, inward: Bool) {
+        let lead = 1.2, above = Double(row), below = Double(Self.height - row)
+        let reach: [Int] = (0..<Self.height).map { y in
+            let away: Double = y < row ? Double(row - y) / above : Double(y - row) / below
+            let ahead: Double = share * (1 + lead)
+            return Int((ahead - lead * (inward ? 1 - away : away)) * 64)
+        }
+        pixels.withUnsafeMutableBufferPointer { target in
+            old.pixels.withUnsafeBufferPointer { old in
+                new.pixels.withUnsafeBufferPointer { new in
+                    for y in 0..<Self.height {
+                        for x in 0..<Self.width {
+                            let index = y * Self.width + x
+                            target[index] = Self.pattern[(y & 7) << 3 | x & 7] < reach[y] ? new[index] : old[index]
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The numbers 0 to 63 in a square, spread so that any first few of them are
+    /// evenly apart.
+    private static let pattern: [Int] = (0..<64).map { place in
+        let x = place & 7, y = place >> 3
+        var number = 0
+        for bit in 0..<3 {
+            let crossed = ((x ^ y) >> bit) & 1, row = (y >> bit) & 1
+            number = number * 4 + crossed * 2 + row
+        }
+        return number
+    }
+
     /// Draws a sprite with its see-through parts left out.
     ///
     /// - Parameter allowed: when given, only pixels where this is 0 are touched.

@@ -56,6 +56,14 @@ public final class Show {
         case black(until: Int)
     }
 
+    /// The light on its way to another part of the day.
+    private struct LightChange {
+        let pictures: [Canvas]
+        let lights: [IslandDay.Light]
+        let getsDark: Bool
+        let began: Int
+    }
+
     private enum Item {
         case scene(Scene)
         case wait(Place.Wait)
@@ -64,6 +72,8 @@ public final class Show {
         case hold
         case wipe(Wipe)
         case black
+        /// A session's island, for one that doesn't go on where the last one was.
+        case island(Setting, before: Setting?)
     }
 
     /// How long the picture stays black between sessions.
@@ -88,6 +98,10 @@ public final class Show {
     /// each of its scenes was.
     private var partOfDay: Int?
     private var timesShown: [SceneID: Int] = [:]
+    /// Where the crab is once the session is over. It goes on from there.
+    private var lastPlace: Place?
+    private var light = IslandDay.Light()
+    private var lightChange: LightChange?
     private var act: Act?
     private var queue: [Item] = []
     private var facing: Facing?
@@ -147,7 +161,9 @@ public final class Show {
     }
 
     public var picture: ShowPicture {
-        ShowPicture(pixels: stage.picture.pixels, palette: files.palette)
+        ShowPicture(
+            pixels: stage.picture.pixels,
+            palette: light == IslandDay.Light() ? files.palette : files.palette.map(light.color))
     }
 
     /// Drops what's on and begins a new session with the present settings.
@@ -156,6 +172,7 @@ public final class Show {
         act = nil
         plan = nil
         currentScene = nil
+        lightChange = nil
     }
 
     // MARK: One update
@@ -169,13 +186,35 @@ public final class Show {
             if prepareAct() { break }
             endAct()
         }
+        moveLight()
         stage.layBackground(time: time)
+        // The original draws its decorations over Johnny. The crab spends its
+        // day in front of where they stand, so there they come first.
+        if files.hasIslandDay { stage.drawDecoration() }
         showAct(sounds: &sounds)
-        stage.drawDecoration()
+        if !files.hasIslandDay { stage.drawDecoration() }
         switch act {
         case .wipe(let wipe, let from): stage.cover(wipe, share: Double(time.updates - from + 1) / Double(wipe.updates + 1))
         case .black: stage.cover(.sideways, share: 1)
         default: break
+        }
+    }
+
+    private func moveLight() {
+        guard let change = lightChange else { return }
+        let steps = change.pictures.count - 1
+        let along = Double(time.updates - change.began) / Double(IslandDay.lightChange)
+        guard along < Double(steps) else {
+            stage.replaceBackground(with: change.pictures[steps])
+            light = change.lights[steps]
+            lightChange = nil
+            return
+        }
+        let step = Int(along)
+        light = change.lights[step].toward(change.lights[step + 1], share: along - Double(step))
+        // The eye can't follow it faster than this.
+        if (time.updates - change.began) % 3 == 0 {
+            stage.dissolve(from: change.pictures[step], to: change.pictures[step + 1], share: along - Double(step), getsDark: change.getsDark)
         }
     }
 
@@ -258,6 +297,10 @@ public final class Show {
 
     private func beginNextAct(sounds: inout [Int]) {
         if queue.isEmpty { beginSession() }
+        if case .island(let setting, let before) = queue.first {
+            queue.removeFirst()
+            show(setting, after: before, goesOn: false)
+        }
         guard !queue.isEmpty else { return }
         hasActDrawn = false
         let now = time.updates
@@ -279,7 +322,8 @@ public final class Show {
             act = .wait(player, wait, canStopFrom: now + atLeast, began: now)
             currentScene = wait.id
         case .walk(let route):
-            let walk = Walker.walk(along: route, facing: facing, dice: &dice)
+            let walk = Walker.walk(
+                along: route, facing: facing, feet: files.hasIslandDay ? \.crabFeet : \.feet, dice: &dice)
             facing = walk.facing
             act = .walk(walk.poses, shown: 0, since: time.tick)
         case .hold:
@@ -288,6 +332,8 @@ public final class Show {
             act = .wipe(wipe, from: now)
         case .black:
             act = .black(until: now + Self.blackUpdates)
+        case .island:
+            break // Was taken care of above.
         }
     }
 
@@ -307,6 +353,9 @@ public final class Show {
     }
 
     private func beginSession() {
+        // Without this it's the first one, or somebody wanted another.
+        let isFresh = plan == nil
+        let before = isFresh ? nil : stage.scenery?.setting
         sessionCount += 1
         if settings.forcedChapter == nil, settings.forcedScene == nil { progress.begin(day: today) }
 
@@ -325,7 +374,7 @@ public final class Show {
         let plan: SessionPlan
         if files.hasIslandDay, settings.forcedScene == nil, !isForced {
             partOfDay = IslandDay.part(after: partOfDay, hour: date.hour ?? 0, light: settings.light, isNight: isNight)
-            plan = planner.plan(.init(part: IslandDay.parts[partOfDay!], timesShown: timesShown), dice: &dice)
+            plan = planner.plan(.init(part: IslandDay.parts[partOfDay!], timesShown: timesShown, now: before), dice: &dice)
             for scene in plan.scenes { timesShown[scene.id, default: 0] += 1 }
         } else {
             plan = planner.plan(dice: &dice)
@@ -336,16 +385,61 @@ public final class Show {
             if isForced { forcedProgress.note(shown) } else { progress.note(shown) }
         }
 
-        stage.set(Scenery(files: files, setting: plan.setting, dice: &dice))
-        lastStrokes = []
-        facing = nil
-        queue = items(for: plan)
+        var setting = plan.setting
+        guard files.hasIslandDay else {
+            stage.set(Scenery(files: files, setting: setting, dice: &dice))
+            lastStrokes = []
+            facing = nil
+            queue = items(for: plan)
+            return
+        }
+        setting.raftStage = nil // The crab stays.
+        // The crab's day goes on by itself if the island is as it was and the
+        // crab is where the next scene can find it. A day begins where the last
+        // one ended: in its bed.
+        let isSameIsland = before.map { $0.offset == setting.offset && $0.tide == setting.tide && $0.holiday == setting.holiday }
+        let goesOn = settings.forcedScene == nil && isSameIsland == true && (plan.scenes.first?.start == nil) == (lastPlace == nil)
+        queue = items(for: plan, from: goesOn ? lastPlace : nil)
+        lastPlace = plan.scenes.last?.end
+        if goesOn || isFresh {
+            show(setting, after: before, goesOn: goesOn)
+            return
+        }
+        var change: [Item] = [.hold]
+        if settings.wipes, let wipe = dice.pick(Wipe.allCases) { change += [.wipe(wipe), .black] }
+        queue = change + [.island(setting, before: before)] + queue
     }
 
-    private func items(for plan: SessionPlan) -> [Item] {
+    /// Puts up our own island. After another part of the day, its light comes
+    /// slowly from the one before.
+    private func show(_ setting: Setting, after old: Setting?, goesOn: Bool) {
+        let scenery = Scenery(files: files, setting: setting, after: goesOn ? stage.scenery : nil, dice: &dice)
+        let goal = IslandDay.light(setting)
+        defer { stage.set(scenery) }
+        if !goesOn {
+            lastStrokes = []
+            facing = nil
+        }
+        lightChange = nil
+        guard let old, old.isNight != setting.isNight || old.sky != setting.sky,
+              settings.forcedScene == nil, let sky = files.backdrop(Scenery.backdropName(old))
+        else {
+            light = goal
+            return
+        }
+        var pictures = [scenery.background(under: sky)], lights = [IslandDay.light(old)]
+        if let between = IslandDay.between(old, setting), let sky = files.backdrop(between.sky) {
+            pictures.append(scenery.background(under: sky))
+            lights.append(between.light)
+        }
+        lightChange = LightChange(
+            pictures: pictures + [scenery.background()], lights: lights + [goal], getsDark: setting.isNight, began: time.updates)
+    }
+
+    private func items(for plan: SessionPlan, from place: Place? = nil) -> [Item] {
         var items: [Item] = []
         // The first scene finds Johnny where it needs him.
-        var here = plan.scenes.first?.start
+        var here = place ?? plan.scenes.first?.start
         for scene in plan.scenes {
             if let place = here, let start = scene.start {
                 if settings.forcedScene == nil, dice.oneIn(3), let wait = dice.pick(place.waits) {
@@ -356,6 +450,8 @@ public final class Show {
             items.append(.scene(scene))
             here = scene.end
         }
+        // The crab's next session may go on from this one, so it's settled then.
+        if files.hasIslandDay { return items }
         items.append(.hold)
         if settings.wipes, let wipe = dice.pick(Wipe.allCases) { items += [.wipe(wipe), .black] }
         return items

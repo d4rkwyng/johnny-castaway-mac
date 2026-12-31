@@ -26,7 +26,9 @@ jobs:
           Scripts/ios-ui-tests.sh "$UDID" "$RUNNER_TEMP/game" "$RUNNER_TEMP/out"
       - name: Show what went wrong
         if: failure()
-        run: tail -60 "$RUNNER_TEMP/out/xcodebuild.log" || true
+        run: |
+          grep -B 30 -A 3 -m 3 "error:" "$RUNNER_TEMP/out/xcodebuild.log" | cut -c 1-300 || true
+          tail -60 "$RUNNER_TEMP/out/xcodebuild.log" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
