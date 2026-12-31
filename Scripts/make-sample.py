@@ -1464,7 +1464,8 @@ class Title:
             for index, (stays, sprites, sound) in enumerate(frames):
                 if index == 0:
                     script += words(0x1111, number, 0x1051, 0) + words(0xF02F) + b"TITLE.BMP\0"
-                    script += words(0xF01F) + backdrop_.encode() + b"\0" + words(0x1021, 7)
+                    # 6 ticks are always two updates of the engine, 0.11 s. 7 are sometimes three.
+                    script += words(0xF01F) + backdrop_.encode() + b"\0" + words(0x1021, 6)
                 for sprite, x, y, _ in stays:
                     script += words(0xA504, x, y, sprite, 0)
                 if stays:
