@@ -185,29 +185,118 @@ def night():
     return picture
 
 
+# --- The title -----------------------------------------------------------------------------------
+
+def bend(points, steps=14):
+    """A smooth line through all the points."""
+    path = [np.array(p, float) for p in points]
+    path = [2 * path[0] - path[1]] + path + [2 * path[-1] - path[-2]]
+    line = []
+    for index in range(1, len(path) - 2):
+        a, b, c, d = path[index - 1:index + 3]
+        for t in np.linspace(0, 1, steps, endpoint=False):
+            line.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return line + [path[-2]]
+
+
+# Width, strokes (points in a box from 0 to 1, weight) and feet (x, y, length) of each letter.
 LETTERS = {
-    "A": "01110 10001 10001 11111 10001 10001 10001", "C": "01111 10000 10000 10000 10000 10000 01111",
-    "S": "01111 10000 10000 01110 00001 00001 11110", "T": "11111 00100 00100 00100 00100 00100 00100",
-    "W": "10001 10001 10001 10101 10101 11011 10001", "Y": "10001 10001 01010 00100 00100 00100 00100",
+    "C": (0.80, [(bend([(0.93, 0.26), (0.74, 0.10), (0.48, 0.07), (0.22, 0.22), (0.12, 0.5), (0.22, 0.78), (0.48, 0.93),
+                        (0.76, 0.90), (0.95, 0.72)]), 1)], []),
+    "A": (0.92, [([(0.52, -0.1), (0.10, 1.1)], 0.8), ([(0.46, -0.1), (0.90, 1.1)], 1.15), ([(0.25, 0.66), (0.75, 0.66)], 0.7)],
+          [(0.02, 0.97, 0.30), (0.70, 0.97, 0.30)]),
+    "S": (0.72, [(bend([(0.88, 0.24), (0.66, 0.08), (0.38, 0.08), (0.17, 0.24), (0.28, 0.42), (0.56, 0.52), (0.82, 0.66),
+                        (0.76, 0.86), (0.5, 0.94), (0.26, 0.91), (0.09, 0.74)]), 1)], []),
+    "T": (0.80, [([(-0.02, 0.09), (1.02, 0.09)], 0.95), ([(0.5, 0.05), (0.5, 1.1)], 1.1)], [(0.33, 0.97, 0.34)]),
+    "W": (1.18, [([(0.06, -0.1), (0.30, 1.1)], 1.1), ([(0.29, 1.05), (0.51, 0.15)], 0.75), ([(0.49, 0.15), (0.71, 1.05)], 1.1),
+                 ([(0.70, 1.1), (0.95, -0.1)], 0.75)], [(-0.04, 0.03, 0.28), (0.80, 0.03, 0.26)]),
+    "Y": (0.86, [([(0.04, -0.1), (0.52, 0.58)], 1.1), ([(0.97, -0.1), (0.50, 0.58)], 0.8), ([(0.51, 0.5), (0.51, 1.1)], 1.05)],
+          [(-0.04, 0.03, 0.32), (0.74, 0.03, 0.28), (0.35, 0.97, 0.32)]),
 }
 
 
-def lettering(text, scale):
-    rows = [" ".join(LETTERS[c].split()[row] for c in text).replace(" ", "0") for row in range(7)]
-    small = np.array([[c == "1" for c in row] for row in rows])
-    return small.repeat(scale, 0).repeat(scale, 1)
+def letter(name, x, y, width, height, pen):
+    """One letter, drawn four times as large and then made smaller for even edges."""
+    big = Image.new("L", (W * 4, H * 4))
+    draw = ImageDraw.Draw(big)
+
+    def spot(across, down):
+        return (x + across * width) * 4, (y + down * height) * 4
+
+    _, strokes, feet = LETTERS[name]
+    for points, weight in strokes:
+        line, thick = [spot(*p) for p in points], pen * weight * 4
+        draw.line(line, fill=1, width=int(thick), joint="curve")
+        for px, py in line[2:-2]:
+            draw.ellipse((px - thick / 2, py - thick / 2, px + thick / 2, py + thick / 2), fill=1)
+    for across, down, length in feet:
+        half = pen * 0.275 / height
+        draw.rectangle(spot(across, down - half) + spot(across + length, down + half), fill=1)
+    mask = np.array(big).reshape(H, 4, W, 4).mean((1, 3)) > 0.45
+    return mask & (YY >= y) & (YY < y + height)
 
 
-def intro(sea):
-    picture = sea.copy()
-    text = lettering("CASTAWAY", 10)
-    top, left = 62, (W - text.shape[1]) // 2
-    mask = np.zeros((H, W), bool)
-    mask[top:top + text.shape[0], left:left + text.shape[1]] = text
-    paint(picture, np.roll(mask, (5, 5), (0, 1)), NAVY)
-    paint(picture, mask, ramp((YY - top) / 70, [WHITE, YELLOW, YELLOW, ROSE]), BLACK)
+def moved(mask, right, down):
+    return np.roll(mask, (down, right), (0, 1))
+
+
+def intro():
+    """The title over the island, dark against the setting sun."""
+    picture = layer()
+    sea = 330
+    height = YY / sea
+    picture[:] = ramp(np.clip(height * (1 + (rough(3, 200, 14) - 0.5) * 0.22), 0, 1) ** 1.15, [NAVY, NAVY, PINK, ROSE, YELLOW])
+    dice = random.Random(4)
+    for _ in range(40):
+        x, y = dice.randrange(W), dice.randrange(60)
+        picture[y, x] = dice.choice([WHITE, SILVER])
+    reach = np.where(YY < sea, np.hypot(XX - 320, YY - sea + 16), W)
+    for size, color in ((112, mix(YELLOW, ROSE)), (104, YELLOW), (84, mix(YELLOW, WHITE)), (62, WHITE)):
+        paint(picture, reach < size, color)
+    for number, (y, thick) in enumerate([(262, 5), (286, 4), (306, 3)]):
+        wave = 6 * (rough(31 + number, 80, 30)[40] - 0.5)
+        thin = np.clip(1.25 - np.abs(XX - 270 - number * 50) / 170, 0, 1)
+        paint(picture, np.abs(YY - y - wave) < thick * thin, mix(ROSE, PINK))
+
+    water = YY >= sea
+    paint(picture, water, ramp((YY - sea) / 150, [PINK, NAVY, NAVY, BLACK]))
+    y = sea + 1
+    while y < H:
+        near = (y - sea) / (H - sea)
+        for _ in range(7):
+            wide, tall = 6 + dice.random() * (10 + 50 * near), 1 + 4 * near
+            x = 320 + dice.gauss(0, 46 + 34 * near)
+            glint = shape("polygon", [(x - wide, y), (x, y - tall), (x + wide, y), (x, y + tall * 0.7)])
+            paint(picture, glint & water, dice.choice([YELLOW, YELLOW, ROSE, WHITE if near < 0.4 else ROSE]))
+        y += 3 + int(near * 8)
+
+    island = layer()
+    for part in (sand(), trunk(), crown()):
+        paint(island, part > 0, part)
+    island = moved(island, -150, 34)
+    island[366:] = 0
+    dark = island > 0
+    paint(picture, dark, BLACK)
+    paint(picture, dark & ~moved(dark, 0, 1), mix(ROSE, RED))
+    paint(picture, dark & (island == LIME), mix(BLACK, GREEN))
+    for number in range(6):
+        line = (np.abs(YY - 364 - number * 7) < 1.6) & (np.abs(XX - 292 - 8 * math.sin(number * 2)) < 150 - number * 18)
+        paint(picture, line & (rough(70 + number, 50, 20) > 0.4), BLACK)
+
+    text, name, x, gap = np.zeros((H, W), bool), "CASTAWAY", 34, 7
+    size = (606 - x - gap * (len(name) - 1)) / sum(LETTERS[c][0] for c in name)
+    for c in name:
+        width = LETTERS[c][0] * size
+        text |= letter(c, x, 40 + 16 * ((x + width / 2 - 320) / 286) ** 2, width, 92, 21)
+        x += width + gap
+    side = np.any([moved(text, round(step * 0.35), step) for step in range(10)], 0)
+    paint(picture, side, mix(RED, BLACK), BLACK)
+    paint(picture, text, ramp((YY - 40 - 16 * ((XX - 320) / 286) ** 2) / 92, [WHITE, YELLOW, YELLOW, ROSE, RED]), BLACK)
+    paint(picture, text & ~moved(text, 1, 1), WHITE)
     return picture
 
+
+# --- Clouds --------------------------------------------------------------------------------------
 
 def cloud(width, height, seed, tail):
     """A heap of round puffs with a flat, torn underside and streaks trailing off to one side."""
@@ -1329,7 +1418,7 @@ def main():
     entries = [
         ("JOHNCAST.PAL", group("PAL", piece("VGA", bytes(int(c[i:i + 2], 16) >> 2 for c in PALETTE for i in (0, 2, 4)) + bytes(720)))),
         ("OCEAN00.SCR", screen(day)), ("OCEAN01.SCR", screen(noon)), ("OCEAN02.SCR", screen(evening)),
-        ("NIGHT.SCR", screen(night())), ("INTRO.SCR", screen(intro(evening))),
+        ("NIGHT.SCR", screen(night())), ("INTRO.SCR", screen(intro())),
         ("BACKGRND.BMP", sheet(background)),
         ("MRAFT.BMP", sheet([cut(driftwood(stage), 512, 266) for stage in range(1, 6)])),
         ("HOLIDAY.BMP", sheet([cut(pumpkin(), 410, 298), cut(clovers(), 333, 286), cut(fir(), 404, 267), cut(lanterns(), 361, 155)])),
