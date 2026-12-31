@@ -107,6 +107,7 @@ final class JohnnyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20), app.debugDescription)
         sleep(1)
         snap("island-title-again")
+        XCTAssertEqual(app.buttons["add-files"].frame.midX, app.frame.midX, accuracy: 5)
         XCUIDevice.shared.orientation = .portrait
     }
 
