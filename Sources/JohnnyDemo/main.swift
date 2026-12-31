@@ -636,7 +636,7 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
 
     func toggleSound() {
         guard hasSounds else {
-            return browseForAssets(message: "The sounds are in the original screensaver: choose "
+            return chooseGameFiles(message: "The sounds are in the original screensaver: choose "
                 + "johnnycastaway.exe or SCRANTIC.SCR. The files sound0.wav to sound24.wav work too.")
         }
         isMuted.toggle()
@@ -792,11 +792,11 @@ final class DemoAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidati
     }
 
     @objc func browseForAssets() {
-        browseForAssets(message:
+        chooseGameFiles(message:
             "Choose johnnycastaway.exe, or the folder or zip with RESOURCE.MAP and RESOURCE.001")
     }
 
-    func browseForAssets(message: String) {
+    func chooseGameFiles(message: String) {
         guard window.attachedSheet == nil, !isImporting else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
