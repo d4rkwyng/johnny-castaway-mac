@@ -27,7 +27,7 @@ jobs:
       - name: Show what went wrong
         if: failure()
         run: |
-          grep -B 30 -A 90 -m 3 "error:" "$RUNNER_TEMP/out/xcodebuild.log" | cut -c 1-300 || true
+          grep -B 30 -A 160 -m 3 "error:" "$RUNNER_TEMP/out/xcodebuild.log" | cut -c 1-300 || true
           tail -60 "$RUNNER_TEMP/out/xcodebuild.log" || true
       - uses: actions/upload-artifact@v4
         if: always()

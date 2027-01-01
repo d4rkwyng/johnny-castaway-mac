@@ -234,11 +234,13 @@ final class JohnnyUITests: XCTestCase {
 
     /// The file that was tapped last.
     private var picked: XCUIElement?
+    private var pickedName = ""
 
     private func pickFile(_ prefix: String) {
         let cell = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
         XCTAssertTrue(cell.waitForExistence(timeout: 10), app.debugDescription)
         picked = cell
+        pickedName = prefix
         cell.tap()
         // On iOS 18 the picker can ignore this tap too. Then it's still there, with
         // nothing to open.
@@ -249,19 +251,33 @@ final class JohnnyUITests: XCTestCase {
 
     /// Where the picker wants more than a tap on the file. On iOS 18 it can ignore
     /// a tap on the button or the file, and a second tap on the file can take the
-    /// choice back, so this goes on until the picker is gone.
+    /// choice back. The first picker on a slow machine can even ignore every tap
+    /// on its button, but the next one doesn't.
     private func pressOpen() {
+        for attempt in 0..<3 {
+            if pickerCloses() || attempt == 2 { return }
+            // Drag it down, and begin again.
+            let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
+            top.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+            guard app.buttons["Open"].firstMatch.waitForNonExistence(timeout: 5) else { continue }
+            reopenPickerFolder()
+            pickFile(pickedName)
+        }
+    }
+
+    private func pickerCloses() -> Bool {
         let open = app.buttons["Open"].firstMatch
-        guard open.waitForExistence(timeout: 2) else { return }
-        for _ in 0..<5 where open.exists {
+        guard open.waitForExistence(timeout: 2) else { return true }
+        for _ in 0..<3 where open.exists {
             if open.isEnabled {
                 if open.isHittable { open.tap() }
             } else if let picked, picked.exists, picked.isHittable {
                 picked.tap()
                 continue
             }
-            if open.waitForNonExistence(timeout: 4) { return }
+            if open.waitForNonExistence(timeout: 4) { return true }
         }
+        return !open.exists
     }
 
     /// Opens the picker once more, in the folder used last.
