@@ -15,8 +15,6 @@ struct SessionPlanner {
         let part: IslandDay.Part
         /// Whether another part, or nothing, was on before.
         let isNew: Bool
-        /// When each scene was last on, in scenes since the show began.
-        let lastShown: [SceneID: Int]
         /// How the island is now. It stays like that if it can.
         var now: Setting?
     }
@@ -98,31 +96,46 @@ struct SessionPlanner {
         let opening = (program.isNew ? part.opening : []).compactMap(SceneCatalog.scene)
         let pool = part.pool.compactMap(SceneCatalog.scene)
         var chosen: [Scene] = []
+        // The later a scene was on, the higher its number. This goes on where the
+        // last launch stopped.
+        let shown = Dictionary(uniqueKeysWithValues: progress.dayScenes.enumerated().map { ($1, $0) })
+        let hasFindBehindIt = !IslandDay.finds.isDisjoint(with: progress.dayScenes.suffix(IslandDay.betweenFinds))
 
+        func group(of scene: Scene) -> Set<SceneID> {
+            IslandDay.alike.first { $0.contains(scene.id) } ?? [scene.id]
+        }
         func lastShown(_ scene: Scene) -> Int {
             // Those that are alike take turns.
-            let group = IslandDay.alike.first { $0.contains(scene.id) } ?? [scene.id]
-            return group.map { program.lastShown[$0] ?? -1 }.max() ?? -1
+            group(of: scene).map { shown[$0] ?? -1 }.max() ?? -1
         }
         func pick(from scenes: [Scene]) -> Scene? {
             let done = Set(chosen.map(\.id))
             var left = scenes.filter { scene in
                 !done.contains(scene.id)
-                    && !IslandDay.alike.contains { $0.contains(scene.id) && !$0.isDisjoint(with: done) }
+                    && group(of: scene).isDisjoint(with: done)
+                    && !(hasFindBehindIt && IslandDay.finds.contains(scene.id))
             }
             // Of those that are alike, only what was on longest ago.
             left = left.filter { scene in
-                guard let group = IslandDay.alike.first(where: { $0.contains(scene.id) }) else { return true }
-                let own = program.lastShown[scene.id] ?? -1
-                return group.allSatisfy { other in
-                    !left.contains { $0.id == other } || own <= program.lastShown[other] ?? -1
+                let own = shown[scene.id] ?? -1
+                return group(of: scene).allSatisfy { other in
+                    !left.contains { $0.id == other } || own <= shown[other] ?? -1
                 }
             }
             left.sort { lastShown($0) < lastShown($1) }
             let never = left.prefix { lastShown($0) < 0 }
             let oldest = never.isEmpty ? left.prefix(max(2, left.count / 4)) : never
             let fresh = oldest.filter { !progress.recentScenes.contains($0.id) }
-            return dice.pick(fresh.isEmpty ? Array(oldest) : fresh)
+            // Those that are alike have one chance together, however many they are.
+            var kinds: [[Scene]] = []
+            for scene in fresh.isEmpty ? Array(oldest) : fresh {
+                if let kind = kinds.firstIndex(where: { group(of: $0[0]).contains(scene.id) }) {
+                    kinds[kind].append(scene)
+                } else {
+                    kinds.append([scene])
+                }
+            }
+            return dice.pick(kinds).flatMap { dice.pick($0) }
         }
 
         // The first choice settles where the island is. If too little suits

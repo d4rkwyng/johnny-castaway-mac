@@ -147,6 +147,10 @@ At night the palette is darker, which would make a fire dark too. So sprites in
 `FIRE.BMP` glow: they and what's near them get steps of a second, warmer palette. The
 original has no file by that name, and its pictures stay as they are.
 
+Ships, whales and shooting stars are in `FAR.BMP` and `FARFIRE.BMP`. The engine draws
+those only where neither the island nor a decoration is, so a whale goes by behind the
+New Year lanterns while the crab stays in front of them.
+
 Decorations are drawn behind the crab, because it spends its day in front of where
 they stand. In the original they are drawn last, over Johnny. The crab also keeps
 clear of the trunk where it goes from behind the palm to the front, so it has its own
