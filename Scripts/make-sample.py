@@ -1503,16 +1503,19 @@ def brush(color):
 
 
 # The game they play in the sand: where everyone's turns go. The coconut wins.
+NOUGHT_LINES = ((1, 0), (1, 3)), ((2, 0), (2, 3)), ((3, 1), (0, 1)), ((3, 2), (0, 2))  # He backs away along the long ones.
 TURNS = (("x", 4), ("o", 0), ("x", 2), ("o", 6), ("x", 5), ("o", 3))
 
 
-def noughts(stage, left=1.0):
-    """Scratched into the sand and seen from the side: the lines one by one, the turns, and the line of the winner."""
+def noughts(stage, left=1.0, part=1.0):
+    """Scratched into the sand and seen from the side: the lines one by one, the turns, and the line of the winner.
+    part: how much of the last line is there. It grows from his claw."""
     picture, dark = layer(), mix(BROWN, BLACK)
     place = lambda across, down: (200 + (across - 1.5) * 24 - (down - 1.5) * 4, 191 + (down - 1.5) * 11)
-    lines = [(place(1, 0), place(1, 3)), (place(2, 0), place(2, 3)), (place(0, 1), place(3, 1)), (place(0, 2), place(3, 2))]
-    for line in lines[:stage]:
-        paint(picture, shape("line", line, width=2), dark)
+    lines = [(place(*a), place(*b)) for a, b in NOUGHT_LINES]
+    for number, (start, end) in enumerate(lines[:stage], 1):
+        share = part if number == stage else 1
+        paint(picture, shape("line", [start, tuple(a + (b - a) * share for a, b in zip(start, end))], width=2), dark)
     for kind, cell in TURNS[:max(0, stage - 4)]:
         x, y = place(cell % 3 + 0.5, cell // 3 + 0.5)
         if kind == "x":
@@ -4424,20 +4427,33 @@ def events():
 
     def scratches(count, look=(2, 2)):
         for index in range(count):
-            crab.pose(0, (0, (2, 7)[index // 3 % 2]), look, low=2, sound=SCRATCH if index % 10 == 0 else None)
+            crab.pose(0, (0, (-3, 3)[index // 3 % 2]), look, low=2, sound=SCRATCH if index % 10 == 0 else None)
 
-    for line in range(4):
-        scratches(8)
-        drawn.append(crab.now)
-    crab.rest(8, (2, 0), stalk=4)
-    for turn, (kind, _) in enumerate(TURNS):
+    sketch, began = Actor(*board_at), None
+    for number, ((x0, y0), (x1, y1)) in enumerate(NOUGHT_LINES, 1):
+        tips = [board_at[0] + (x - 1.5) * 24 - (y - 1.5) * 4 for x, y in ((x0, y0), (x1, y1))]
+        crab.to(tips[0] - 30, 327, 6, 0, (2, 2))
+        began = began or crab.now
+        if sketch.frames:
+            sketch.wait(crab.now - began - len(sketch.frames), [plays[number - 2]])
+        count = 10 if number < 3 else 20
+        for index in range(1, count + 1):  # His claw goes along, and the line with it.
+            crab.x = tips[0] + (tips[1] - tips[0]) * index / count - 30
+            crab.pose(1 + index // 2 % 2, (0, -3), (2, 2), low=2, sound=SCRATCH if index % 10 == 1 else None)
+            sketch.show(once(noughts, number, 1.0, index / count))
+    drawn.append(crab.now)
+    crab.to(382, 327, 5, 0, (2, 1)).rest(8, (2, 0), stalk=4)
+    for turn, (kind, cell) in enumerate(TURNS):
         if kind == "o":  # It has to tell him where.
             crab.rest((16, 20, 26)[turn // 2], (2, 0), stalk=5)
             crab.pose(lids=2, low=2).pose(lids=2, low=2).pose(lids=2, low=2)
         else:
             crab.rest((8, 14, 10)[turn // 2], (1, 1))
-        scratches(10)
+        crab.to(max(384, board_at[0] + (cell % 3 - 1) * 24 - 32), 327, 6, 0, (2, 2))
+        scratches(8)
         drawn.append(crab.now)
+        scratches(4)
+        crab.to(382, 327, 6, 0, (2, 1))
         if turn == 4:
             crab.hop(1, 9, (2, 0))
     crab.rest(12, (2, 1), stalk=7).rest(8, (2, 0), stalk=8)
@@ -4452,7 +4468,8 @@ def events():
     takes = crab.now
     crab.carries = friends[3]
     crab.hop(1, 8, (0, -2)).stows(5).to(*D)
-    for stage, (begin, until) in enumerate(zip(drawn, drawn[1:] + [wiped])):
+    event.lay(began, sketch)
+    for stage, (begin, until) in enumerate(zip(drawn, drawn[1:] + [wiped]), 3):
         event.lay(begin, Actor(*board_at).wait(until - begin, [plays[stage]]))
     event.lay(wiped, Actor(*board_at).wait(7, [noughts(11, 0.65)]).wait(7, [noughts(11, 0.5)]).wait(6, [noughts(11, 0.38)]))
     event.lay(sits, Actor(*pal_at).wait(takes - sits, [friends[3]]))
