@@ -232,9 +232,13 @@ final class JohnnyUITests: XCTestCase {
         snap("picker-folder")
     }
 
+    /// The file that was tapped last.
+    private var picked: XCUIElement?
+
     private func pickFile(_ prefix: String) {
         let cell = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
         XCTAssertTrue(cell.waitForExistence(timeout: 10), app.debugDescription)
+        picked = cell
         cell.tap()
         // On iOS 18 the picker can ignore this tap too. Then it's still there, with
         // nothing to open.
@@ -243,13 +247,21 @@ final class JohnnyUITests: XCTestCase {
         if !cell.waitForNonExistence(timeout: 3), cell.isHittable { cell.tap() }
     }
 
-    /// Where the picker wants more than a tap on the file. Its button on iOS 18
-    /// sometimes ignores the first tap.
+    /// Where the picker wants more than a tap on the file. On iOS 18 it can ignore
+    /// a tap on the button or the file, and a second tap on the file can take the
+    /// choice back, so this goes on until the picker is gone.
     private func pressOpen() {
         let open = app.buttons["Open"].firstMatch
-        guard open.waitForExistence(timeout: 2), open.isEnabled else { return }
-        open.tap()
-        if !open.waitForNonExistence(timeout: 4), open.isHittable { open.tap() }
+        guard open.waitForExistence(timeout: 2) else { return }
+        for _ in 0..<5 where open.exists {
+            if open.isEnabled {
+                if open.isHittable { open.tap() }
+            } else if let picked, picked.exists, picked.isHittable {
+                picked.tap()
+                continue
+            }
+            if open.waitForNonExistence(timeout: 4) { return }
+        }
     }
 
     /// Opens the picker once more, in the folder used last.

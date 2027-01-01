@@ -7,10 +7,11 @@ struct Beach {
     private static let ripples = 2
 
     /// Where things lie, by the middle of their lower edge, on the island at its
-    /// standard place. Low tide bares more sand, in front of the rest.
-    private static let highPlaces = [(352, 330), (388, 333), (446, 338), (486, 338), (524, 334), (556, 330)]
+    /// standard place. Low tide bares more sand, in front of the rest. The crab's
+    /// bed is between the second and the third.
+    private static let highPlaces = [(340, 331), (370, 332), (478, 341), (510, 339), (541, 335), (568, 329)]
         .map { Point(x: $0.0, y: $0.1) }
-    private static let lowPlaces = [(300, 346), (352, 350), (412, 358), (456, 361), (500, 359), (548, 355), (592, 345)]
+    private static let lowPlaces = [(292, 346), (330, 351), (398, 359), (446, 362), (496, 361), (548, 357), (594, 345)]
         .map { Point(x: $0.0, y: $0.1) }
 
     private struct Thing {
@@ -30,6 +31,9 @@ struct Beach {
     private static let journeyUpdates = Timebase.updates(seconds: 13)
     /// How far out it comes up from the water.
     private static let farOut = 46, farAside = 64
+
+    /// Nothing lies nearer to another thing than this.
+    private static let apart = 46
 
     private var dice: Dice
     private var setting: Setting?
@@ -60,7 +64,9 @@ struct Beach {
     private var places: [Point] { setting?.tide == .low ? Self.highPlaces + Self.lowPlaces : Self.highPlaces }
 
     private mutating func add(sprites: Int, journey: Journey?) {
-        let free = places.filter { place in !things.contains { $0.place == place } }
+        let free = places.filter { place in
+            !things.contains { abs($0.place.x - place.x) < Self.apart && abs($0.place.y - place.y) < Self.apart / 2 }
+        }
         // Two of a kind next to each other would look like a mistake.
         let fresh = Array(Self.ripples..<max(Self.ripples, sprites)).filter { sprite in !things.contains { $0.sprite == sprite } }
         guard let place = dice.pick(free), let sprite = dice.pick(fresh) else { return }

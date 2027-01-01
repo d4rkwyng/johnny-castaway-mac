@@ -1095,65 +1095,114 @@ def heap(size):
 def starfish(angle, awake=False, flat=1.0):
     """flat: how tall it is, less when it lies on the sand."""
     picture = layer()
-    ends = []
-    for index in range(10):
-        turn, far = math.radians(angle - 90 + index * 36), 4.2 if index % 2 else 10.5
-        ends.append((200 + far * math.cos(turn), 190 + far * flat * math.sin(turn)))
-    paint(picture, shape("polygon", ends), mix(ROSE, YELLOW), mix(BROWN, RED))
-    for index in range(5):
-        turn = math.radians(angle - 90 + index * 72)
-        paint(picture, shape("line", [(200 + 2 * math.cos(turn), 190 + 2 * flat * math.sin(turn)), (200 + 7 * math.cos(turn), 190 + 7 * flat * math.sin(turn))]), YELLOW)
+    point = lambda turn, far: (200 + far * math.cos(turn), 188 + far * flat * math.sin(turn))
+    turns = [math.radians(angle - 90 + index * 36) for index in range(10)]
+    ends = [point(turn, 5.5 if index % 2 else 13.5) for index, turn in enumerate(turns)]
+    if not awake:
+        paint(picture, shape("polygon", [(x + 2, y + 2) for x, y in ends]), mix(BROWN, GRAY))
+    paint(picture, shape("polygon", ends), mix(ROSE, YELLOW), BLACK)
+    for turn in turns[::2]:
+        paint(picture, shape("line", [point(turn, 2), point(turn, 8)]), YELLOW)
+        x, y = point(turn, 9.5)
+        paint(picture, shape("rectangle", (round(x), round(y), round(x), round(y))), WHITE)
     if awake:
-        for side in (-2, 2):
-            paint(picture, shape("rectangle", (199 + side, 187, 200 + side, 189)), WHITE)
-            paint(picture, shape("rectangle", (199 + side + (side < 0), 188, 199 + side + (side < 0), 189)), BLACK)
+        for side in (-3, 2):
+            paint(picture, shape("rectangle", (199 + side, 183, 201 + side, 187)), WHITE)
+            paint(picture, shape("rectangle", (200 + side, 185, 200 + side, 187)), BLACK)
     return add(picture, 200, 200)
+
+
+def lies(picture, outline, color, edge=BLACK):
+    """Something on the sand, with its shadow to the right."""
+    mask = blob(outline)
+    paint(picture, np.roll(mask, (1, 3), (0, 1)), mix(BROWN, GRAY))
+    paint(picture, mask, color, edge)
+    return mask
 
 
 def scallop():
     picture = layer()
-    paint(picture, blob([(192, 190), (196, 185), (201, 184), (206, 186), (209, 191), (204, 197), (200, 199), (196, 197)]), mix(WHITE, PINK), mix(PINK, BLACK))
-    for x in (195, 198, 202, 206):
-        paint(picture, shape("line", [(200, 197), (x, 187)]), PINK)
+    mask = lies(picture, [(188, 189), (190, 181), (196, 176), (204, 176), (210, 181), (212, 189), (206, 195), (203, 199), (197, 199), (194, 195)], ROSE)
+    paint(picture, mask & (YY < 181), PINK)
+    for x in (190, 195, 200, 205, 210):
+        paint(picture, shape("line", [(200, 197), (x, 180 if x in (190, 210) else 177)]), WHITE)
+    for x in (192, 197, 203, 208):
+        paint(picture, shape("line", [(200, 196), (x, 179)]), RED)
+    paint(picture, shape("polygon", [(194, 196), (206, 196), (205, 199), (195, 199)]), WHITE, BLACK)
     return add(picture, 200, 199)
 
 
-def whelk():
+def conch():
+    """A big one: its tip to the left, steps along the top, and the pink mouth to the front."""
     picture = layer()
-    paint(picture, blob([(190, 196), (194, 189), (201, 187), (207, 190), (212, 197), (204, 199), (194, 199)]), mix(WHITE, YELLOW), BROWN)
-    for x in (196, 201, 206):
-        paint(picture, shape("line", [(x, 189), (x - 2, 198)]), mix(ROSE, BROWN))
+    mask = lies(picture, [(179, 193), (186, 190), (188, 185), (192, 186), (194, 180), (199, 182), (202, 175), (207, 179), (213, 177), (216, 184), (220, 189), (215, 195),
+                          (206, 199), (196, 198), (187, 196)], mix(ROSE, YELLOW))
+    paint(picture, mask & (YY < 186 - (XX - 200) * 0.2) & (picture != BLACK), mix(WHITE, YELLOW))
+    for top, foot in (((190, 185), (190, 196)), ((197, 181), (196, 197)), ((205, 178), (202, 189))):
+        paint(picture, shape("line", [top, foot]) & mask, mix(RED, BROWN))
+    paint(picture, blob([(200, 196), (204, 190), (211, 185), (216, 186), (216, 191), (210, 196), (204, 198)]), PINK, RED)
+    paint(picture, shape("line", [(205, 194), (212, 188)]), ROSE)
+    return add(picture, 200, 199)
+
+
+def nautilus():
+    picture = layer()
+    mask = lies(picture, [(188, 188), (191, 180), (198, 176), (206, 178), (211, 184), (211, 192), (206, 198), (199, 199), (196, 195), (190, 194)], WHITE)
+    for turn in range(-160, 60, 38):
+        angle = math.radians(turn)
+        stripe = shape("line", [(201 + 5 * math.cos(angle), 188 + 5 * math.sin(angle)), (201 + 12 * math.cos(angle + 0.25), 188 + 12 * math.sin(angle + 0.25))], width=2)
+        paint(picture, stripe & mask & (picture != BLACK), mix(RED, BROWN))
+    swirl = [(201 + far * math.cos(far * 1.5), 188 + far * math.sin(far * 1.5)) for far in np.linspace(0.5, 5.5, 30)]
+    paint(picture, shape("line", swirl), BLACK)
+    paint(picture, blob([(189, 189), (195, 189), (199, 196), (195, 196), (190, 194)]), mix(BROWN, BLACK), BLACK)
     return add(picture, 200, 199)
 
 
 def seaweed():
     picture = layer()
-    for points in ([(188, 198), (193, 194), (199, 197), (206, 193), (213, 196)], [(192, 199), (198, 195), (203, 199), (209, 197)], [(198, 197), (200, 191), (204, 190)]):
-        paint(picture, shape("line", points, width=2), GREEN, mix(GREEN, BLACK))
-    paint(picture, shape("line", [(194, 194), (199, 197)]), LIME)
+    strands = [[(184, 198), (188, 191), (186, 184), (190, 178)], [(190, 199), (196, 190), (194, 182), (199, 175)], [(200, 199), (203, 190), (209, 184), (207, 178)],
+               [(206, 199), (212, 193), (218, 191), (220, 185)], [(182, 199), (200, 196), (218, 199)]]
+    for points in strands:
+        paint(picture, shape("line", points, width=4), GREEN, BLACK)
+    for points in strands:
+        paint(picture, shape("line", points), LIME)
+    for x, y in ((189, 187), (197, 186), (206, 187), (214, 192)):
+        paint(picture, shape("ellipse", (x - 2, y - 2, x + 2, y + 2)), YELLOW, BLACK)
     return add(picture, 200, 199)
 
 
-def plank():
+def branch_ashore():
     picture = layer()
-    paint(picture, shape("polygon", [(184, 196), (212, 191), (216, 194), (187, 199)]), mix(BROWN, SILVER), BLACK)
-    paint(picture, shape("line", [(190, 197), (209, 193)]), BROWN)
+    wood = [(180, 195), (186, 190), (194, 189), (197, 180), (201, 179), (202, 187), (212, 184), (221, 180), (223, 185), (213, 191), (203, 195), (190, 198), (182, 199)]
+    mask = shape("polygon", wood)
+    paint(picture, np.roll(mask, (1, 2), (0, 1)), mix(BROWN, GRAY))
+    paint(picture, mask, mix(BROWN, ROSE), BLACK)
+    paint(picture, mask & (picture != BLACK) & (YY > 193 - (XX - 185) * 0.24), mix(BROWN, RED))
+    paint(picture, shape("line", [(187, 193), (199, 191), (214, 187)]), BLACK)
+    paint(picture, shape("ellipse", (181, 194, 185, 198)), YELLOW, BLACK)
     return add(picture, 200, 199)
 
 
 def sand_dollar():
     picture = layer()
-    paint(picture, shape("ellipse", (193, 190, 207, 199)), WHITE, GRAY)
+    lies(picture, [(188, 190), (193, 183), (200, 181), (207, 183), (212, 190), (207, 197), (200, 199), (193, 197)], WHITE)
     for turn in range(5):
         angle = math.radians(turn * 72 - 90)
-        paint(picture, shape("line", [(200, 194.5), (200 + 4 * math.cos(angle), 194.5 + 2.6 * math.sin(angle))]), GRAY)
+        place = lambda side, far: (200 + far * math.cos(angle + side), 190 + far * 0.75 * math.sin(angle + side))
+        paint(picture, shape("polygon", [place(0, 2), place(0.35, 6), place(0, 9), place(-0.35, 6)]), mix(BROWN, SILVER), GRAY)
     return add(picture, 200, 199)
 
 
-def feather():
+def glass_float():
+    """From a fishing net."""
     picture = layer()
-    paint(picture, blob([(188, 198), (194, 191), (204, 188), (213, 189), (206, 195), (196, 199)]), WHITE, GRAY)
-    paint(picture, shape("line", [(186, 199), (209, 190)]), GRAY)
+    paint(picture, shape("ellipse", (193, 192, 213, 200)), mix(BROWN, GRAY))
+    ball = shape("ellipse", (189, 178, 210, 199))
+    paint(picture, ball, mix(GREEN, CYAN), BLACK)
+    paint(picture, ball & shape("ellipse", (191, 180, 205, 193)) & (picture != BLACK), LIME)
+    for points in ([(190, 185), (199, 190), (209, 186)], [(193, 196), (200, 189), (201, 179)], [(200, 189), (207, 196)]):
+        paint(picture, shape("line", points) & ball, BROWN)
+    paint(picture, shape("ellipse", (193, 181, 196, 184)), WHITE)
     return add(picture, 200, 199)
 
 
@@ -3706,7 +3755,7 @@ def events():
 
     # Not everything that lies on the beach is a thing.
     event = found["starfish"] = Event()
-    rests, rolls = starfish(8, flat=0.62), [starfish(angle, True) for angle in range(0, 72, 9)]
+    rests, rolls = starfish(8, flat=0.85), [starfish(angle, True) for angle in range(0, 72, 9)]
     waves_ = [starfish(angle, True) for angle in (-9, 9)]
     washed = Actor(188, 352)
     for index in range(1, 61):
@@ -4407,7 +4456,7 @@ def main():
     sections = {numbers[name]: (event, name in ("open sea", "whale at sea")) for name, event in found.items()}
 
     # What the sea leaves on the beach between the scenes. The engine brings it and takes it back, see Beach.swift.
-    washed = [ripple(10), ripple(12), starfish(8, flat=0.62), starfish(40, flat=0.62), scallop(), whelk(), seaweed(), plank(), sand_dollar(), feather()]
+    washed = [ripple(13), ripple(15), starfish(8, flat=0.85), scallop(), conch(), nautilus(), seaweed(), branch_ashore(), sand_dollar(), glass_float()]
     washed = [SPRITES.pop(washed[0]) for _ in washed]
 
     title = Title()

@@ -201,11 +201,15 @@ public final class Show {
         stage.layBackground(time: time)
         // The original draws its decorations over Johnny. The crab spends its
         // day in front of where they stand, so there they come first.
-        if files.hasIslandDay {
-            stage.drawDecoration()
-            if let sheet = files.sprites(Beach.sheet) { stage.draw(&beach, sheet: sheet, now: time.updates) }
-        }
+        if files.hasIslandDay { stage.drawDecoration() }
+        // What lies on the beach is nearer than the crab, but not nearer than
+        // what goes on in the water.
+        let beachSheet = files.hasIslandDay ? files.sprites(Beach.sheet) : nil
+        var isActInWater = false
+        if case .scene(_, let scene, _, _) = act { isActInWater = scene.is(.touchesWater) }
+        if let beachSheet, isActInWater { stage.draw(&beach, sheet: beachSheet, now: time.updates) }
         showAct(sounds: &sounds)
+        if let beachSheet, !isActInWater { stage.draw(&beach, sheet: beachSheet, now: time.updates) }
         if !files.hasIslandDay { stage.drawDecoration() }
         switch act {
         case .wipe(let wipe, let from): stage.cover(wipe, share: Double(time.updates - from + 1) / Double(wipe.updates + 1))
