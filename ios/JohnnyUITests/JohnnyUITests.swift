@@ -205,7 +205,9 @@ final class JohnnyUITests: XCTestCase {
         sleep(3)
         snap("picker-first")
         let folder = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'JohnnyTest'")).firstMatch
-        if !folder.waitForExistence(timeout: 3) {
+        // The system's picker can take long to appear the first time on a slow
+        // machine, so look for the way there again until it has loaded.
+        for _ in 0..<5 where !folder.waitForExistence(timeout: 3) {
             // In the tab bar on most phones, in the side strip on iPhone Duo.
             let browse = app.buttons["Browse"].firstMatch
             if browse.exists { browse.tap(); sleep(1) }
