@@ -50,7 +50,7 @@ struct Beach {
         self.setting = setting
         guard !keeps else { return }
         things = []
-        for _ in 0..<dice.number(in: setting.tide == .low ? 2...4 : 1...2) { add(sprites: sprites, journey: nil) }
+        for _ in 0..<dice.number(in: setting.tide == .low ? 1...2 : 0...1) { add(sprites: sprites, journey: nil) }
         nextChange = now + pause()
     }
 
@@ -59,7 +59,7 @@ struct Beach {
         things = []
     }
 
-    private mutating func pause() -> Int { Timebase.updates(seconds: Double(dice.number(in: 60...150))) }
+    private mutating func pause() -> Int { Timebase.updates(seconds: Double(dice.number(in: 150...330))) }
 
     private var places: [Point] { setting?.tide == .low ? Self.highPlaces + Self.lowPlaces : Self.highPlaces }
 
@@ -82,8 +82,9 @@ struct Beach {
         }
         guard now >= nextChange else { return }
         nextChange = now + pause()
-        let most = setting?.tide == .low ? 5 : 3
-        if things.count < 2 || (things.count < most && dice.oneIn(2)) {
+        // One is a find. More would be litter.
+        let most = setting?.tide == .low ? 2 : 1
+        if things.isEmpty || (things.count < most && dice.oneIn(2)) {
             add(sprites: sprites, journey: Journey(isArrival: true, began: now))
         } else if let index = dice.pick(Array(things.indices.filter { things[$0].journey == nil })) {
             things[index].journey = Journey(isArrival: false, began: now)

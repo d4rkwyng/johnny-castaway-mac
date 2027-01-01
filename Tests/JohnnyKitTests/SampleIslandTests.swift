@@ -173,12 +173,11 @@ final class SampleIslandTests: XCTestCase {
         settings.light = .alwaysDay
         let show = Show(files: files, seed: 1, settings: settings)
         var counts: Set<Int> = []
-        for _ in 0..<12_000 {
+        for _ in 0..<20_000 {
             show.step()
             counts.insert(show.thingsOnBeach)
         }
-        XCTAssertGreaterThan(counts.count, 1, "some came or went")
-        XCTAssertTrue(counts.isSubset(of: [1, 2, 3]), "\(counts)")
+        XCTAssertEqual(counts, [0, 1], "one at a time, and often none")
         settings.forcedScene = SceneID("CRAB", 20)
         let alone = Show(files: files, seed: 1, settings: settings)
         alone.step()
