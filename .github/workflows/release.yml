@@ -69,13 +69,13 @@ jobs:
             dist.noindex/JohnnyCastaway-app-${{ github.ref_name }}.zip
           body: |
             **JohnnyCastaway.saver** (screensaver) and **Johnny Castaway.app**
-            (windowed player with debug keys — press H) for macOS 12+, on Apple
+            (the same show in a window, with a play bar) for macOS 12+, on Apple
             silicon and Intel.
             `JohnnyCastaway-${{ github.ref_name }}.zip` contains both.
 
-            Easiest install (app + screensaver, then launch the app once to
-            import your game files):
+            Easiest install (app + screensaver):
             `brew install --cask d4rkwyng/tap/johnny-castaway`
 
-            **You must supply your own copy of the original screensaver**, such
-            as its installer, johnnycastaway.exe. See the README.
+            A crab's island of our own plays at first. **For Johnny you must supply
+            your own copy of the original screensaver**, such as its installer,
+            johnnycastaway.exe. See the README.
