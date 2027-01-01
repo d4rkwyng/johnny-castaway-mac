@@ -38,8 +38,10 @@ final class ClippingTests: XCTestCase {
 
     // MARK: What is meant to be so
 
-    /// In its nap (13) it's under a heap of sand with a gull on it.
-    private static func longestAway(_ scene: SceneID?) -> Int { scene == SceneID("CRAB", 13) ? 120 : 45 }
+    /// In its nap (13) it's under a heap of sand with a gull on it, and for hide and seek (68) it digs itself in.
+    private static func longestAway(_ scene: SceneID?) -> Int {
+        scene == SceneID("CRAB", 13) || scene == SceneID("CRAB", 68) ? 120 : 45
+    }
 
     /// By size, because the numbers of the pictures change whenever one is added.
     private static let signs: Set<String> = [
@@ -59,7 +61,7 @@ final class ClippingTests: XCTestCase {
         }
         switch (fault.kind, fault.scene?.part) {
         case (.appears, _) where signs.contains(where: isSize), (.vanishes, _) where signs.contains(where: isSize): return true
-        case (.wrongOrder, 25): return isSize("67 × 37") // The lady sits close to it.
+        case (.wrongOrder, 25): return isSize("68 × 36") // The lady sits close to it.
         case (.wrongOrder, 21): return isSize("83 × 33") // The rain cloud hangs over its head.
         case (.appears, 48), (.vanishes, 48): return isSize("17 × 17") // It juggles faster than one can follow.
         case (.appears, 21), (.vanishes, 21): return isSize("65 × 7") || isSize("89 × 2") // It rains from the cloud, or it doesn't.
@@ -69,6 +71,9 @@ final class ClippingTests: XCTestCase {
         case (.vanishes, 23), (.vanishes, 28): return isSize("39 × 11") // The crab has buried what is left of the fire.
         case (.appears, 51): return isSize("88 × 47") // A leaf comes off the palm.
         case (.appears, 56): return isSize("17 × 17") // So does a nut.
+        case (.appears, 66): return isAtThePalm(fault) // The easel is large, and comes up and goes down faster than other things.
+        case (.vanishes, 66): return isSize("53 × 63") // The painting changes.
+        case (.wrongOrder, 67): return isSize("77 × 34") // It digs up the drawing it stands on.
         default: return false
         }
     }
