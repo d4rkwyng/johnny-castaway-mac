@@ -50,6 +50,10 @@ light and two of night, when it mostly sleeps. The island has the same holidays.
 you add the original files, Johnny's raft appears in the distance and his story begins.
 [How that works](#without-the-original-files)
 
+**The same engine plays both.** The crab's pictures and scenes are packed in the
+same kind of files as the original's, and the [engine](Engine) that plays Johnny plays
+them too. It is our own, written from scratch in Swift.
+
 ## New in 0.5.0
 
 - **The crab's island.** The app and the screensaver now play something before
