@@ -89,7 +89,7 @@ public final class Show {
     private var time = Timebase()
     private var unspentMilliseconds = 0.0
 
-    private var stage = Stage()
+    private(set) var stage = Stage()
     private var plan: SessionPlan?
     /// Stands in for `progress` while a chapter is forced, so that scenes still
     /// don't repeat and the real story isn't touched.
