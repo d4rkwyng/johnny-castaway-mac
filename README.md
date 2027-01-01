@@ -20,14 +20,42 @@ It comes as a screensaver and as an app with a window, and shows the original
 
 Johnny himself comes with an original copy of the screensaver.
 [It isn't included.](#you-must-supply-the-original-game-files) Until you add
-it, an island of our own plays, where a crab spends its days.
+it, [an island of our own](#the-crabs-island) plays, where a crab spends its days.
+
+## The crab's island
+
+This is what plays until you add the original files. We drew it ourselves, in 16
+colors, and made its sounds.
+
+<table>
+<tr>
+<td width="33%"><img src="docs/images/crab-dive.png" alt="The crab in the sea after a dive, glaring at a gull on the palm that holds up a 3"><br><sub>The gull gives every dive a low score</sub></td>
+<td width="33%"><img src="docs/images/crab-rain.png" alt="The crab under a palm leaf while a small cloud rains on it alone"><br><sub>Its own private rain cloud</sub></td>
+<td width="33%"><img src="docs/images/crab-friend.png" alt="The crab talking to a coconut with a face painted on it"><br><sub>A coconut to talk to</sub></td>
+</tr>
+<tr>
+<td width="33%"><img src="docs/images/crab-sunset.png" alt="The crab and a purple crab side by side at sunset, with hearts above them"><br><sub>Sunset, trying to impress another crab</sub></td>
+<td width="33%"><img src="docs/images/crab-night.png" alt="The crab waving beside its fire under the moon"><br><sub>A fire at night</sub></td>
+<td width="33%"><img src="docs/images/crab-christmas.png" alt="The crab by a fire and a small Christmas tree at night"><br><sub>Christmas</sub></td>
+</tr>
+</table>
+
+**Why a crab?** The original's pictures and sounds are still copyrighted, so they
+can't come with the app. People without a copy had nothing to watch. Now there is an
+island that can come with it. Johnny isn't ours to use, so somebody else lives there.
+
+The crab's days are like Johnny's. It fishes, cooks, dives from the palm and tries to
+win over someone who is never impressed. They are as long as his too, six hours of
+light and two of night, when it mostly sleeps. The island has the same holidays. When
+you add the original files, Johnny's raft appears in the distance and his story begins.
+[How that works](#without-the-original-files)
 
 ## New in 0.5.0
 
 - **The crab's island.** The app and the screensaver now play something before
   you have the original files: an island we drew ourselves. A crab gets up, fishes,
   dives from the palm, cooks, tries to impress another crab and goes to bed, while
-  the light goes from morning to night. [More about it](#without-the-original-files)
+  the light goes from morning to night. [More about it](#the-crabs-island)
 - **A play bar.** Move the mouse over the app's window to go back or skip a day,
   pause, fast forward, turn the sound off and change the look. The keys still work.
 - S turns the app's sound on and off.
@@ -156,7 +184,7 @@ them:
 
 ### Without the original files
 
-The app and the screensaver play the same [island of our own](#iphone-and-ipad) as
+The app and the screensaver play the same [island of our own](#the-crabs-island) as
 the iPhone and iPad app. **Add the Original Files…** at the top of the window brings
 Johnny, and so does dropping them on the picture. Move the mouse if the button has
 gone. A short scene in the app then shows his raft in the distance; click to skip it.
@@ -198,12 +226,12 @@ macOS 12 has.
 ## iPhone and iPad
 
 `ios/JohnnyCastaway.xcodeproj` builds Castaway, an app for iOS and iPadOS 18 or later.
-It isn't released yet: open the project in Xcode, choose your team under
-Signing & Capabilities, and run it on your device.
+It will be called Pocket Castaway on the App Store, and it isn't released yet. Until then,
+open the project in Xcode, choose your team under Signing & Capabilities, and run it on
+your device.
 
-It opens with an island of its own: our own pictures and sounds, drawn by
-`Scripts/make-sample.py`, where a crab spends its days. They are as long as Johnny's,
-six hours of light and two of night, when it mostly sleeps. **Add the Original Files** brings
+It opens with [the crab's island](#the-crabs-island), which `Scripts/make-sample.py`
+draws. **Add the Original Files** brings
 the [original screensaver](#you-must-supply-the-original-game-files) and Johnny
 with it. Choose its installer, its files, the folder they are in, or a zip, from the
 Files app. If [sound](#sound) is missing, add it later with the speaker button.
