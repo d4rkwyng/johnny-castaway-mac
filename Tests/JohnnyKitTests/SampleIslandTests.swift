@@ -91,8 +91,8 @@ final class SampleIslandTests: XCTestCase {
             seconds += 0.055
         }
         XCTAssertEqual(ends, 1)
-        XCTAssertEqual(seconds, 39, accuracy: 6)
-        XCTAssertGreaterThan(pictures, 200)
+        XCTAssertEqual(seconds, 10, accuracy: 3)
+        XCTAssertGreaterThan(pictures, 100)
         XCTAssertFalse(runner.isRunning)
         XCTAssertFalse(Show.allScenes.contains(.arrival), "it must never come by chance")
     }
@@ -116,14 +116,72 @@ final class SampleIslandTests: XCTestCase {
             now += 5 * 60
         }
         func crab(_ numbers: Int...) -> [SceneID] { numbers.map { SceneID("CRAB", $0) } }
+        let asleep = crab(40, 41, 42, 43, 51, 52, 53, 54, 55, 56, 57, 58)
         XCTAssertEqual(sessions.indices.filter { sessions[$0].contains(crab(1)[0]) }, [0, 96], "it gets up once a day")
         for (index, session) in sessions.enumerated() {
             XCTAssertEqual(Set(session).count, session.count)
             let isNight = (72..<96).contains(index)
             XCTAssertEqual(session.contains(crab(29)[0]), isNight, "it goes to bed at night, session \(index)")
-            if isNight { XCTAssertTrue(Set(crab(40, 41, 42, 43)).isSuperset(of: session.suffix(3)), "and sleeps") }
+            if isNight { XCTAssertTrue(Set(asleep).isSuperset(of: session.suffix(5)), "and sleeps") }
+        }
+        // Somebody who watches all night doesn't see the same sleep again soon.
+        let night = sessions[72..<96].joined().filter(asleep.contains)
+        for (index, scene) in night.enumerated() {
+            XCTAssertFalse(night.dropFirst(index + 1).prefix(7).contains(scene), "\(scene) is back too soon")
         }
         XCTAssertEqual(Set(sessions.joined()), Set(Show.islandDayScenes))
+    }
+
+    /// While it sleeps, it's always there, to the last picture of each scene. Only
+    /// under a palm leaf (51) it can't be seen for a moment.
+    func testCrabNeverVanishesInItsSleep() throws {
+        let files = try SampleIsland.load(from: folder).files
+        let scenes = [29, 40, 41, 42, 43, 52, 53, 54, 55, 56, 57, 58].map { SceneID("CRAB", $0) }
+        let lock = NSLock()
+        var problems: [String] = []
+        DispatchQueue.concurrentPerform(iterations: scenes.count) { index in
+            var settings = ShowSettings()
+            settings.showsIntro = false
+            settings.wipes = false
+            settings.decoration = .none
+            settings.light = .alwaysNight
+            settings.forcedScene = scenes[index]
+            let show = Show(files: files, seed: 1, settings: settings)
+            var updates = 0, fewest = Int.max
+            show.step()
+            while show.currentScene == scenes[index], updates < 3000 {
+                // Bright red. What is left of the trunk has 484 of it, and the crab asleep 200.
+                fewest = min(fewest, show.picture.pixels[(200 * 640)...].reduce(0) { $0 + ($1 == 12 ? 1 : 0) })
+                show.step()
+                updates += 1
+            }
+            guard fewest < 600 else { return }
+            lock.lock()
+            problems.append("\(scenes[index]): \(fewest)")
+            lock.unlock()
+        }
+        XCTAssertEqual(problems, [])
+    }
+
+    /// Things drift to the beach and away while the show goes on, and a scene by
+    /// itself has none of them.
+    func testTheSeaLeavesThingsOnTheBeach() throws {
+        let files = try SampleIsland.load(from: folder).files
+        var settings = ShowSettings()
+        settings.showsIntro = false
+        settings.decoration = .none
+        settings.light = .alwaysDay
+        let show = Show(files: files, seed: 1, settings: settings)
+        var counts: Set<Int> = []
+        for _ in 0..<20_000 {
+            show.step()
+            counts.insert(show.thingsOnBeach)
+        }
+        XCTAssertEqual(counts, [0, 1], "one at a time, and often none")
+        settings.forcedScene = SceneID("CRAB", 20)
+        let alone = Show(files: files, seed: 1, settings: settings)
+        alone.step()
+        XCTAssertEqual(alone.thingsOnBeach, 0)
     }
 
     /// From the evening to the night the light takes its time.

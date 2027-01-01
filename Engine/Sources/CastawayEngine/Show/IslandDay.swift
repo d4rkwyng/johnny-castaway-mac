@@ -19,8 +19,8 @@ enum IslandDay {
 
     /// How a night goes: it's up for a while, goes to bed, and sleeps.
     static let gettingUp = SceneID(file, 44), goingToBed = SceneID(file, 29)
-    static let sleeping = ids(40, 41, 42, 43)
-    static let sleepsPerSession = 4
+    static let sleeping = ids(40, 41, 42, 43, 51, 52, 53, 54, 55, 56, 57, 58)
+    static let sleepsPerSession = 5
     /// Little things to do after every other scene, so the day isn't in a hurry.
     static let quiet = ids(45, 46, 47, 48, 49)
 
@@ -126,6 +126,15 @@ enum IslandDay {
         Scene(file, 47, "Blows bubbles", from: .d, to: .d, shift: -272...40),
         Scene(file, 48, "Juggles", from: .d, to: .d, shift: -272...40),
         Scene(file, 49, "Meets a snail", from: .d, to: .f, shift: -272...40),
+        Scene(file, 50, "Meets a starfish", from: .d, to: .d, shift: -103...40, [.touchesWater]),
+        Scene(file, 51, "Sleeps under a leaf", shift: -272...40, [.night]),
+        Scene(file, 52, "Sleeps with a light on", shift: -272...40, [.night]),
+        Scene(file, 53, "Walks in its sleep", shift: -103...40, [.night, .touchesWater]),
+        Scene(file, 54, "Sleeps while dolphins don't", shift: 0...0, [.night, .touchesWater]),
+        Scene(file, 55, "Sleeps in a snail's way", shift: -272...40, [.night]),
+        Scene(file, 56, "Sleeps under a coconut", shift: -103...40, [.night, .touchesWater]),
+        Scene(file, 57, "Sleeps while a whale sings", shift: -152...40, [.night, .touchesWater]),
+        Scene(file, 58, "Sleeps and blows bubbles", shift: -272...40, [.night]),
     ]
     /// Of these, one in a session is enough.
     static let alike: [Set<SceneID>] = [Set(ids(8, 35, 36)), Set(ids(15, 37, 38))]
@@ -133,7 +142,7 @@ enum IslandDay {
 
     /// What it may do at any time while it's light.
     private static let anytime = ids(
-        4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39)
+        4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 50)
     static let parts: [Part] = [
         Part(name: "morning", sky: 0, opening: ids(1), pool: ids(2, 3) + anytime, count: 5, early: Set(ids(2, 3))),
         Part(name: "midday", sky: 1, pool: anytime, count: 5),
