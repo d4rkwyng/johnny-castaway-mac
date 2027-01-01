@@ -132,6 +132,30 @@ final class SampleIslandTests: XCTestCase {
         XCTAssertEqual(Set(sessions.joined()), Set(Show.islandDayScenes))
     }
 
+    /// What the sea brings isn't on all the time, also for somebody who opens the
+    /// app for one session and closes it again.
+    func testFindsAreFarApart() throws {
+        let files = try SampleIsland.load(from: folder).files
+        let finds = Set([33, 34, 50, 59, 60, 61, 62, 63, 64, 65].map { SceneID("CRAB", $0) })
+        var settings = ShowSettings()
+        settings.showsIntro = false
+        settings.light = .alwaysDay
+        var progress = StoryProgress(), last: Int?, count = 0
+        for session in 0..<80 {
+            let show = Show(files: files, seed: UInt64(session), settings: settings, progress: progress)
+            show.step()
+            // As the app keeps it.
+            progress = try JSONDecoder().decode(StoryProgress.self, from: JSONEncoder().encode(show.progress))
+            let found = show.sessionScenes.filter(finds.contains).count
+            guard found > 0 else { continue }
+            XCTAssertEqual(found, 1)
+            if let last { XCTAssertGreaterThan(session - last, 2, "session \(session)") }
+            last = session
+            count += 1
+        }
+        XCTAssertGreaterThan(count, 9)
+    }
+
     /// While it sleeps, it's always there, to the last picture of each scene. Only
     /// under a palm leaf (51) it can't be seen for a moment.
     func testCrabNeverVanishesInItsSleep() throws {

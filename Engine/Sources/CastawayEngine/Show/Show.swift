@@ -94,11 +94,8 @@ public final class Show {
     /// Stands in for `progress` while a chapter is forced, so that scenes still
     /// don't repeat and the real story isn't touched.
     private var forcedProgress = StoryProgress()
-    /// For files with a day of their own: which part of it is on, and when each
-    /// of its scenes was, counted in scenes.
+    /// For files with a day of their own: which part of it is on.
     private var partOfDay: Int?
-    private var lastShown: [SceneID: Int] = [:]
-    private var scenesShown = 0
     /// Where the crab is once the session is over. It goes on from there.
     private var lastPlace: Place?
     private var light = IslandDay.Light()
@@ -382,13 +379,10 @@ public final class Show {
         if files.hasIslandDay, settings.forcedScene == nil, !isForced {
             let part = IslandDay.part(light: settings.light, minuteOfDay: minuteOfDay)
             plan = planner.plan(
-                .init(part: IslandDay.parts[part], isNew: part != partOfDay, lastShown: lastShown, now: before),
+                .init(part: IslandDay.parts[part], isNew: part != partOfDay, now: before),
                 dice: &dice)
             partOfDay = part
-            for scene in plan.scenes {
-                scenesShown += 1
-                lastShown[scene.id] = scenesShown
-            }
+            progress.noteDay(plan.scenes.map(\.id))
         } else {
             plan = planner.plan(dice: &dice)
         }
