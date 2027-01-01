@@ -1778,6 +1778,7 @@ BESIDE = 43  # A crab with its middle this far from the trunk's is clear of it.
 
 FARNESS = 100_000  # Added to the number of a sprite that is out at sea or in the sky.
 FAR, FAR_GLOWING = [], []  # Those sprites, in files of their own.
+NEAR = [0]  # The pictures that are shown anywhere. Many were drawn only on the way to another.
 GLOWING = []  # The sprites that light up what is near them. They get a file of their own.
 
 
@@ -1992,6 +1993,7 @@ def events():
         def __init__(self, x, y, lady=False, shift=0):
             super().__init__(x, y)
             self.lady, self.carries, self.wears, self.breath = lady, None, None, 0
+            self.eases = None  # The last frame with a pose, and where his claws and his eyes were.
             self.higher = 0  # How far over its feet those of what it wears are.
             self.sinks = 0  # How far what it carries is down in the hole behind it, from 0 to 1.
             self.posed, self.hands, self.bodies, self.arms = None, [None, None], set(), set()
@@ -1999,7 +2001,20 @@ def events():
             self.where = []  # For each frame how far right of the trunk, how far down, and whether behind it.
             self.palm = (palm[0][0], palm[0][1] + shift, *palm[0][2:])
 
-        def pose(self, step=0, claws=0, look=(0, 0), stalk=0, lids=0, low=0, sound=None, rise=0.0):
+        def eased(self, claws, stalk, sharp):
+            """His arms and his eyes need a moment to get where they're going. sharp: not now."""
+            ups = claws if isinstance(claws, tuple) else tuple(11 if claws & bit else 0 for bit in (2, 1))
+            before, self.eases = self.eases, (self.now + 1, ups, stalk)
+            if before is None or before[0] != self.now or sharp:
+                return claws, stalk
+            on_way = lambda old, new: new if abs(new - old) < 4 else round(old + (new - old) * 0.55)
+            ups, stalk = tuple(map(on_way, before[1], ups)), on_way(before[2], stalk)
+            self.eases = self.now + 1, ups, stalk
+            return {(0, 0): 0, (0, 11): 1, (11, 0): 2, (11, 11): 3}.get(ups, ups), stalk
+
+        def pose(self, step=0, claws=0, look=(0, 0), stalk=0, lids=0, low=0, sound=None, rise=0.0, sharp=False):
+            high = claws == 3
+            claws, stalk = self.eased(claws, stalk, sharp)
             look = tuple(max(-2, min(2, round(v))) for v in look)
             lids = lids or int(self.lady)  # She has seen better.
             self.posed, self.hands = (step, claws, look, stalk, lids, low, rise), [None, None]
@@ -2014,7 +2029,7 @@ def events():
             for index, thing in enumerate(things):
                 if thing is None:
                     continue
-                x, y, side = self.where_held(thing, index, len(things), claws == 3)
+                x, y, side = self.where_held(thing, index, len(things), high)
                 x, y = self.x + x, self.y - rise + low * (not self.sinks) + y
                 if self.sinks:
                     y += (self.y + ANCHORS[thing][1] - y) * self.sinks
@@ -2208,7 +2223,8 @@ def events():
             count = max(1, round(math.hypot(x - x0, y - y0) / speed))
             for index in range(1, count + 1):
                 self.x, self.y = x0 + (x - x0) * index / count, y0 + (y - y0) * index / count
-                self.pose(1 + index // 2 % 2, claws, look or ((x > x0) * 2 - 1, 0))
+                foot = index // 2 % 2  # The body goes up and down with the legs, and so does a claw that has nothing to do.
+                self.pose(1 + foot, ((3, 0), (0, 3))[foot] if claws == 0 and not self.lady else claws, look or ((x > x0) * 2 - 1, 0), rise=foot)
             return self
 
         def wave(self, count, look=(0, 0), pace=5, claws=(1, 2), sound=None):
@@ -2218,8 +2234,8 @@ def events():
 
         def hop(self, times=1, high=12, look=(0, -1), claws=3):
             for _ in range(times):
-                for index in range(7):
-                    self.pose(index % 2, claws, look, 2, rise=high * math.sin(math.pi * index / 6))
+                for index in range(7):  # He bends his knees before it and after it.
+                    self.pose(index % 2, claws, look, 2 if 0 < index < 6 else 0, low=(0, 4)[index in (0, 6)], rise=high * (0, 0.5, 0.9, 1, 0.9, 0.5, 0)[index])
             return self
 
         def watch(self, count, where, stalk=4, claws=0):
@@ -4312,9 +4328,9 @@ def events():
         for hit in bars[(0, 0, 1, 1, 2, 2, 1, 3, 3, 3)[bar]]:
             for part in range(2):
                 strike = part == 0 and hit != "."
-                claws = 3 if part or hit == "." else 2 if hit == "x" else 1
+                claws = (8, 8) if part or hit == "." else (-1, 10) if hit == "x" else (10, -1)
                 look = ((-2, 0), (0, -2), (2, 0), (0, 0))[bar % 4]
-                crab.pose(beat % 2, claws, look, 1, 1 if bar % 6 == 5 else 0, 2 + (beat % 4 < 2), DRUM if strike and hit == "x" else TOM if strike else None)
+                crab.pose(beat % 2, claws, look, 1, 1 if bar % 6 == 5 else 0, 2 + (beat % 4 < 2), DRUM if strike and hit == "x" else TOM if strike else None, sharp=True)
             if hit != "." and beat % 4 == 0:
                 event.lay(crab.now, Actor(410 + beat % 5 * 7, 282).go(396 + beat * 13 % 60, 210, 2.6, [notes[beat // 4 % 2]], bob=2, turn=False))
             beat += 1
@@ -4794,7 +4810,7 @@ def events():
     for stage, x in enumerate((430, 430, 434, 462)):
         crab.to(x, 326, 2, 0, (-2, 2))
         for index in range(26):
-            crab.pose(0, (2, 0)[index // 3 % 2], (-2, 2), low=2, sound=SCRATCH if index % 13 == 0 else None)
+            crab.pose(0, (round(-3 + 2 * math.sin(index * 0.8)), 0), (-2, 2), low=2, sound=SCRATCH if index % 13 == 0 else None)
             if index == 3:
                 marks.append(crab.now)
         crab.rest(8, (-2, 1), stalk=stage)
@@ -5262,10 +5278,10 @@ def reel(sections):
             # The empty sprite keeps the last picture from being shown again.
             for sprite, x, y, mirrored in sprites or [(0, 0, 0, False)]:
                 glows, far = sprite % FARNESS in GLOWING, sprite >= FARNESS
-                listed = (FAR_GLOWING if glows else FAR) if far else GLOWING if glows else None
-                if far and sprite - FARNESS not in listed:
-                    listed.append(sprite - FARNESS)
-                number = sprite if listed is None else listed.index(sprite % FARNESS)
+                listed = (FAR_GLOWING if glows else FAR) if far else GLOWING if glows else NEAR
+                if listed is not GLOWING and sprite % FARNESS not in listed:
+                    listed.append(sprite % FARNESS)
+                number = listed.index(sprite % FARNESS)
                 script += words(0xA524 if mirrored else 0xA504, x, y, number, far * 2 + glows)
             if sound:
                 script += words(0xC051, sound)
@@ -5697,7 +5713,7 @@ def main():
         ("JOHNWALK.BMP", sheet(walking())),
         ("FIRE.BMP", sheet([SPRITES[number] for number in GLOWING])),
         ("FAR.BMP", sheet([SPRITES[number] for number in FAR])), ("FARFIRE.BMP", sheet([SPRITES[number] for number in FAR_GLOWING])),
-        ("THINGS.BMP", sheet(SPRITES)), ("THINGS.TTM", moves),
+        ("THINGS.BMP", sheet([SPRITES[number] for number in NEAR])), ("THINGS.TTM", moves),
         ("ARRIVAL.ADS", scene({1: [numbers["arrival"]]})),  # The app asks for it once the game files are there.
         ("CRAB.ADS", scene({part: [numbers[name]] for part, name in enumerate(DAY, 1)})),
         ("STAND.ADS", scene({part: [numbers["at " + place]] for part, place in STANDS.items()})),
