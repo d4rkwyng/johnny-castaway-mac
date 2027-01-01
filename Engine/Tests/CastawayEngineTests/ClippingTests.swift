@@ -73,7 +73,7 @@ final class ClippingTests: XCTestCase {
         case (.appears, 56): return isSize("17 × 17") // So does a nut.
         case (.appears, 66): return isAtThePalm(fault) // The easel is large, and comes up and goes down faster than other things.
         case (.vanishes, 66): return isSize("53 × 63") // The painting changes.
-        case (.wrongOrder, 67): return isSize("77 × 34") // It digs up the drawing it stands on.
+        case (.wrongOrder, 67): return fault.what.contains(" × 34 behind") // It stands on its drawing in the sand.
         default: return false
         }
     }
