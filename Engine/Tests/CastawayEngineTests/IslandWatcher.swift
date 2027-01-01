@@ -96,6 +96,8 @@ struct IslandWatcher {
     private static let nearby = 30
     /// How far the crab gets with its claws, when it picks something up.
     private static let reach = 95.0
+    /// How far from its body the crab's arms and claws are, if they are drawn apart.
+    private static let arm = 50
     /// How long a wrong order lasts before it counts.
     private static let patience = 6
     /// The top of the sand, at the island's standard place.
@@ -106,7 +108,7 @@ struct IslandWatcher {
     let files: GameFiles
     /// What far things are behind.
     private var outline: (setting: Setting, pixels: [UInt8])?
-    private var looks: [String: (size: Int, red: Int)] = [:]
+    private var looks: [String: (size: Int, red: Int, isLimb: Bool)] = [:]
 
     init(files: GameFiles) { self.files = files }
 
@@ -234,24 +236,35 @@ struct IslandWatcher {
         return sheet.pixels[island.offset + y * island.width + x] == 0
     }
 
+    /// The crab's arms and claws are drawn apart from it while it holds something.
+    /// A claw is bright red and little else, an arm is a thin dark red line.
+    private static func isLimb(_ sprite: SpriteSheet.Sprite, _ counts: [UInt8: Int]) -> Bool {
+        let size = counts.values.reduce(0, +), bright = counts[brightRed] ?? 0
+        let isClaw = sprite.width < 20 && sprite.height < 20 && bright * 10 > size * 3 && counts.count <= 4
+        let isArm = counts[4] != nil && bright == 0 && counts.count == 2 && sprite.width < 46 && sprite.height < 46 && size < 260
+        return isClaw || isArm
+    }
+
     /// Everything the scene has drawn, and how much of it can be seen.
     private mutating func present(in stage: Stage, owner: inout [Int16], update: Int, offset: Point) -> [Thing] {
         var things: [Thing] = []
         if outline?.setting != stage.scenery?.setting { outline = stage.scenery.map { ($0.setting, $0.outline().pixels) } }
         let island = outline?.pixels ?? []
+        var crabs: [Area] = []
+        for case .sprite(let sheet, let number, let place, _, _) in stage.strokes {
+            guard let sprite = sheet[number], Self.isCrab(sprite, red: look(of: sprite, in: sheet, Self.key(sheet, number)).red, sheet) else { continue }
+            crabs.append(Area(x: place.x, y: place.y, width: sprite.width, height: sprite.height))
+        }
         owner.withUnsafeMutableBufferPointer { owner in
             owner.update(repeating: -1)
             for (order, stroke) in stage.strokes.enumerated() {
                 guard case .sprite(let sheet, let number, let place, let mirrored, let clip) = stroke, let sprite = sheet[number] else { continue }
-                let key = "\(sheet.glows)\(sheet.sprites.count) \(number)"
-                let look = looks[key] ?? {
-                    let dots = sheet.pixels[sprite.offset..<(sprite.offset + sprite.width * sprite.height)]
-                    let found = dots.reduce(into: (size: 0, red: 0)) { $0.size += $1 != 0 ? 1 : 0; $0.red += $1 == Self.brightRed ? 1 : 0 }
-                    looks[key] = found
-                    return found
-                }()
+                let key = Self.key(sheet, number)
+                let look = look(of: sprite, in: sheet, key)
                 let box = Area(x: place.x, y: place.y, width: sprite.width, height: sprite.height)
                 let isPalm = place == Scenery.trunkPlace + offset || (place == Point(x: 365, y: 122) + offset && sprite.width > 120)
+                // Far from the crab, a claw is a fault like anything else.
+                if look.isLimb, crabs.contains(where: { Self.gap($0, box) <= Self.arm }) { continue }
                 let index = Int16(things.count)
                 things.append(Thing(
                     sprite: number, box: box, order: order, size: look.size, isFar: sheet.isFar, isCrab: !isPalm && Self.isCrab(sprite, red: look.red, sheet), isPalm: isPalm,
@@ -264,6 +277,21 @@ struct IslandWatcher {
             for index in owner where index >= 0 { things[Int(index)].seen += 1 }
         }
         return things
+    }
+
+    private static func key(_ sheet: SpriteSheet, _ number: Int) -> String { "\(sheet.glows)\(sheet.sprites.count) \(number)" }
+
+    private mutating func look(of sprite: SpriteSheet.Sprite, in sheet: SpriteSheet, _ key: String) -> (size: Int, red: Int, isLimb: Bool) {
+        if let known = looks[key] { return known }
+        var counts: [UInt8: Int] = [:]
+        for dot in sheet.pixels[sprite.offset..<(sprite.offset + sprite.width * sprite.height)] where dot != 0 { counts[dot, default: 0] += 1 }
+        let found = (size: counts.values.reduce(0, +), red: counts[Self.brightRed] ?? 0, isLimb: Self.isLimb(sprite, counts))
+        looks[key] = found
+        return found
+    }
+
+    private static func gap(_ a: Area, _ b: Area) -> Int {
+        max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom)
     }
 
     private static func eachDot(
@@ -295,9 +323,8 @@ struct IslandWatcher {
             var heir: (index: Int, distance: Double)?
             for index in now.indices where now[index].isPalm == old.isPalm && now[index].isCrab == old.isCrab {
                 let new = now[index]
-                let gap = max(new.box.left - old.box.right, old.box.left - new.box.right, new.box.top - old.box.bottom, old.box.top - new.box.bottom)
                 // A grain of sand doesn't turn into a fish.
-                guard gap <= nearby, areAlike(old, new) else { continue }
+                guard gap(old.box, new.box) <= nearby, areAlike(old, new) else { continue }
                 isNew[index] = false
                 let distance = hypot(Double(old.middle.x - new.middle.x), Double(old.middle.y - new.middle.y)) + (new.sprite == old.sprite ? 0 : 8)
                 if distance < heir?.distance ?? .infinity { heir = (index, distance) }
