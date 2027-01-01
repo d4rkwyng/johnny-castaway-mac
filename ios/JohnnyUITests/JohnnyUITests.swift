@@ -90,15 +90,24 @@ final class JohnnyUITests: XCTestCase {
         snap("island-menu")
         app.buttons["About"].tap()
         XCTAssertTrue(app.buttons["Privacy Policy"].waitForExistence(timeout: 5), app.debugDescription)
+        sleep(1)
         snap("about")
-        app.buttons["OK"].tap()
+        app.buttons["License"].tap()
+        XCTAssertTrue(app.navigationBars["License"].waitForExistence(timeout: 5), app.debugDescription)
+        snap("license")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["License"].waitForNonExistence(timeout: 5), app.debugDescription)
+        // The simulator can't turn a folded iPhone Duo, the only phone this wide for its height.
+        let turns = app.frame.width > 600 || app.frame.width / app.frame.height < 0.6
         XCUIDevice.shared.orientation = .landscapeLeft
-        // Over the picture, the button leaves with the controls.
-        XCTAssertTrue(app.buttons["add-files"].waitForNonExistence(timeout: 25), app.debugDescription)
-        snap("island-landscape")
-        showControls()
-        XCTAssertTrue(app.buttons["add-files"].isHittable)
-        snap("island-landscape-controls")
+        if turns {
+            // Over the picture, the button leaves with the controls.
+            XCTAssertTrue(app.buttons["add-files"].waitForNonExistence(timeout: 25), app.debugDescription)
+            snap("island-landscape")
+            showControls()
+            XCTAssertTrue(app.buttons["add-files"].isHittable)
+            snap("island-landscape-controls")
+        }
         XCUIDevice.shared.orientation = .portrait
         sleep(1)
         openImport()
@@ -112,7 +121,9 @@ final class JohnnyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20), app.debugDescription)
         sleep(1)
         snap("island-title-again")
-        XCTAssertEqual(app.buttons["add-files"].frame.midX, app.frame.midX, accuracy: 5)
+        if turns {
+            XCTAssertEqual(app.buttons["add-files"].frame.midX, app.frame.midX, accuracy: 5)
+        }
         XCUIDevice.shared.orientation = .portrait
     }
 

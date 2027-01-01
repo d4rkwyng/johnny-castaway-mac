@@ -564,32 +564,11 @@ final class PlayerViewController: UIViewController {
     }
 
     private func showAbout() {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        let alert = UIAlertController(
-            title: "Castaway \(version)",
-            message: """
-            A native recreation of Screen Antics: Johnny Castaway \
-            (© 1992 Sierra On-Line / Dynamix, not affiliated).
-
-            Made by d4rkwyng. Open source under the MIT license.
-            """,
-            preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Help", style: .default) { _ in
-            UIApplication.shared.open(HelpViewController.guideURL)
-        })
-        alert.addAction(UIAlertAction(title: "Privacy Policy", style: .default) { _ in
-            UIApplication.shared.open(HelpViewController.privacyURL)
-        })
-        alert.addAction(UIAlertAction(title: "Source Code", style: .default) { _ in
-            UIApplication.shared.open(URL(string: "https://github.com/d4rkwyng/johnny-castaway-mac")!)
-        })
-        alert.addAction(UIAlertAction(title: "License", style: .default) { [weak self] _ in
-            let nav = UINavigationController(rootViewController: LicenseViewController())
-            nav.overrideUserInterfaceStyle = .dark
-            self?.present(nav, animated: true)
-        })
-        alert.addAction(UIAlertAction(title: "OK", style: .cancel))
-        present(alert, animated: true)
+        setControls(visible: false)
+        let nav = UINavigationController(rootViewController: AboutViewController())
+        nav.overrideUserInterfaceStyle = .dark  // for the title too
+        nav.modalPresentationStyle = .formSheet
+        present(nav, animated: true)
     }
 
     override var prefersStatusBarHidden: Bool { true }
@@ -633,6 +612,70 @@ extension PlayerViewController: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let touched = touch.view else { return true }
         return !touched.isDescendant(of: bar) && !touched.isDescendant(of: invitation)
+    }
+}
+
+/// A page, not an alert: those are see-through on iOS 27, and their text is hard
+/// to read over the bright sky.
+private final class AboutViewController: UIViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        overrideUserInterfaceStyle = .dark
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        title = "Castaway \(version)"
+        view.backgroundColor = .systemBackground
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            systemItem: .done, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
+
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 12
+        for text in [
+            "A crab's island, drawn for this app. It also plays your own copy of Screen Antics: Johnny Castaway "
+                + "(© 1992 Sierra On-Line / Dynamix, not affiliated).",
+            "Made by d4rkwyng. Open source under the MIT license.",
+        ] {
+            let label = UILabel()
+            label.text = text
+            label.font = .preferredFont(forTextStyle: .body)
+            label.numberOfLines = 0
+            label.adjustsFontForContentSizeCategory = true
+            stack.addArrangedSubview(label)
+        }
+        if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(24, after: last) }
+
+        func add(_ title: String, _ action: @escaping () -> Void) {
+            var config = UIButton.Configuration.tinted()
+            config.title = title
+            config.titleTextAttributesTransformer = ImportViewController.centered
+            config.buttonSize = .large
+            stack.addArrangedSubview(UIButton(configuration: config, primaryAction: UIAction { _ in action() }))
+        }
+        add("Help") { UIApplication.shared.open(HelpViewController.guideURL) }
+        add("Privacy Policy") { UIApplication.shared.open(HelpViewController.privacyURL) }
+        add("Source Code") {
+            UIApplication.shared.open(URL(string: "https://github.com/d4rkwyng/johnny-castaway-mac")!)
+        }
+        add("License") { [weak self] in
+            self?.navigationController?.pushViewController(LicenseViewController(), animated: true)
+        }
+
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(scroll)
+        scroll.addSubview(stack)
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: view.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 20),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -24),
+            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 24),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -24),
+            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -48),
+        ])
     }
 }
 
