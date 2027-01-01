@@ -88,7 +88,7 @@ final class ImportViewController: UIViewController, UIDocumentPickerDelegate {
     }
 
     /// For buttons whose text needs two lines when it is large.
-    private static let centered = UIConfigurationTextAttributesTransformer { incoming in
+    static let centered = UIConfigurationTextAttributesTransformer { incoming in
         let style = NSMutableParagraphStyle()
         style.alignment = .center
         var outgoing = incoming

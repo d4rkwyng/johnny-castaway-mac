@@ -615,7 +615,6 @@ extension PlayerViewController: UIGestureRecognizerDelegate {
     }
 }
 
-/// The license texts that come with the app.
 /// A page, not an alert: those are see-through on iOS 27, and their text is hard
 /// to read over the bright sky.
 private final class AboutViewController: UIViewController {
@@ -648,6 +647,7 @@ private final class AboutViewController: UIViewController {
         func add(_ title: String, _ action: @escaping () -> Void) {
             var config = UIButton.Configuration.tinted()
             config.title = title
+            config.titleTextAttributesTransformer = ImportViewController.centered
             config.buttonSize = .large
             stack.addArrangedSubview(UIButton(configuration: config, primaryAction: UIAction { _ in action() }))
         }
@@ -679,6 +679,7 @@ private final class AboutViewController: UIViewController {
     }
 }
 
+/// The license texts that come with the app.
 private final class LicenseViewController: UIViewController {
     override func loadView() {
         let text = UITextView()
