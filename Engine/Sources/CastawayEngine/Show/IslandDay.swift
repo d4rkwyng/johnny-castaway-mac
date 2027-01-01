@@ -148,15 +148,22 @@ enum IslandDay {
         Scene(file, 67, "Plays a game with a friend", from: .d, to: .d, shift: -272...40),
         Scene(file, 68, "Plays hide and seek", from: .d, to: .d, shift: -272...40),
         Scene(file, 69, "Rides a wave", from: .d, to: .d, shift: -43...40, [.touchesWater]),
+        Scene(file, 70, "Fishes up something big", from: .d, to: .d, shift: 0...0, [.touchesWater]),
+        Scene(file, 71, "Fishes, and the gull has dinner", from: .d, to: .d, shift: 0...0, [.touchesWater]),
+        Scene(file, 72, "Fishes, and the gull does too", from: .d, to: .d, shift: 0...0, [.touchesWater]),
     ]
     /// Of these, one in a session is enough.
-    static let alike: [Set<SceneID>] = [Set(ids(8, 35, 36)), Set(ids(15, 37, 38)), Set(ids(39, 67, 68)), Set(ids(33, 34, 50, 59, 60, 61, 62, 63, 64, 65))]
+    static let alike: [Set<SceneID>] = [Set(ids(8, 35, 36)), Set(ids(15, 37, 38)), Set(ids(39, 67, 68)), Set(ids(7, 30, 70, 71, 72)), finds]
+    /// What the sea brings. This many other scenes come between two of them,
+    /// which is about three sessions.
+    static let finds = Set(ids(33, 34, 50, 59, 60, 61, 62, 63, 64, 65))
+    static let betweenFinds = 20
     static let byID = Dictionary(uniqueKeysWithValues: scenes.map { ($0.id, $0) })
 
     /// What it may do at any time while it's light.
     private static let anytime = ids(
         4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 50,
-        59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69)
+        59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72)
     static let parts: [Part] = [
         Part(name: "morning", sky: 0, opening: ids(1), pool: ids(2, 3) + anytime, count: 5, early: Set(ids(2, 3))),
         Part(name: "midday", sky: 1, pool: anytime, count: 5),
