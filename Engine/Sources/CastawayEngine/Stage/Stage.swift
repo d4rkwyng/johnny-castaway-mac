@@ -12,6 +12,8 @@ struct Stage {
     private var added = Canvas(filledWith: 0)
     private var memory: (background: Canvas, added: Canvas)?
     private(set) var scenery: Scenery?
+    /// Our own island as what's far away sees it. See `SpriteSheet.isFar`.
+    private var outline: Canvas?
     /// What has been drawn since the background was laid down.
     private(set) var strokes: [Stroke] = []
     /// Where something glows in the picture, and how far that reaches.
@@ -22,6 +24,7 @@ struct Stage {
         background = scenery.background()
         added = Canvas(filledWith: 0)
         memory = nil
+        outline = nil
         self.scenery = scenery
     }
 
@@ -39,6 +42,7 @@ struct Stage {
         background = Canvas(filledWith: Self.black)
         added = Canvas(filledWith: 0)
         memory = nil
+        outline = nil
         scenery = nil
     }
 
@@ -65,7 +69,12 @@ struct Stage {
         if case .sprite(let sheet, let number, let place, _, _) = stroke, sheet.glows, let size = sheet[number] {
             lamps.append((Point(x: place.x + size.width / 2, y: place.y + size.height / 2), Double(size.height) * 4))
         }
-        Self.draw(stroke, on: &picture)
+        if case .sprite(let sheet, let number, let place, let mirrored, let clip) = stroke, sheet.isFar, let scenery {
+            if outline == nil { outline = scenery.outline() }
+            picture.draw(sheet, number, at: place, mirrored: mirrored, clip: clip, onlyWhereZero: outline)
+        } else {
+            Self.draw(stroke, on: &picture)
+        }
     }
 
     private static func draw(_ stroke: Stroke, on picture: inout Canvas) {
@@ -118,11 +127,6 @@ struct Stage {
             case .oval(let area): picture.oval(area, outline: Self.black, fill: Self.black)
             }
         }
-    }
-
-    mutating func draw(_ beach: inout Beach, sheet: SpriteSheet, now: Int) {
-        guard scenery != nil else { return }
-        beach.draw(on: &picture, added: added, sheet: sheet, now: now)
     }
 
     mutating func drawDecoration() { scenery?.drawDecoration(on: &picture, onlyWhereZero: added) }

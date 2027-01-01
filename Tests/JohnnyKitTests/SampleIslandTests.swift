@@ -163,25 +163,36 @@ final class SampleIslandTests: XCTestCase {
         XCTAssertEqual(problems, [])
     }
 
-    /// Things drift to the beach and away while the show goes on, and a scene by
-    /// itself has none of them.
-    func testTheSeaLeavesThingsOnTheBeach() throws {
+    /// A whale swims by behind the lanterns, not in front of them.
+    func testTheSeaIsBehindTheDecorations() throws {
         let files = try SampleIsland.load(from: folder).files
         var settings = ShowSettings()
         settings.showsIntro = false
-        settings.decoration = .none
+        settings.wipes = false
         settings.light = .alwaysDay
-        let show = Show(files: files, seed: 1, settings: settings)
-        var counts: Set<Int> = []
-        for _ in 0..<20_000 {
-            show.step()
-            counts.insert(show.thingsOnBeach)
+        settings.decoration = .always(.newYear)
+        settings.forcedScene = SceneID("CRAB", 11)
+        let show = Show(files: files, seed: 3, settings: settings)
+        show.step()
+        // The lanterns and the upper part of their pole, which the crab doesn't reach.
+        let sheet = try XCTUnwrap(files.sprites("HOLIDAY.BMP")), lanterns = try XCTUnwrap(sheet[3])
+        func isWhole(_ place: Point) -> Bool {
+            (0..<80).allSatisfy { y in
+                (0..<lanterns.width).allSatisfy { x in
+                    let color = sheet.pixels[lanterns.offset + y * lanterns.width + x]
+                    return color == 0 || show.picture.pixels[(place.y + y) * 640 + place.x + x] == color
+                }
+            }
         }
-        XCTAssertEqual(counts, [0, 1], "one at a time, and often none")
-        settings.forcedScene = SceneID("CRAB", 20)
-        let alone = Show(files: files, seed: 1, settings: settings)
-        alone.step()
-        XCTAssertEqual(alone.thingsOnBeach, 0)
+        let places = (-152...40).flatMap { x in (0...100).map { Point(x: 361 + x, y: 155 + $0) } }
+        let place = try XCTUnwrap(places.first(where: isWhole), "there are no lanterns")
+        var updates = 0
+        while show.currentScene == SceneID("CRAB", 11), updates < 3000 {
+            XCTAssertTrue(isWhole(place), "something is in front of the lanterns at update \(updates)")
+            show.step()
+            updates += 1
+        }
+        XCTAssertGreaterThan(updates, 300)
     }
 
     /// From the evening to the night the light takes its time.

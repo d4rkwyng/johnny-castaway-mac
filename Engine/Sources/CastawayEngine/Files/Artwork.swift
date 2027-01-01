@@ -25,6 +25,8 @@ struct SpriteSheet: Sendable {
     let pixels: [UInt8]
     /// Whether these are flames and the like, which light up what's near them.
     var glows = false
+    /// Whether these are out at sea or in the sky, behind the palm and whatever stands on the island.
+    var isFar = false
 
     subscript(number: Int) -> Sprite? {
         sprites.indices.contains(number) ? sprites[number] : nil

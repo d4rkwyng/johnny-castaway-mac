@@ -119,6 +119,14 @@ struct Scenery {
         return picture
     }
 
+    /// The island and what stands on it, and 0 where one can look past it.
+    func outline() -> Canvas {
+        var picture = Canvas(filledWith: 0)
+        drawIsland(on: &picture)
+        drawDecoration(on: &picture, onlyWhereZero: Canvas(filledWith: 0))
+        return picture
+    }
+
     private func drawIsland(on canvas: inout Canvas) {
         drawRaft(on: &canvas)
         func put(_ sprite: Int, _ x: Int, _ y: Int) {
