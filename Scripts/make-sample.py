@@ -3088,7 +3088,7 @@ def events():
         rod((water[0], water[1] + 3 * pulls), 1)
         if index % 10 == 0:
             event.lay(crab.now, drop(*water, tiny, PLIP))
-    up, beast, bite = crab.now, Actor(196, 366), (204, 366)
+    up, beast, bite = crab.now, Actor(196, 366), (204, 370)
     x0 = crab.x
     for index in range(1, 11):  # He does.
         share = index / 10
