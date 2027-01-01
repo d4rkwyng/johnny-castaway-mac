@@ -65,7 +65,9 @@ final class ClippingTests: XCTestCase {
         case (.wrongOrder, 21): return isSize("83 × 33") // The rain cloud hangs over its head.
         case (.appears, 48), (.vanishes, 48): return isSize("17 × 17") // It juggles faster than one can follow.
         case (.appears, 21), (.vanishes, 21): return isSize("65 × 7") || isSize("89 × 2") // It rains from the cloud, or it doesn't.
-        case (.appears, 15), (.appears, 25), (.appears, 37), (.appears, 38): // Things fly out from behind the palm.
+        // Things fly out from behind the palm, faster than one can follow.
+        case (.appears, 15), (.appears, 25), (.appears, 37), (.appears, 38),
+             (.vanishes, 15), (.vanishes, 25), (.vanishes, 37), (.vanishes, 38):
             return isAtThePalm(fault)
         case (.vanishes, 22): return isSize("83 × 9") // A log becomes part of the raft.
         case (.vanishes, 23), (.vanishes, 28): return isSize("39 × 11") // The crab has buried what is left of the fire.
