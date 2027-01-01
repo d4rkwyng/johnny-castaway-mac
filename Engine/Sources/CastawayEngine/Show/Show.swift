@@ -44,6 +44,9 @@ public final class Show {
     /// The scenes of this session, in order.
     public var sessionScenes: [SceneID] { plan?.scenes.map(\.id) ?? [] }
 
+    /// How many shells and the like the sea has left on our own island.
+    public var thingsOnBeach: Int { beach.count }
+
     private enum Act {
         case intro(until: Int)
         /// An opening that moves, for files that have one.
@@ -101,6 +104,7 @@ public final class Show {
     private var scenesShown = 0
     /// Where the crab is once the session is over. It goes on from there.
     private var lastPlace: Place?
+    private var beach: Beach
     private var light = IslandDay.Light()
     private var lightChange: LightChange?
     private var act: Act?
@@ -119,6 +123,7 @@ public final class Show {
         self.progress = progress
         self.clock = clock
         dice = Dice(seed: seed)
+        beach = Beach(seed: ~seed)
         if settings.showsIntro {
             let part = settings.isIntroShort ? 2 : 1
             if let title = player(SceneID(GameFiles.titleScene, part), origin: .zero) {
@@ -196,7 +201,10 @@ public final class Show {
         stage.layBackground(time: time)
         // The original draws its decorations over Johnny. The crab spends its
         // day in front of where they stand, so there they come first.
-        if files.hasIslandDay { stage.drawDecoration() }
+        if files.hasIslandDay {
+            stage.drawDecoration()
+            if let sheet = files.sprites(Beach.sheet) { stage.draw(&beach, sheet: sheet, now: time.updates) }
+        }
         showAct(sounds: &sounds)
         if !files.hasIslandDay { stage.drawDecoration() }
         switch act {
@@ -429,6 +437,11 @@ public final class Show {
         let scenery = Scenery(files: files, setting: setting, after: goesOn ? stage.scenery : nil, dice: &dice)
         let goal = IslandDay.light(setting)
         defer { stage.set(scenery) }
+        if settings.forcedScene == nil {
+            beach.set(setting, keeps: goesOn, sprites: files.sprites(Beach.sheet)?.sprites.count ?? 0, now: time.updates)
+        } else {
+            beach.clear() // A scene by itself has nothing that isn't part of it.
+        }
         if !goesOn {
             lastStrokes = []
             facing = nil

@@ -138,6 +138,11 @@ struct SessionPlanner {
         if pool.filter(fits).count < part.count, (opening + chosen).allSatisfy({ $0.suits(Self.usualPlace) }) {
             limits = Limits(place: Self.usualPlace, tide: settings.tide ?? .high)
         }
+        // A night has little but sleep, so it needs all there is of that.
+        let sleeping = isNight ? IslandDay.sleeping.compactMap(SceneCatalog.scene) : []
+        if !sleeping.allSatisfy(fits), (opening + chosen).allSatisfy({ $0.suits(Self.usualPlace) }) {
+            limits = Limits(place: Self.usualPlace, tide: settings.tide ?? .high)
+        }
         while chosen.count < part.count, let scene = pick(from: pool.filter(fits)) { chosen.append(scene) }
         chosen = chosen.filter { part.early.contains($0.id) }
             + chosen.filter { !part.early.contains($0.id) && !part.late.contains($0.id) }
@@ -148,9 +153,8 @@ struct SessionPlanner {
             // The first time it was still up. Later it gets up for a moment.
             if !program.isNew { scenes += [IslandDay.gettingUp].compactMap(SceneCatalog.scene) }
             scenes += chosen + [IslandDay.goingToBed].compactMap(SceneCatalog.scene)
-            let sleeping = IslandDay.sleeping.compactMap(SceneCatalog.scene).filter(fits)
             for _ in 0..<IslandDay.sleepsPerSession {
-                guard let scene = pick(from: sleeping) else { break }
+                guard let scene = pick(from: sleeping.filter(fits)) else { break }
                 chosen.append(scene)
                 scenes.append(scene)
             }

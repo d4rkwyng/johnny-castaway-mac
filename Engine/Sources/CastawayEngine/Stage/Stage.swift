@@ -120,5 +120,10 @@ struct Stage {
         }
     }
 
+    mutating func draw(_ beach: inout Beach, sheet: SpriteSheet, now: Int) {
+        guard scenery != nil else { return }
+        beach.draw(on: &picture, added: added, sheet: sheet, now: now)
+    }
+
     mutating func drawDecoration() { scenery?.drawDecoration(on: &picture, onlyWhereZero: added) }
 }
