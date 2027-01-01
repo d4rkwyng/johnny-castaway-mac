@@ -1660,6 +1660,14 @@ def monster(gape):
     return add(picture, 200, 200)
 
 
+def foam(phase):
+    """Where something large comes out of the water."""
+    picture = layer()
+    for y, first, last, gap in ((199, 124, 262, 15), (202, 132, 254, 12), (205, 150, 236, 10)):
+        paint(picture, shape("line", [(first, y), (last, y)], width=2 if y == 199 else 1) & ((XX + phase * 5) % gap < gap - 5), WHITE)
+    return add(picture, 200, 200)
+
+
 def fishbone(angle):
     def body(draw):
         draw.line([(18, 30), (40, 30)], fill=1, width=2)
@@ -2875,8 +2883,13 @@ def events():
             event.lay(crab.now, drop(*water, tiny, PLIP))
     jaws = [monster(gape) for gape in range(3)]
     beast, up, held = Actor(206, 368), crab.now, (250, 324)
-    for deep in (128, 124, 120, 113, 106, 96, 86, 74, 62, 48, 34, 20, 8, 0, -4, -2, 0):
-        beast.show(dipped(jaws[2 if deep > 20 else 1], beast.y + deep, beast.y), rise=-deep)
+
+    def surfaces(gape, rise=0.0, sound=None):
+        part = dipped(jaws[gape], beast.y - rise, beast.y)
+        beast.show(part, sound, rise) if part else beast.gone(1)
+
+    for deep in (128, 124, 120, 113, 106, 96, 86, 74, 62, 48, 34, 20, 8, 0, -3, -2, 0):
+        surfaces(2 if deep > 20 else 1, -deep)
     for place, size in (((160, 368), large), ((256, 368), large), ((206, 374), large)):
         event.lay(up, drop(*place, size, SPLASH if place[0] == 160 else None))
     for index in range(1, 9):  # That was his rod.
@@ -2886,15 +2899,16 @@ def events():
         crab.adds(at(rods[index // 2 % 4 if index < 8 else 1], crab.x - 20 + (held[0] - crab.x + 20) * share, 285 + (held[1] - 285) * share - 20 * math.sin(math.pi * share)))
     crab.rest(26, (-2, -2), stalk=8).rest(6, (-2, -2), lids=2, stalk=8).rest(10, (-2, -2), stalk=8)
     crab.wave(20, (-2, -2), 5, (1, 0)).rest(8, (-2, -2), stalk=8)  # Hello?
-    beast.wait(up + 46 - crab.now + crab.now - up - len(beast.frames), [jaws[0]], bob=1.5)
+    while len(beast.frames) < 46:
+        surfaces(0, 1.5 * math.sin(len(beast.frames) / 3.5))
     bites = len(beast.frames)
     while len(beast.frames) < crab.now - up:  # It chews on it for a while.
-        beast.show(jaws[(len(beast.frames) - bites) // 5 % 2], CRUNCH if (len(beast.frames) - bites) % 20 == 5 else None, math.sin(len(beast.frames) / 3.5))
+        surfaces((len(beast.frames) - bites) // 5 % 2, math.sin(len(beast.frames) / 3.5), CRUNCH if (len(beast.frames) - bites) % 20 == 5 else None)
     spits = crab.now
     event.hear(spits, THUD)
     for index in range(40):
         beast.x += 1.6 if index < 12 else 0
-        beast.show(jaws[2], rise=2 * (index // 2 % 2))
+        surfaces(2, 2 * (index // 2 % 2))
     thrown, lies_at = Actor(*held), (404, 322)
     for index in range(1, 19):
         share = index / 18
@@ -2902,18 +2916,17 @@ def events():
         thrown.show(rods[(0, 1, 2, 3)[index // 2 % 4] if index < 17 else 1], THUD if index == 18 else None)
     crab.hop(1, 16, (-2, -2)).to(440, 326, 9, 3, (-2, -1)).to(468, 289, 9, 3, (-2, 0))
     while len(beast.frames) < crab.now - up + 4:
-        beast.show(jaws[2], rise=2 * (len(beast.frames) // 2 % 2))
+        surfaces(2, 2 * (len(beast.frames) // 2 % 2))
     for gape in (0, 0, 0, 2, 2, 2, 0, 0, 0, 0):  # And let that be a lesson.
         for _ in range(3):
-            beast.show(jaws[gape])
+            surfaces(gape)
     event.hear(up + len(beast.frames) - 30, CRUNCH)
     event.hear(up + len(beast.frames) - 14, CRUNCH)
-    beast.wait(20, [jaws[0]], bob=1)
+    for index in range(20):
+        surfaces(0, math.sin(index / 3.5))
     sinks = up + len(beast.frames)
     for deep in range(6, 118, 7):
-        part = dipped(jaws[0], beast.y + deep, beast.y)
-        if part:
-            beast.show(part, rise=-deep)
+        surfaces(0, -deep)
     for x in (176, 240):
         event.lay(sinks + 12, drop(x + 19, 368, middle, PLUNK if x == 176 else None))
     for index in range(8):
@@ -2937,6 +2950,9 @@ def events():
     crab.carries = pole
     crab.hop(1, 12, (-2, 0)).stows(8).rest(8, (0, 0), stalk=4).to(*D).rest(12, (-2, 1), lids=1)
     event.lay(up, beast)
+    wakes = [foam(phase) for phase in range(3)]
+    for index in range(up + 4, sinks + 14):
+        event.lay(index, Actor(beast.x if index > spits + 12 else 206 + max(0, index - spits) * 1.6, beast.y).wait(1, [wakes[index // 6 % 3]]))
     for index in range(up + 8, spits):
         event.lay(index, Actor(held[0], held[1] + (index - up - 46) // 5 % 2 * 3).wait(1, [rods[1]]))
     event.lay(spits, thrown.wait(picks - spits - len(thrown.frames), [rods[1]]))
