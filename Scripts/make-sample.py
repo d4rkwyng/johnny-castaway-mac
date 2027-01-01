@@ -1658,50 +1658,30 @@ PLACED = {}  # Where a sprite goes that is drawn in its place.
 
 
 def big_fish(gape):
-    """The small one's grandfather. He swims to the right, and at 200 is the water when only his back and his eye are out of it.
-    gape: how far his mouth is open, 0 to 2."""
+    """The small one's grandfather, from the front. At 200 is the water when only his eyes and the top of his head are out of it.
+    gape: how far his mouth is open, 0 to 2. It's under water, unless he comes up for it."""
     picture, back, side = layer(), mix(GRAY, NAVY), mix(CYAN, SILVER)
-    spines = [(150, 192), (147, 168), (157, 176), (162, 160), (171, 171), (179, 157), (186, 170), (196, 161), (200, 172), (211, 170), (214, 182)]
-    paint(picture, shape("polygon", spines), ROSE, BLACK)
-    for top, foot in (((162, 162), (166, 184)), ((179, 159), (181, 182)), ((196, 163), (196, 181))):
-        paint(picture, shape("line", [top, foot]), RED)
-    lift = gape * 2
-    body = blob([(128, 240), (136, 206), (152, 189), (178, 179), (206, 177), (232, 181 - lift), (252, 190 - lift), (266, 201 - lift), (264, 208 - lift), (246, 214), (236, 240)])
-    paint(picture, body, side, BLACK)
-    paint(picture, body & ~np.roll(body, (9, -3), (0, 1)) & (YY < 204), back)
-    for x, y in ((160, 200), (172, 193), (186, 190), (168, 209), (182, 203), (194, 200), (178, 216), (192, 212)):
-        paint(picture, shape("arc", (x - 6, y - 5, x + 6, y + 5), start=-70, end=70) & body, mix(GRAY, CYAN))
-    paint(picture, shape("arc", (196, 184, 220, 226), start=-70, end=70), BLACK)
-    paint(picture, body & shape("polygon", [(128, 240), (150, 222), (206, 222), (246, 213), (262, 240)]), WHITE)
-    # His mouth goes far back.
-    corner, lips = (236, 207), 207 - lift
-    if gape:
-        jaw = shape("polygon", [corner, (266, lips), (270, lips + 3), (266, 210 + gape * 7), (256, 216 + gape * 7), (240, 216)])
-        paint(picture, jaw, side, BLACK)
-        paint(picture, shape("polygon", [corner, (265, lips + 1), (262, 208 + gape * 6)]), mix(RED, BLACK), BLACK)
-        for index in range(3 + gape):
-            x = 243 + index * (20 / (2 + gape))
-            y = 207 + (lips - 207) * (x - 236) / 30
-            paint(picture, shape("polygon", [(x - 2, y), (x + 3, y), (x + 0.5, y + 3 + gape)]), WHITE)
-    else:
-        paint(picture, shape("line", [corner, (250, 209), (265, 205)], width=2), BLACK)
-        for x in (246, 253, 260):  # They don't all fit in.
-            paint(picture, shape("polygon", [(x - 2, 208), (x + 2, 208), (x, 203)]), WHITE)
-    y = 188 - lift
-    paint(picture, shape("ellipse", (226, y, 238, y + 11)), WHITE, BLACK)
-    paint(picture, shape("rectangle", (233, y + 5, 235, y + 8)), BLACK)
-    paint(picture, shape("polygon", [(222, y - 2), (228, y - 4), (241, y + 3), (240, y + 5), (236, y + 4)]), back, BLACK)
+    head = blob([(164, 244), (165, 212), (171, 197), (182, 187), (201, 183), (220, 187), (231, 197), (237, 212), (238, 244)])
+    paint(picture, head, side, BLACK)
+    paint(picture, head & ~np.roll(head, 12, 0) & (YY < 206), back)
+    for x, y in ((173, 206), (229, 206), (178, 212), (225, 212)):
+        paint(picture, shape("arc", (x - 4, y - 4, x + 4, y + 4), start=-70, end=70) & head, mix(GRAY, CYAN))
+    for x in (199, 205):
+        paint(picture, shape("line", [(x, 200), (x, 201)]), BLACK)
+    # A mouth from one side to the other.
+    drop_ = gape * 5
+    mouth = blob([(174, 212), (186, 206), (202, 204), (218, 206), (230, 212), (222, 214 + drop_), (202, 215 + drop_), (182, 214 + drop_)])
+    paint(picture, mouth, mix(RED, BLACK), BLACK)
+    for x in range(181, 226, 7):
+        y = 206 + abs(x - 202) * 0.18
+        paint(picture, shape("polygon", [(x - 3, y), (x + 3, y), (x, y + 6)]), WHITE)
+    for x in (190, 214):
+        paint(picture, shape("ellipse", (x - 10, 175, x + 10, 195)), WHITE, BLACK)
+        paint(picture, shape("ellipse", (x + 1, 184, x + 5, 189)), BLACK)
+    for way in (-1, 1):  # Between them they say it all.
+        brow = [(202 + way * 2, 187), (202 + way * 3, 181), (202 + way * 21, 171), (202 + way * 25, 175), (202 + way * 22, 179)]
+        paint(picture, shape("polygon", brow), back, BLACK)
     picture[228:] = 0
-    return add(picture, 200, 200)
-
-
-def big_fin():
-    """All one sees of him at first."""
-    picture = layer()
-    paint(picture, shape("polygon", [(178, 206), (176, 190), (185, 196), (189, 179), (198, 190), (206, 177), (212, 191), (222, 188), (226, 206)]), ROSE, BLACK)
-    for top, foot in (((189, 182), (193, 200)), ((206, 180), (207, 200))):
-        paint(picture, shape("line", [top, foot]), RED)
-    picture[200:] = 0
     return add(picture, 200, 200)
 
 
@@ -1728,7 +1708,7 @@ def bitten(stage):
 def foam(phase):
     """Where something large comes out of the water."""
     picture = layer()
-    for y, first, last, gap in ((199, 132, 262, 15), (202, 140, 254, 12)):
+    for y, first, last, gap in ((199, 156, 248, 15), (202, 164, 240, 12)):
         paint(picture, shape("line", [(first, y), (last, y)], width=2 if y == 199 else 1) & ((XX + phase * 5) % gap < gap - 5), WHITE)
     return add(picture, 200, 200)
 
@@ -3085,17 +3065,18 @@ def events():
     event = found["big fish"] = Event()
     crab = Crab(*D).leads(-1).rest(8).fetches(pole).to(420, 322, 4, 3).to(330, 326, 4, 3).rest(8, claws=3)
     rod, water, lift = casts(event, crab, -1, 354)
-    rods, jaws, fin_ = spins(pole), [big_fish(gape) for gape in range(3)], big_fin()
+    rods, jaws = spins(pole), [big_fish(gape) for gape in range(3)]
     wakes = [foam(phase) for phase in range(3)]
     for index in range(70):
         crab.pose(0, lift, (-1, 2) if index % 60 < 40 else (0, 0), lids=2 if index % 37 == 36 else 1 if 24 < index < 60 else 0)
         rod((water[0], water[1] - 1 + index // 9 % 2))
     nears = crab.now  # Something comes from out there, and it isn't small.
     sneaks = Actor(-50, 364)
-    for index in range(64):
+    for index in range(64):  # Two eyes, just out of the water.
         sneaks.x += 4.2 if index < 50 else 2
-        part = dipped(fin_, sneaks.y + (index - 56) * 4 if index > 56 else sneaks.y + math.sin(index / 4), sneaks.y)
-        sneaks.show(part, rise=-(index - 56) * 4 if index > 56 else -math.sin(index / 4)) if part else sneaks.gone(1)
+        rise = -13 + math.sin(index / 4) - max(0, index - 54) * 2 - max(0, 8 - index)
+        part = dipped(jaws[0], sneaks.y - rise, sneaks.y)
+        sneaks.show(part, rise=rise) if part else sneaks.gone(1)
     event.lay(nears, sneaks)
     for index in range(64):
         crab.pose(0, lift, (0, 0) if index < 24 else (-2, 1), 0 if index < 24 else 5, 1 if index < 24 else 2 if index in (34, 35) else 0)
@@ -3107,7 +3088,7 @@ def events():
         rod((water[0], water[1] + 3 * pulls), 1)
         if index % 10 == 0:
             event.lay(crab.now, drop(*water, tiny, PLIP))
-    up, beast, bite = crab.now, Actor(196, 366), (252, 364)
+    up, beast, bite = crab.now, Actor(196, 366), (204, 366)
     x0 = crab.x
     for index in range(1, 11):  # He does.
         share = index / 10
@@ -3121,20 +3102,20 @@ def events():
         part = dipped(jaws[gape], beast.y - rise, beast.y)
         beast.show(part, sound, rise) if part else beast.gone(1)
 
-    for deep in (46, 42, 36, 30, 24, 17, 10, 4, -2, -6, -9, -10):  # First his fin, then a look.
+    for deep in (46, 42, 36, 30, 24, 17, 10, 4, -2, -4, -4, -3):  # First a look.
         surfaces(1, -deep)
     crab.rest(18, (-2, 1), stalk=8).rest(5, (-2, 1), lids=2, stalk=8).rest(8, (-2, 1), stalk=8)
     for index in range(20):  # Hello?
         crab.pose(0, (0, (5, 10, 12, 10)[index // 3 % 4]), (-2, 1), 8)
     crab.rest(8, (-2, 1), stalk=8)
     while len(beast.frames) < crab.now - up:
-        surfaces((len(beast.frames) // 5) % 2, 10 + math.sin(len(beast.frames) / 4), CRUNCH if len(beast.frames) % 20 == 5 else None)
+        surfaces(0, 2 + math.sin(len(beast.frames) / 4), CRUNCH if len(beast.frames) % 20 == 5 else None)
     spits = crab.now
     for index in range(44):
         beast.x += 1.7 if index < 14 else 0
-        surfaces(1 if index < 3 else 2, min(17, 10 + index * 2) + index // 2 % 2)
+        surfaces(1 if index < 3 else 2, min(14, 2 + index * 3) - max(0, index - 18) * 0.5 + index // 2 % 2)
     event.hear(spits + 2, THUD)
-    event.lay(spits, drop(238, 368, middle, SPLASH))
+    event.lay(spits, drop(218, 368, middle, SPLASH))
     thrown, lies_at = Actor(bite[0], bite[1] - 4), (404, 324)
     for index in range(1, 21):
         share = index / 20
@@ -3147,10 +3128,10 @@ def events():
     for goal in ((400, 326), (440, 326), (468, 289)):  # His eyes stay behind, his legs don't.
         crab.to(*goal, 8.5, 3, (-2, 0))
     while len(beast.frames) < crab.now - up + 4:
-        surfaces(2, 17 + len(beast.frames) // 2 % 2)
-    for gape, rise in ((0, 12), (2, 15), (0, 10), (0, 6), (0, 3)):  # And let that be a lesson.
+        surfaces(2, 2 + math.sin(len(beast.frames) / 4))
+    for gape, rise in ((0, 2), (0, 5), (0, 1), (0, 4), (0, 1)):  # And let that be a lesson.
         for _ in range(4):
-            surfaces(gape, rise, CRUNCH if rise == 10 and _ == 0 else None)
+            surfaces(gape, rise, CRUNCH if rise == 1 and _ == 0 else None)
     for index in range(34):
         surfaces(0, 1.4 * math.sin(index / 4))
     sinks = up + len(beast.frames)
