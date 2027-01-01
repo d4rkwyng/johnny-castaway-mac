@@ -19,8 +19,23 @@ It comes as a screensaver and as an app with a window, and shows the original
 [iPhone and iPad app](#iphone-and-ipad) is in the works.
 
 Johnny himself comes with an original copy of the screensaver.
-[It isn't included.](#you-must-supply-the-original-game-files) From the next
-version, an island of our own plays until you add it.
+[It isn't included.](#you-must-supply-the-original-game-files) Until you add
+it, an island of our own plays, where a crab spends its days.
+
+## New in 0.5.0
+
+- **The crab's island.** The app and the screensaver now play something before
+  you have the original files: an island we drew ourselves. A crab gets up, fishes,
+  dives from the palm, cooks, tries to impress another crab and goes to bed, while
+  the light goes from morning to night. [More about it](#without-the-original-files)
+- **A play bar.** Move the mouse over the app's window to go back or skip a day,
+  pause, fast forward, turn the sound off and change the look. The keys still work.
+- S turns the app's sound on and off.
+- **File → Remove Game Files…** deletes the app's and the screensaver's copies.
+- More of the show matches the original:
+  - Johnny also fishes at low tide, and low tide can come wherever the island is.
+  - On three of the story's days, the island isn't always in the same place.
+  - A new day of the story begins at 9 in the morning instead of at midnight.
 
 ## New in 0.4.2
 
@@ -34,9 +49,6 @@ version, an island of our own plays until you add it.
     place is 20 pixels lower than before. It used to move nearly every time.
   - Clouds come in all sizes, and some skies have none. Low tide is rarer.
   - The opening picture stays about a second and a half longer.
-  - Johnny also fishes at low tide, and low tide can come wherever the island is.
-  - On three of the story's days, the island isn't always in the same place.
-  - A new day of the story begins at 9 in the morning instead of at midnight.
 - The picture has [five looks](#the-looks) to choose from: with smoother edges
   in two ways, or like an old monitor.
 - Go back a story day with Shift-D, and pick the pretend date from a calendar.
@@ -89,11 +101,11 @@ brew install --cask d4rkwyng/tap/johnny-castaway
 ```
 
 installs **both** the app and the screensaver. Launch **Johnny Castaway**
-from Applications once — on first run it asks for the
-[original screensaver](#you-must-supply-the-original-game-files):
-drag its installer, its files, their folder or a zip onto the window, or click
-**Choose Files…**. That sets up the screensaver too. Then select
-**Johnny Castaway** in **System Settings → Screen Saver** (macOS 14 and 15,
+from Applications once. The crab's island plays right away. For Johnny, click
+**Add the Original Files…**, or drop your copy of the
+[original screensaver](#you-must-supply-the-original-game-files) on the window:
+its installer, its files, their folder or a zip. That sets up the screensaver too.
+Then select **Johnny Castaway** in **System Settings → Screen Saver** (macOS 14 and 15,
 **Show All** under "Other"; macOS 12, **System Preferences → Desktop & Screen
 Saver**) or **System Settings → Wallpaper → Screen Saver**
 (macOS 26 and later).
@@ -105,7 +117,8 @@ brew trust --tap d4rkwyng/tap
 brew install --cask d4rkwyng/tap/johnny-castaway-saver
 ```
 
-Then import the game files via the saver's **Options…** sheet.
+The crab's island plays until you import the game files via the saver's
+**Options…** sheet.
 
 All zips (combined, app-only, saver-only) are on the
 [latest release](https://github.com/d4rkwyng/johnny-castaway-mac/releases/latest)
@@ -121,10 +134,10 @@ All zips (combined, app-only, saver-only) are on the
 Double-click it (or `swift run -c release JohnnyDemo` from the repo) and
 Johnny does his thing in a window.
 
-From the next version, move the mouse over the window for a play bar like the one
-on iPhone and iPad: go back or skip a day, pause, fast forward, sound, and a ⋯ menu
-with the dates, the looks and full screen. The keys do the same and a little more.
-**H** lists them:
+Move the mouse over the window for a play bar like the one on iPhone and iPad:
+go back or skip a day, pause, fast forward, sound, and a ⋯ menu with the dates,
+the looks and full screen. The keys do the same and a little more. **H** lists
+them:
 
 | Key | Action |
 |-----|--------|
@@ -133,7 +146,7 @@ with the dates, the looks and full screen. The keys do the same and a little mor
 | Return | advance one picture while paused |
 | − / + | step speed down / up (0.25×–50×) |
 | M | toggle 50× max speed |
-| S | sound on / off (from the next version) |
+| S | sound on / off |
 | D | skip to the next story day (1–11) |
 | Shift-D | go back to the previous story day |
 | T | set date & time (preview holidays / night) |
@@ -141,16 +154,20 @@ with the dates, the looks and full screen. The keys do the same and a little mor
 | F | toggle fullscreen |
 | Q / Esc | quit |
 
-From the next version, the app and the screensaver also work without the original
-files: they play the same [island of our own](#iphone-and-ipad) as the iPhone and
-iPad app. **Add the Original Files…** at the top of the window brings Johnny, and
-so does dropping them on the picture. Move the mouse if the button has gone. A short
-scene in the app then shows his raft in the distance; click to skip it.
+### Without the original files
+
+The app and the screensaver play the same [island of our own](#iphone-and-ipad) as
+the iPhone and iPad app. **Add the Original Files…** at the top of the window brings
+Johnny, and so does dropping them on the picture. Move the mouse if the button has
+gone. A short scene in the app then shows his raft in the distance; click to skip it.
+The island has no story days, so D and Shift-D do nothing there.
+
+### Your game files
 
 **File → Import Game Files…** replaces the files later, and **File → Show
 Game Files in Finder** finds them, for example to copy them to an iPhone or
-iPad. From the next version, **File → Remove Game Files…** deletes the app's and
-the screensaver's copies.
+iPad. **File → Remove Game Files…** deletes the app's and the screensaver's
+copies, and the crab has the island to itself again.
 
 Other modes:
 
@@ -245,7 +262,7 @@ These are the RESOURCE files of the 1993 disk and the later re-release:
 
 For development, drop them into `Assets/` at the repo root (gitignored), with
 `johnnycastaway.exe` next to them to test that import too.
-The app imports the files on first launch (drag & drop or Choose Files…);
+The app imports the files by drag & drop or with **Add the Original Files…**;
 the screensaver alone can import them through its **Options…** sheet.
 
 ### Sound
