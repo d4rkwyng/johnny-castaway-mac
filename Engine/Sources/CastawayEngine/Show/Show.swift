@@ -89,7 +89,7 @@ public final class Show {
     private var time = Timebase()
     private var unspentMilliseconds = 0.0
 
-    private var stage = Stage()
+    private(set) var stage = Stage()
     private var plan: SessionPlan?
     /// Stands in for `progress` while a chapter is forced, so that scenes still
     /// don't repeat and the real story isn't touched.
@@ -401,6 +401,10 @@ public final class Show {
             return
         }
         setting.raftStage = nil // The crab stays.
+        // The arrival belongs to no part of the day, but the sky is as it just was.
+        if !setting.isNight, setting.sky == nil {
+            setting.sky = IslandDay.parts[IslandDay.part(light: settings.light, minuteOfDay: minuteOfDay)].sky
+        }
         // The crab's day goes on by itself if the island is as it was and the
         // crab is where the next scene can find it. A day begins where the last
         // one ended: in its bed.
