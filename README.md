@@ -18,105 +18,16 @@ It comes as a screensaver and as an app with a window, and shows the original
 640×480 pixel art crisply on Retina displays. An
 [iPhone and iPad app](#iphone-and-ipad) is in the works.
 
-Johnny himself comes with an original copy of the screensaver.
+**Johnny needs your own copy of the original screensaver.**
 [It isn't included.](#you-must-supply-the-original-game-files) Until you add
-it, [an island of our own](#the-crabs-island) plays, where a crab spends its days.
+it, [an island of our own](#the-crabs-island) plays, where a crab spends its days:
 
-## The crab's island
+<p align="center"><img src="docs/images/crab-dive.gif" width="640" alt="Pixel art animation: a crab dives from a palm into the sea, a gull lands on the palm and holds up a 3, and the crab comes ashore angry"></p>
 
-This is what plays until you add the original files. We drew it ourselves, in 16
-colors, and made its sounds.
-
-<table>
-<tr>
-<td width="33%"><img src="docs/images/crab-dive.png" alt="The crab in the sea after a dive, glaring at a gull on the palm that holds up a 3"><br><sub>The gull gives every dive a low score</sub></td>
-<td width="33%"><img src="docs/images/crab-rain.png" alt="The crab under a palm leaf while a small cloud rains on it alone"><br><sub>Its own private rain cloud</sub></td>
-<td width="33%"><img src="docs/images/crab-friend.png" alt="The crab talking to a coconut with a face painted on it"><br><sub>A coconut to talk to</sub></td>
-</tr>
-<tr>
-<td width="33%"><img src="docs/images/crab-sunset.png" alt="The crab and a purple crab side by side at sunset, with hearts above them"><br><sub>Sunset, trying to impress another crab</sub></td>
-<td width="33%"><img src="docs/images/crab-night.png" alt="The crab waving beside its fire under the moon"><br><sub>A fire at night</sub></td>
-<td width="33%"><img src="docs/images/crab-christmas.png" alt="The crab by a fire and a small Christmas tree at night"><br><sub>Christmas</sub></td>
-</tr>
-</table>
-
-**Why a crab?** The original's pictures and sounds are still copyrighted, so they
-can't come with the app. People without a copy had nothing to watch. Now there is an
-island that can come with it. Johnny isn't ours to use, so somebody else lives there.
-
-The crab's days are like Johnny's. It fishes, cooks, dives from the palm and tries to
-win over someone who is never impressed. They are as long as his too, six hours of
-light and two of night, when it mostly sleeps. The island has the same holidays. When
-you add the original files, Johnny's raft appears in the distance and his story begins.
-[How that works](#without-the-original-files)
-
-**The same engine plays both.** The crab's pictures and scenes are packed in the
-same kind of files as the original's, and the [engine](Engine) that plays Johnny plays
-them too. It is our own, written from scratch in Swift.
-
-## New in 0.5.0
-
-- **The crab's island.** The app and the screensaver now play something before
-  you have the original files: an island we drew ourselves. A crab gets up, fishes,
-  dives from the palm, cooks, tries to impress another crab and goes to bed, while
-  the light goes from morning to night. [More about it](#the-crabs-island)
-- **A play bar.** Move the mouse over the app's window to go back or skip a day,
-  pause, fast forward, turn the sound off and change the look. The keys still work.
-- S turns the app's sound on and off.
-- **File → Remove Game Files…** deletes the app's and the screensaver's copies.
-- More of the show matches the original:
-  - Johnny also fishes at low tide, and low tide can come wherever the island is.
-  - On three of the story's days, the island isn't always in the same place.
-  - A new day of the story begins at 9 in the morning instead of at midnight.
-
-## New in 0.4.2
-
-- The pictures and the sounds can be imported straight from the original
-  installer, `johnnycastaway.exe`, and the sounds from `SCRANTIC.SCR`. There is
-  nothing to unpack, and no separate sound download.
-- More of the show matches recordings of the original:
-  - A session ends with a quick wipe to black instead of a fade.
-  - Johnny walks a little slower. He was about 10% too fast.
-  - The island is in its usual place in about half of the sessions, and that
-    place is 20 pixels lower than before. It used to move nearly every time.
-  - Clouds come in all sizes, and some skies have none. Low tide is rarer.
-  - The opening picture stays about a second and a half longer.
-- The picture has [five looks](#the-looks) to choose from: with smoother edges
-  in two ways, or like an old monitor.
-- Go back a story day with Shift-D, and pick the pretend date from a calendar.
-  The View menu has the story day and the date too.
-- The app has another new icon, pixel art of the island by day.
-
-## New in 0.4.1
-
-- **Smooth colors**, off at first, turns the artwork's dot patterns into even
-  shades. Press C in the app, or turn it on in the screensaver's **Options…**.
-- The app has a new icon.
-- It uses about half as much of the processor as 0.4.0, and none while its
-  window is hidden.
-- Importing the game files again works when they came from a locked file, and it
-  keeps the sounds you had. Sounds can also be added on their own.
-- The screensaver remembers its options and how far the story is. It used to
-  forget both.
-- With several displays, only one plays sound.
-- The open sea is still again, as in the original. Only the waves around the
-  island move.
-
-## New in 0.4.0
-
-The [engine](Engine), the part that reads the original files and plays the
-scenes, is new. It was written from scratch in Swift. Versions up to 0.3.0 used a port of
-[jc_reborn](https://github.com/jno6809/jc_reborn) by Jérémie Guillaume.
-
-- Scenes run about 10% faster than before, which matches recordings of the
-  original.
-- Ships, planes and birds slide in and out at the edge of the picture. They
-  used to appear and disappear there.
-- The sea has whitecaps, glints and drifting foam.
-- Johnny makes his fire and eats at night too.
-- The story waits for you: a new day begins only after you have seen the last
-  one's chapter.
-- The story day you had reached carries over when you update.
+[Install](#install) · [The crab's island](#the-crabs-island) ·
+[Compared with the original](#compared-with-the-original) · [The app](#the-app) ·
+[Original game files](#you-must-supply-the-original-game-files) ·
+[iPhone and iPad](#iphone-and-ipad) · [Building](#building)
 
 ## Install
 
@@ -132,15 +43,17 @@ brew trust --tap d4rkwyng/tap
 brew install --cask d4rkwyng/tap/johnny-castaway
 ```
 
-installs **both** the app and the screensaver. Launch **Johnny Castaway**
-from Applications once. The crab's island plays right away. For Johnny, click
-**Add the Original Files…**, or drop your copy of the
-[original screensaver](#you-must-supply-the-original-game-files) on the window:
-its installer, its files, their folder or a zip. That sets up the screensaver too.
-Then select **Johnny Castaway** in **System Settings → Screen Saver** (macOS 14 and 15,
-**Show All** under "Other"; macOS 12, **System Preferences → Desktop & Screen
-Saver**) or **System Settings → Wallpaper → Screen Saver**
-(macOS 26 and later).
+This installs **both** the app and the screensaver. Then:
+
+1. Open **Johnny Castaway** from Applications. The crab's island plays right away.
+2. For Johnny, click **Add the Original Files…**, or drop your copy of the
+   [original screensaver](#you-must-supply-the-original-game-files) on the window: its
+   installer, its files, their folder or a zip. That sets up the screensaver too.
+3. Choose **Johnny Castaway** as your screensaver:
+   - macOS 26 and later: **System Settings → Wallpaper → Screen Saver**
+   - macOS 14 and 15: **System Settings → Screen Saver**, then **Show All** under "Other"
+   - macOS 13: **System Settings → Screen Saver**
+   - macOS 12: **System Preferences → Desktop & Screen Saver**
 
 Screensaver only:
 
@@ -161,15 +74,82 @@ All zips (combined, app-only, saver-only) are on the
 ./Scripts/build-saver.sh --install   # → ~/Library/Screen Savers
 ```
 
+## The crab's island
+
+This is what plays until you add the original files. We drew it ourselves, in 16
+colors, and made its sounds.
+
+<table>
+<tr>
+<td width="33%"><img src="docs/images/crab-dolphins.png" alt="The crab watching three dolphins leap past the island"><br><sub>Dolphins going by</sub></td>
+<td width="33%"><img src="docs/images/crab-rain.png" alt="The crab under a palm leaf while a small cloud rains on it alone"><br><sub>Its own private rain cloud</sub></td>
+<td width="33%"><img src="docs/images/crab-friend.png" alt="The crab talking to a coconut with a face painted on it"><br><sub>A coconut to talk to</sub></td>
+</tr>
+<tr>
+<td width="33%"><img src="docs/images/crab-sunset.png" alt="The crab and a purple crab side by side at sunset, with hearts above them"><br><sub>Sunset, trying to impress another crab</sub></td>
+<td width="33%"><img src="docs/images/crab-night.png" alt="The crab waving beside its fire under the moon"><br><sub>A fire at night</sub></td>
+<td width="33%"><img src="docs/images/crab-christmas.png" alt="The crab by a fire and a small Christmas tree at night"><br><sub>Christmas</sub></td>
+</tr>
+</table>
+
+**Why a crab?** The original's pictures and sounds are still copyrighted, so they
+can't come with the app. People without a copy had nothing to watch. Now there is an
+island that can come with it. Johnny isn't ours to use, so somebody else lives there.
+
+The crab's days are like Johnny's. It fishes, cooks, dives from the palm and tries to
+win over someone who is never impressed. They are as long as his too, six hours of
+light and two of night, when it mostly sleeps. The island has the same holidays. The
+[project page](https://mindtricks.io/projects/johnny-castaway#the-crabs-island) has a
+video with sound.
+
+**Add the Original Files…** at the top of the app's window brings Johnny, and so does
+dropping them on the picture. Move the mouse if the button has gone. A short scene then
+shows his raft in the distance; click to skip it. **File → Remove Game Files…** gives the
+island back to the crab.
+
+**The same engine plays both.** The crab's pictures and scenes are packed in the
+same kind of files as the original's, and the [engine](Engine) that plays Johnny plays
+them too. It is our own, written from scratch in Swift.
+
+## Compared with the original
+
+Our engine isn't the original program, and it doesn't run it. It reads the original's
+pictures and scene scripts and plays them itself. To find out how close it comes, we
+measured recordings of the original, some of them eight hours long.
+
+| | Original, in recordings | Ours |
+|---|---|---|
+| Speed | one building scene, timed on Windows 3.1 | within about 1% of it |
+| Johnny's walk | a new picture every 122 to 126 ms | every 126 ms |
+| Length of a session | about 1 to 10 minutes; two we timed took 5:15 and 5:28 | about 5 minutes on average |
+| Day and night | 6 hours of light, 2 of night | the same |
+| Story | 11 days, with the raft growing | the same pictures and raft sizes on every day |
+| Holidays | 4, with decorations | the same 4 |
+| Where the island is | its usual place in about half of the sessions | the same |
+| Between sessions | a quick wipe to black | the same |
+| Sounds | 5 scenes compared | the same ones in the same order, mostly within 0.3 seconds |
+
+Some things differ:
+
+- The original sometimes repeats a scene within a session. Ours doesn't.
+- On Windows XP the original ran slower. Ours keeps the speed of Windows 3.1.
+- Ours adds [four more looks](#the-looks), a play bar, other speeds and a pretend date.
+  The original look at normal speed is what you get at first.
+
+We haven't compared every scene with a recording. That a new day of the story waits until
+you have seen the last one comes from [people who watched the original](https://johnny-castaway.com/story.html),
+not from our measurements. The engine's own tests play all 51 scenes to the end.
+[How each thing was measured](Engine/docs/decisions.md)
+
 ## The app
 
 Double-click it (or `swift run -c release JohnnyDemo` from the repo) and
-Johnny does his thing in a window.
+the show plays in a window.
 
 Move the mouse over the window for a play bar like the one on iPhone and iPad:
 go back or skip a day, pause, fast forward, sound, and a ⋯ menu with the dates,
 the looks and full screen. The keys do the same and a little more. **H** lists
-them:
+them. The crab's island has no story days, so D and Shift-D do nothing there.
 
 | Key | Action |
 |-----|--------|
@@ -186,20 +166,12 @@ them:
 | F | toggle fullscreen |
 | Q / Esc | quit |
 
-### Without the original files
-
-The app and the screensaver play the same [island of our own](#the-crabs-island) as
-the iPhone and iPad app. **Add the Original Files…** at the top of the window brings
-Johnny, and so does dropping them on the picture. Move the mouse if the button has
-gone. A short scene in the app then shows his raft in the distance; click to skip it.
-The island has no story days, so D and Shift-D do nothing there.
-
 ### Your game files
 
 **File → Import Game Files…** replaces the files later, and **File → Show
 Game Files in Finder** finds them, for example to copy them to an iPhone or
 iPad. **File → Remove Game Files…** deletes the app's and the screensaver's
-copies, and the crab has the island to itself again.
+copies.
 
 Other modes:
 
@@ -226,28 +198,6 @@ Change the look with C or in the View menu, for the screensaver in its
 **Options…** sheet, and on iPhone and iPad under Look in the ⋯ menu. The last
 three need a graphics chip that supports Metal, which every Mac that runs
 macOS 12 has.
-
-## iPhone and iPad
-
-`ios/JohnnyCastaway.xcodeproj` builds Castaway, an app for iOS and iPadOS 18 or later.
-It will be called Pocket Castaway on the App Store, and it isn't released yet. Until then,
-open the project in Xcode, choose your team under Signing & Capabilities, and run it on
-your device.
-
-It opens with [the crab's island](#the-crabs-island), which `Scripts/make-sample.py`
-draws. **Add the Original Files** brings
-the [original screensaver](#you-must-supply-the-original-game-files) and Johnny
-with it. Choose its installer, its files, the folder they are in, or a zip, from the
-Files app. If [sound](#sound) is missing, add it later with the speaker button.
-The app follows the device's silent mode. AirDrop and iCloud Drive both work for getting
-them there. Tap the picture for the controls: previous and next story day, pause,
-fast-forward (2×, 5×, 10×), sound, holidays and night, any date from a calendar, looks,
-and changing or removing the game files. Without them, the island is the crab's again.
-
-A new day of the story starts with that day's scene, so you don't miss it when you
-only watch for a few minutes. On the Mac it comes at a random moment, as in the original.
-
-`Scripts/ios-ui-tests.sh "iPhone 17" Assets` runs the UI tests in a simulator.
 
 ## You must supply the original game files
 
@@ -307,6 +257,46 @@ pictures stay.
 Separate sound files work too: `sound0.wav` … `sound24.wav`, their folder or a
 zip. The original has no 11 or 13, and a missing file just stays silent. The
 screensaver's Options… sheet has a "Play sounds" toggle.
+
+## iPhone and iPad
+
+`ios/JohnnyCastaway.xcodeproj` builds Castaway, an app for iOS and iPadOS 18 or later.
+It will be called Pocket Castaway on the App Store, and it isn't released yet. Until then,
+open the project in Xcode, choose your team under Signing & Capabilities, and run it on
+your device.
+
+It opens with [the crab's island](#the-crabs-island), which `Scripts/make-sample.py`
+draws. **Add the Original Files** brings
+the [original screensaver](#you-must-supply-the-original-game-files) and Johnny
+with it. Choose its installer, its files, the folder they are in, or a zip, from the
+Files app. If [sound](#sound) is missing, add it later with the speaker button.
+The app follows the device's silent mode. AirDrop and iCloud Drive both work for getting
+them there. Tap the picture for the controls: previous and next story day, pause,
+fast-forward (2×, 5×, 10×), sound, holidays and night, any date from a calendar, looks,
+and changing or removing the game files. Without them, the island is the crab's again.
+
+A new day of the story starts with that day's scene, so you don't miss it when you
+only watch for a few minutes. On the Mac it comes at a random moment, as in the original.
+
+`Scripts/ios-ui-tests.sh "iPhone 17" Assets` runs the UI tests in a simulator.
+
+## New in 0.5.0
+
+- **The crab's island.** The app and the screensaver now play something before
+  you have the original files: an island we drew ourselves. A crab gets up, fishes,
+  dives from the palm, cooks, tries to impress another crab and goes to bed, while
+  the light goes from morning to night. [More about it](#the-crabs-island)
+- **A play bar.** Move the mouse over the app's window to go back or skip a day,
+  pause, fast forward, turn the sound off and change the look. The keys still work.
+- S turns the app's sound on and off.
+- **File → Remove Game Files…** deletes the app's and the screensaver's copies.
+- More of the show matches the original:
+  - Johnny also fishes at low tide, and low tide can come wherever the island is.
+  - On three of the story's days, the island isn't always in the same place.
+  - A new day of the story begins at 9 in the morning instead of at midnight.
+
+The [releases](https://github.com/d4rkwyng/johnny-castaway-mac/releases) list what changed in
+earlier versions. The engine has been our own since 0.4.0.
 
 ## Building
 
