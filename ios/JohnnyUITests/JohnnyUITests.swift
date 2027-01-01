@@ -116,33 +116,36 @@ final class JohnnyUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
-    /// Many pictures of the empty island, to choose the App Store's from. Only
-    /// with TEST_RUNNER_JC_STORE_SHOTS=1, because it takes a few minutes.
+    /// The App Store's pictures of the crab's island, in the store's order. Only
+    /// with TEST_RUNNER_JC_STORE_SHOTS=1. JC_STILL is explained at `StillView`.
     func testStoreScreenshots() throws {
         guard ProcessInfo.processInfo.environment["JC_STORE_SHOTS"] != nil else {
             throw XCTSkip("JC_STORE_SHOTS not set")
         }
-        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
-            XCUIDevice.shared.orientation = orientation
-            let way = orientation == .portrait ? "portrait" : "landscape"
-            // Ordinary days, without the decoration of a holiday that is near.
-            for (name, date, count) in [("day", "6-15-12", 24), ("night", "6-15-23", 10),
-                                        ("halloween", "10-31-12", 5), ("christmas", "12-24-12", 5)] {
-                app.launchEnvironment["JC_DATE"] = date
-                app.launch()
-                XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20))
-                // Tapping the picture ends the hint. The controls then hide by themselves.
-                showControls()
-                // The title has to go first.
-                sleep(24)
-                showControls()
-                snap("store-\(way)-\(name)-controls")
-                sleep(6)
-                for number in 0..<count {
-                    snap("store-\(way)-\(name)-\(number)")
-                    sleep(6)
-                }
+        let pictures: [(name: String, still: String, isPortrait: Bool, hasControls: Bool)] = [
+            ("dive-score", "CRAB 8;3;380;6-15-12", false, false),
+            ("fire-dance", "CRAB 28;1;300;6-15-23", false, false),
+            ("sunset", "CRAB 25;3;500;6-15-12", false, false),
+            ("whale-controls", "CRAB 11;3;200;6-15-12", true, true),
+            ("dolphins", "CRAB 10;5;225;6-15-12", false, false),
+            ("rain-cloud", "CRAB 21;3;380;6-15-12", false, false),
+            ("coconut-friend", "CRAB 39;1;300;6-15-12", true, false),
+            ("christmas", "CRAB 28;2;290;12-24-23", false, false),
+            ("halloween", "CRAB 26;5;300;10-31-23", false, false),
+            ("title", "-;1;280;6-15-12", false, false),
+        ]
+        for (index, picture) in pictures.enumerated() {
+            let wanted = picture.isPortrait ? UIDeviceOrientation.portrait : .landscapeLeft
+            if XCUIDevice.shared.orientation != wanted {
+                XCUIDevice.shared.orientation = wanted
+                sleep(2)
             }
+            app.launchEnvironment["JC_STILL"] = picture.still
+            app.launchEnvironment["JC_CONTROLS_STAY"] = picture.hasControls ? "1" : nil
+            app.launch()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+            sleep(4)
+            snap(String(format: "store-%02d-%@", index + 1, picture.name))
         }
         XCUIDevice.shared.orientation = .portrait
     }

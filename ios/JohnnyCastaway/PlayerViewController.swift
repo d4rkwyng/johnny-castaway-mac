@@ -9,6 +9,9 @@
 
 import UIKit
 import JohnnyKit
+#if DEBUG
+import CastawayEngine
+#endif
 
 final class PlayerViewController: UIViewController {
     private let importer: AssetImporter
@@ -141,6 +144,16 @@ final class PlayerViewController: UIViewController {
         } else {
             johnny.start(assets)
         }
+        #if DEBUG
+        if let text = ProcessInfo.processInfo.environment["JC_STILL"], let still = StillView(text, files: assets.files) {
+            invitationIsNew = false
+            UserDefaults.standard.set(true, forKey: "controlsHintSeen")
+            johnny.stop()
+            still.frame = view.bounds
+            still.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.insertSubview(still, at: 0)
+        }
+        #endif
         refresh()
     }
 
@@ -644,3 +657,40 @@ private final class LicenseViewController: UIViewController {
             systemItem: .done, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
     }
 }
+
+#if DEBUG
+/// One chosen picture of the show, standing still, for the App Store's pictures.
+/// JC_STILL="CRAB 8;3;380;6-15-12" is that scene with random numbers from seed
+/// 3, after 380 updates, on June 15 at noon. "-" for the scene is the title.
+private final class StillView: UIView {
+    private lazy var screen = PictureScreen(host: layer)
+
+    init?(_ text: String, files: GameFiles) {
+        let parts = text.split(separator: ";").map(String.init)
+        guard parts.count == 4, let seed = UInt64(parts[1]), let updates = Int(parts[2]) else { return nil }
+        let day = parts[3].split(separator: "-").compactMap { Int($0) }
+        let calendar = Calendar(identifier: .gregorian)
+        guard day.count == 3, let date = calendar.date(
+            from: DateComponents(year: 2027, month: day[0], day: day[1], hour: day[2])) else { return nil }
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        backgroundColor = .black
+        clipsToBounds = true
+        var settings = ShowSettings()
+        settings.forcedScene = SceneID(parts[0])
+        settings.showsIntro = parts[0] == "-"
+        let show = Show(files: files, seed: seed, settings: settings, clock: Show.Clock(calendar: calendar) { date })
+        for _ in 0..<updates { _ = show.step() }
+        screen.look = PictureLook.saved(in: .standard)
+        screen.show(show.picture)
+    }
+    required init?(coder: NSCoder) { fatalError("not supported") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        screen.scale = traitCollection.displayScale
+        screen.fills = PictureFit.fills(bounds.size)
+        screen.layoutChanged()
+    }
+}
+#endif
