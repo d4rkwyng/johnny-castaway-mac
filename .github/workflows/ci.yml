@@ -16,6 +16,14 @@ jobs:
         run: |
           swift test
           swift test --package-path Engine
+      - name: Nothing clips on the crab's island
+        run: Scripts/check-island.sh "$RUNNER_TEMP/island"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: island
+          path: ${{ runner.temp }}/island
+          if-no-files-found: ignore
       - name: Build the iOS app
         run: |
           xcodebuild build -project ios/JohnnyCastaway.xcodeproj -scheme JohnnyCastaway \
