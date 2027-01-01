@@ -555,12 +555,14 @@ final class PlayerViewController: UIViewController {
         let alert = UIAlertController(
             title: "Castaway \(version)",
             message: """
-            A native recreation of Screen Antics: Johnny Castaway \
-            (© 1992 Sierra On-Line / Dynamix, not affiliated).
+            A crab's island, drawn for this app. It also plays your own copy of \
+            Screen Antics: Johnny Castaway (© 1992 Sierra On-Line / Dynamix, not affiliated).
 
             Made by d4rkwyng. Open source under the MIT license.
             """,
             preferredStyle: .alert)
+        // It's see-through on iOS 27, and the gray text is hard to read over the bright sky.
+        alert.overrideUserInterfaceStyle = .dark
         alert.addAction(UIAlertAction(title: "Help", style: .default) { _ in
             UIApplication.shared.open(HelpViewController.guideURL)
         })
