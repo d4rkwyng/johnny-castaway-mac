@@ -90,8 +90,13 @@ final class JohnnyUITests: XCTestCase {
         snap("island-menu")
         app.buttons["About"].tap()
         XCTAssertTrue(app.buttons["Privacy Policy"].waitForExistence(timeout: 5), app.debugDescription)
+        sleep(1)
         snap("about")
-        app.buttons["OK"].tap()
+        app.buttons["License"].tap()
+        XCTAssertTrue(app.navigationBars["License"].waitForExistence(timeout: 5), app.debugDescription)
+        snap("license")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["License"].waitForNonExistence(timeout: 5), app.debugDescription)
         // The simulator can't turn a folded iPhone Duo, the only phone this wide for its height.
         let turns = app.frame.width > 600 || app.frame.width / app.frame.height < 0.6
         XCUIDevice.shared.orientation = .landscapeLeft
