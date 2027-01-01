@@ -3088,23 +3088,30 @@ def events():
         rod((water[0], water[1] + 3 * pulls), 1)
         if index % 10 == 0:
             event.lay(crab.now, drop(*water, tiny, PLIP))
-    up, beast, bite = crab.now, Actor(196, 366), (204, 370)
+    up, beast, bite = crab.now, Actor(196, 366), (250, 366)
     x0 = crab.x
     for index in range(1, 11):  # He does.
         share = index / 10
         crab.x = x0 + 22 * share
         crab.pose(index % 2, 3, (-2, 1), 6, rise=11 * math.sin(math.pi * share))
-        thing = at(rods[min(1, index // 5)], x0 - 24 + (bite[0] - x0 + 24) * share, 280 + (bite[1] - 280) * share ** 1.5)
+        thing = at(rods[0], x0 - 24 + (bite[0] - x0 + 24) * share, 280 + (bite[1] - 16 - 280) * share ** 1.5)
         crab.adds(thing)
-    event.lay(up, drop(water[0] - 20, 364, middle, SPLASH))
+    under = Actor(*bite)
+    for index in range(1, 12):  # And down it goes.
+        deep = -16 + 72 * (index / 11) ** 1.4
+        part = dipped(rods[0], under.y + deep, under.y)
+        under.show(part, rise=-deep) if part else under.gone(1)
+    event.lay(up + 10, under)
+    event.lay(up + 8, drop(bite[0] + 4, 366, middle, SPLASH))
 
     def surfaces(gape, rise=0.0, sound=None):
         part = dipped(jaws[gape], beast.y - rise, beast.y)
         beast.show(part, sound, rise) if part else beast.gone(1)
 
+    beast.gone(26)
     for deep in (46, 42, 36, 30, 24, 17, 10, 4, -2, -4, -4, -3):  # First a look.
         surfaces(1, -deep)
-    crab.rest(18, (-2, 1), stalk=8).rest(5, (-2, 1), lids=2, stalk=8).rest(8, (-2, 1), stalk=8)
+    crab.rest(34, (-2, 1), stalk=8).rest(5, (-2, 1), lids=2, stalk=8).rest(14, (-2, 1), stalk=8)
     for index in range(20):  # Hello?
         crab.pose(0, (0, (5, 10, 12, 10)[index // 3 % 4]), (-2, 1), 8)
     crab.rest(8, (-2, 1), stalk=8)
@@ -3116,11 +3123,15 @@ def events():
         surfaces(1 if index < 3 else 2, min(14, 2 + index * 3) - max(0, index - 18) * 0.5 + index // 2 % 2)
     event.hear(spits + 2, THUD)
     event.lay(spits, drop(218, 368, middle, SPLASH))
-    thrown, lies_at = Actor(bite[0], bite[1] - 4), (404, 324)
-    for index in range(1, 21):
+    lies_at, leaves = (404, 324), (226, 392)
+    thrown = Actor(*leaves)
+    for index in range(1, 21):  # It comes out of the water where his mouth is.
         share = index / 20
-        thrown.x, thrown.y = bite[0] + (lies_at[0] - bite[0]) * share, bite[1] - 4 + (lies_at[1] - bite[1] + 4) * share - 74 * math.sin(math.pi * share)
-        thrown.show(rods[(1, 2, 3, 0)[index // 3 % 4] if index < 19 else 1], THUD if index == 19 else None)
+        thrown.x, y = leaves[0] + (lies_at[0] - leaves[0]) * share, leaves[1] + (lies_at[1] - leaves[1]) * share - 104 * math.sin(math.pi * share)
+        turn = rods[(0, 1, 2, 3)[max(0, index - 4) // 3 % 4] if index < 19 else 1]
+        part = dipped(turn, y, 366) if index < 6 else turn
+        thrown.y = y
+        thrown.show(part, THUD if index == 19 else None) if part else thrown.gone(1)
     thrown.y -= 3
     thrown.wait(3, [rods[1]])
     thrown.y += 3
@@ -3137,7 +3148,7 @@ def events():
     sinks = up + len(beast.frames)
     for deep in range(1, 50, 2):
         surfaces(0, -deep)
-    for index in range(up + 4, sinks + 16):
+    for index in range(up + 30, sinks + 16):
         x = beast.x if index > spits + 14 else 196 + max(0, index - spits) * 1.7
         event.lay(index, Actor(x, 366).wait(1, [wakes[index // 6 % 3]]))
     for index in range(7):
@@ -3167,9 +3178,7 @@ def events():
     crab.carries = pole
     crab.rest(8, (-2, 0), claws=3, stalk=6).hop(1, 10, (-2, 0)).stows(8).rest(8, (0, 0), stalk=4).to(*D).rest(12, (-2, 1), lids=1)
     event.lay(up, beast)
-    for index in range(up + 11, spits):  # It has the rod between its teeth.
-        event.lay(index, Actor(bite[0], bite[1] - 2 - math.sin((index - up) / 4) - (index // 5) % 2).wait(1, [rods[1]]))
-    event.lay(spits, thrown.wait(picks - spits - len(thrown.frames), [rods[1]]))
+    event.lay(spits + 3, thrown.wait(picks - spits - 3 - len(thrown.frames), [rods[1]]))
     event.lay(0, crab)
     event.star = crab
 
