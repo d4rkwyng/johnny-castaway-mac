@@ -11,6 +11,9 @@ public struct StoryProgress: Codable, Equatable, Sendable {
     public internal(set) var lastDay: Int?
     /// The scenes chosen last, newest at the end.
     public internal(set) var recentScenes: [SceneID] = []
+    /// On an island with a day of its own: every scene that was on, each once,
+    /// the latest at the end.
+    public internal(set) var dayScenes: [SceneID] = []
 
     public init() {}
 
@@ -21,12 +24,21 @@ public struct StoryProgress: Codable, Equatable, Sendable {
         lastDay = try values.decodeIfPresent(Int.self, forKey: .lastDay)
         let recent = try values.decodeIfPresent([SceneID].self, forKey: .recentScenes) ?? []
         recentScenes = Array(recent.suffix(Self.recentLimit))
+        let day = try values.decodeIfPresent([SceneID].self, forKey: .dayScenes) ?? []
+        noteDay(day.filter { IslandDay.byID[$0] != nil })
     }
 
     static let recentLimit = 8
 
     mutating func note(_ scenes: [SceneID]) {
         recentScenes = Array((recentScenes + scenes).suffix(Self.recentLimit))
+    }
+
+    mutating func noteDay(_ scenes: [SceneID]) {
+        for scene in scenes {
+            dayScenes.removeAll { $0 == scene }
+            dayScenes.append(scene)
+        }
     }
 
     /// Opens the next chapter if a new day has come and the last one was seen.
