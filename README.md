@@ -280,6 +280,21 @@ only watch for a few minutes. On the Mac it comes at a random moment, as in the 
 
 `Scripts/ios-ui-tests.sh "iPhone 17" Assets` runs the UI tests in a simulator.
 
+## New in 0.5.1
+
+All of this is on the crab's island. Johnny's show hasn't changed.
+
+- The sea brings the crab things to play with, such as a fan, a horn, a hat and a
+  crystal ball. It also paints, rides a wave, plays hide and seek with its coconut
+  friend and loses its dinner to a gull.
+- The night has eight new scenes, so it repeats itself less.
+- The crab moves better: its legs have knees, and its claws hold what it carries.
+- Johnny's arrival, after you add the original files, takes about ten seconds
+  instead of 39.
+- Fixed: the crab disappeared for a few seconds at the end of some of its sleeping
+  scenes, things it carried appeared or vanished in full view, and whales swam in
+  front of the holiday decorations.
+
 ## New in 0.5.0
 
 - **The crab's island.** The app and the screensaver now play something before
