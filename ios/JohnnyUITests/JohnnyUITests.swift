@@ -267,17 +267,25 @@ final class JohnnyUITests: XCTestCase {
 
     private func pickerCloses() -> Bool {
         let open = app.buttons["Open"].firstMatch
-        guard open.waitForExistence(timeout: 2) else { return true }
-        for _ in 0..<3 where open.exists {
-            if open.isEnabled {
-                if open.isHittable { open.tap() }
-            } else if let picked, picked.exists, picked.isHittable {
-                picked.tap()
-                continue
+        if !open.waitForExistence(timeout: 2), isPickerGone() { return true }
+        for _ in 0..<3 {
+            if open.exists {
+                if open.isEnabled {
+                    if open.isHittable { open.tap() }
+                } else if let picked, picked.exists, picked.isHittable {
+                    picked.tap()
+                    continue
+                }
             }
-            if open.waitForNonExistence(timeout: 4) { return true }
+            if open.waitForNonExistence(timeout: 4), isPickerGone() { return true }
         }
-        return !open.exists
+        return !open.exists && isPickerGone()
+    }
+
+    /// While it loads, the picker can be without its button for a moment. It's only
+    /// closed when the file is gone too.
+    private func isPickerGone() -> Bool {
+        picked?.waitForNonExistence(timeout: 4) ?? true
     }
 
     /// Opens the picker once more, in the folder used last.
