@@ -85,7 +85,7 @@ final class ClippingTests: XCTestCase {
         case (.appears, 60), (.vanishes, 60): return isSize("16 × 25") // It turns the horn round.
         case (.appears, 73): return isSize("35 × 22") && isAtThePalm(fault) // The mask comes up behind the palm.
         case (.appears, 74), (.vanishes, 74):
-            return ["15 × 12", "15 × 28", "16 × 28", "80 × 6", "73 × 6"].contains(where: isSize) // It lets go of its weights, sinks into the sand, and comes out beside them.
+            return ["15 × 12", "10 × 20", "11 × 20", "80 × 6", "73 × 6"].contains(where: isSize) // It lets go of its weights, sinks into the sand, and comes out beside them.
         case (.wrongOrder, 74): return isSize("95 × 21") // It stands behind them.
         case (.wrongOrder, 80): return isSize("56 × 44") // The gull sits on the telescope, in front of it all.
         default: return false

@@ -150,8 +150,8 @@ struct SessionPlanner {
         if !(opening + chosen).allSatisfy(fits) || pool.filter(fits).count < part.count { limits = other }
         // At low tide, or with the island far to one side, little suits it. Once
         // that was all on, it's the usual place and tide again.
-        let rested = pool.filter { lastShown($0) < progress.dayScenes.count - IslandDay.betweenQuiet }
-        if !isNight, rested.filter(fits).count < part.count * 2,
+        let rested = pool.filter { lastShown($0) < 0 || lastShown($0) < progress.dayScenes.count - IslandDay.betweenQuiet }
+        if !isNight, rested.filter(fits).count < part.count,
            (opening + chosen).allSatisfy({ $0.suits(Self.usualPlace) }) {
             limits = Limits(place: Self.usualPlace, tide: settings.tide ?? .high)
         }

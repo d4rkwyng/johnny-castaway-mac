@@ -694,12 +694,13 @@ def claw_over(side, tilt):
     return add(picture, 200, 199)
 
 
-def arm_to(side, x, y):
-    """His arm to a place from his feet, without the claw."""
+def arm_to(side, x, y, low=0):
+    """His arm to a place from his feet, without the claw. low: how far he is in the sand."""
     picture = layer()
     bent = max(3, 15 - math.hypot(x - side * 12, y + 13) * 0.35)  # An arm has a length, so it bends less the farther it goes.
     elbow = (200 + (side * 12 + x) / 2 + side * bent, 199 + (y - 13) / 2 + bent * 0.35)
     paint(picture, shape("line", [(200 + side * 12, 186), elbow, (200 + x, 199 + y)], width=3), RED, BLACK)
+    picture[200 - low:] = 0
     return add(picture, 200, 199)
 
 
@@ -2338,7 +2339,7 @@ def events():
                 for way in (-1, 1):
                     if self.hands[way > 0]:
                         x, y, _ = self.hands[way > 0]
-                        arm = once(arm_to, way, x, y)
+                        arm = once(arm_to, way, x, y, max(0, low))
                         self.arms.add(arm)
                         sprites.insert(body, at(arm, self.x, self.y - rise + low))
                 for way in ways:
@@ -5858,7 +5859,10 @@ def events():
             jeer.frames.append(([at(jeers[index // 4 % 3], jeer.x - 24, y - 12), at(soar[index % len(soar)], jeer.x, y)], CRY if index in (50, 110) else None))
     jeer_at = lambda frame: (-120 + 5.4 * (frame - begins), 110)
     crab.rest(8, (-1, 0)).watch(70, jeer_at, 5).rest(10, (0, -2), stalk=5)
-    crab.rages(54, (1, -2)).rest(16, (2, -1), lids=3).rest(10).to(*D)
+    crab.rages(54, (1, -2)).rest(16, (2, -1), lids=3)
+    while crab.now < begins + 222:  # He's there until it's gone.
+        crab.rest(12, (2, -1), lids=3).rest(6, (2, -1), lids=3, low=3)
+    crab.rest(10).to(*D)
     event.lay(20, plane, far=True)
     event.lay(begins, jeer)
     event.lay(0, crab)
