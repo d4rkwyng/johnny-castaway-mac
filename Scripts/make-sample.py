@@ -658,6 +658,8 @@ def gull_standing(pose):
         neck, head, beak = [(204, 176), (213, 178), (213, 165), (206, 165)], (209, 163), [(203, 161), (193, 164), (203, 166)]
     elif pose == "reach":
         neck, head, beak = [(205, 177), (213, 180), (222, 180), (213, 171)], (220, 176), [(225, 175), (235, 180), (224, 180)]
+    elif pose == "peek":  # Over an edge, and back at it.
+        neck, head, beak = [(206, 174), (212, 184), (224, 192), (226, 182)], (227, 187), [(228, 191), (234, 199), (224, 193)]
     elif pose == "gulp":
         neck, head, beak = [(203, 176), (213, 178), (213, 163), (205, 163)], (209, 160), [(212, 154), (219, 146), (216, 158)]
     elif pose == "call":
@@ -669,7 +671,7 @@ def gull_standing(pose):
     paint(picture, shape("polygon", neck), WHITE)
     for x0, y0, x1, y1 in ((*neck[1], *neck[2]), (*neck[0], *neck[3])):
         paint(picture, shape("line", [(x0, y0), (x1, y1)]), SILVER)
-    eye = {"back": -2, "preen": -2}.get(pose, 2)
+    eye = {"back": -2, "preen": -2, "peek": -3}.get(pose, 2)
     picture[head[1] - 2:head[1], head[0] + eye:head[0] + eye + 2] = BLACK
     return add(picture, 200, 200)
 
@@ -779,9 +781,9 @@ def crab_sprite(step, claws, look, stalk, lids, low, lady, sandy=True, hands=(Fa
     return add(picture, 200, 199)
 
 
-def crab_in(deep, claws, look, stroke, lady=False, lids=0):
+def crab_in(deep, claws, look, stroke, lady=False, lids=0, hands=(False, False)):
     """In the water, down to where its eyes just show."""
-    picture = np.roll(crab_picture(stroke % 2, claws, look, 2, lids or int(lady), lady), deep, 0)
+    picture = np.roll(crab_picture(stroke % 2, claws, look, 2, lids or int(lady), lady, hands), deep, 0)
     picture[199:] = 0
     if deep:
         wet = np.nonzero(picture[196:199].any(0))[0]
@@ -1197,6 +1199,25 @@ def nautilus(shadow=True):
     return add(picture, 200, 199)
 
 
+def nautilus_open(front=False):
+    """Seen with its mouth up. front: only what is before somebody who is in it."""
+    picture = layer()
+    mask = blob([(188, 180), (185, 186), (187, 194), (194, 199), (206, 199), (214, 194), (216, 186), (213, 180), (207, 177), (194, 177)])
+    paint(picture, mask, WHITE, BLACK)
+    for turn in range(-10, 200, 34):
+        angle = math.radians(turn)
+        stripe = shape("line", [(201 + 6 * math.cos(angle), 187 + 5 * math.sin(angle)), (201 + 16 * math.cos(angle + 0.2), 187 + 13 * math.sin(angle + 0.2))], width=2)
+        paint(picture, stripe & mask & (picture != BLACK), mix(RED, BROWN))
+    swirl = [(201 + far * math.cos(far * 1.5), 190 + far * 0.8 * math.sin(far * 1.5)) for far in np.linspace(0.5, 5, 30)]
+    paint(picture, shape("line", swirl), BLACK)
+    paint(picture, shape("ellipse", (188, 173, 213, 182)), WHITE, BLACK)
+    inside = shape("ellipse", (190, 175, 211, 180))
+    paint(picture, inside, mix(BROWN, BLACK), BLACK)
+    if front:
+        picture[inside | (YY < 178)] = 0
+    return add(picture, 200, 199)
+
+
 def seaweed():
     picture = layer()
     strands = [[(184, 198), (188, 191), (186, 184), (190, 178)], [(190, 199), (196, 190), (194, 182), (199, 175)], [(200, 199), (203, 190), (209, 184), (207, 178)],
@@ -1444,6 +1465,142 @@ def telescope():
     paint(picture, shape("polygon", [(171, 141), (161, 153), (166, 157), (176, 144)]), ROSE, BLACK)
     paint(picture, shape("polygon", [(209, 173), (206, 178), (213, 182), (216, 177)]), ROSE, BLACK)
     return add(picture, 200, 199)
+
+
+def reply(stage):
+    """An answer from a gull. stage: rolled up, half open, and so that one can read it."""
+    picture = layer()
+    if stage == 0:
+        paint(picture, shape("rectangle", (190, 192, 210, 199)), WHITE, BLACK)
+        paint(picture, shape("line", [(194, 194), (194, 197)]), GRAY)
+        paint(picture, shape("rectangle", (199, 192, 201, 199)), ROSE)
+        return add(picture, 200, 199)
+    wide, tall = ((15, 24), (38, 54))[stage - 1]
+    paint(picture, shape("rectangle", (200 - wide, 199 - tall, 200 + wide, 199)), WHITE, BLACK)
+    for y in (199 - tall, 195):
+        paint(picture, shape("rectangle", (199 - wide, y, 201 + wide, y + 4)), mix(WHITE, SILVER), BLACK)
+    if stage == 2:
+        card = Image.new("1", (W, H))
+        draw = ImageDraw.Draw(card)
+        draw.text((200, 162), "NO.", fill=1, font=ImageFont.load_default(20), anchor="mm")
+        draw.text((196, 180), "SEND FISH", fill=1, font=ImageFont.load_default(10), anchor="mm")
+        paint(picture, np.array(card), NAVY)
+        for dx, dy in ((-4, -7), (0, -9), (4, -7), (0, 3)):  # Signed with a foot.
+            paint(picture, shape("line", [(231, 184), (231 + dx, 184 + dy)]), ROSE)
+    return add(picture, 200, 199)
+
+
+def comes_out(number, columns):
+    """The right part of a sprite, as it comes out of something at its left."""
+    part = SPRITES[number][:, -columns:]
+    SPRITES.append(part)
+    ANCHORS.append((ANCHORS[number][0] - SPRITES[number].shape[1] + part.shape[1], ANCHORS[number][1]))
+    return len(SPRITES) - 1
+
+
+def paper_ball(turn):
+    """What one thinks of it."""
+    picture = layer()
+    paint(picture, blob([(193, 194), (195, 188), (201, 186), (207, 189), (207, 196), (201, 200), (195, 199)]), WHITE, BLACK)
+    for angle in (turn, turn + 2.2, turn + 4):
+        paint(picture, shape("line", [(200, 193), (200 + 5 * math.cos(angle), 193 + 5 * math.sin(angle))]), GRAY)
+    return add(picture, 200, 199)
+
+
+def big_castle(stage):
+    """The one he always wanted. stage: 0 a heap, 1 a wall, 2 to 4 more and more towers. 5 and 6 after the first and the second wave."""
+    picture = layer()
+
+    def tower(x, wide, tall, worn=0):
+        top = 199 - tall
+        points = [(x - wide, 199), (x - wide + 1, top + worn), (x, top), (x + wide - 1, top + worn), (x + wide, 199)]
+        paint(picture, shape("polygon", points), ramp((XX - x + wide) / (2 * wide), [WHITE, YELLOW, YELLOW, BROWN]), mix(BROWN, BLACK))
+        if not worn:
+            for step in range(-1, 2):
+                paint(picture, shape("rectangle", (x + step * (wide - 2) - 2, top - 4, x + step * (wide - 2) + 2, top)), YELLOW, mix(BROWN, BLACK))
+            if tall > 24:
+                paint(picture, shape("ellipse", (x - 2, top + 5, x + 2, top + 12)), BLACK)
+
+    if stage in (1, 2, 3, 4):
+        paint(picture, shape("rectangle", (166, 183, 234, 199)), ramp((YY - 183) / 16, [YELLOW, YELLOW, BROWN]), mix(BROWN, BLACK))
+        for x in range(169, 234, 9):
+            paint(picture, shape("rectangle", (x, 180, x + 4, 183)), YELLOW, mix(BROWN, BLACK))
+    if stage in (2, 3, 4):
+        for x in (167, 233):
+            tower(x, 8, 30)
+    if stage in (3, 4):
+        tower(200, 17, 46)
+        if stage == 4:
+            for x in (184, 216):
+                tower(x, 6, 36)
+    if stage == 5:
+        for x, tall in ((168, 15), (232, 12), (200, 31)):
+            tower(x, 9 if x != 200 else 17, tall, 5)
+    if stage == 6:
+        tower(200, 20, 16, 6)
+    if 0 < stage < 6:
+        paint(picture, shape("ellipse", (187, 176, 213, 216)) & (YY < 199), BLACK)
+    low = stage in (0, 6)
+    paint(picture, blob([(158, 199), (172, 194), (200, 191 if low else 197), (228, 194), (243, 199)]) & (YY < 200) & ~((abs(XX - 200) < 12) & (0 < stage < 6)),
+          mix(YELLOW, BROWN), BROWN)
+    return add(picture, 200, 199)
+
+
+def in_door(number, deep):
+    """Somebody small in the door of the big castle, or already on the way down."""
+    picture = layer()
+    part, (left, top) = SPRITES[number], ANCHORS[number]
+    picture[199 - top + deep:199 - top + deep + part.shape[0], 200 - left:200 - left + part.shape[1]] = part
+    picture[~(shape("ellipse", (188, 177, 212, 216)) & (YY < 199))] = 0
+    return add(picture, 200, 199) if picture.any() else add(layer() + (BLACK * ((XX == 200) & (YY == 198))).astype(np.uint8), 200, 199)
+
+
+def small_flag(phase):
+    picture = layer()
+    paint(picture, shape("line", [(200, 200), (200, 181)], width=2), BROWN, BLACK)
+    paint(picture, shape("polygon", [(201, 180), (215, 184 + phase * 2), (201, 189)]), ROSE, BLACK)
+    return add(picture, 200, 199)
+
+
+def washes_in(reach):
+    """The sea on the sand, as far as it comes this time. All of it is at its own place."""
+    picture = layer()
+    wide, tall = 42 + reach * 1.2, 15 + reach * 0.36
+    far = np.hypot((XX - 628) / wide, (YY - 354) / tall) + (rough(77, 14, 8) - 0.5) * 0.08
+    water = (far < 1) & (np.hypot((XX - 470) / 129, (YY - 312) / 35) < 1)  # No farther than the sand.
+    paint(picture, water, np.where(far > 0.86, mix(CYAN, BLUE), BLUE))
+    paint(picture, water & (far > 0.95), WHITE)
+    paint(picture, water & (abs(far - 0.8) < 0.015) & ((XX + YY) % 17 < 11), WHITE)
+    return add(picture, 0, 0) if picture.any() else None
+
+
+def net_pole():
+    """Something to tie a thing to."""
+    picture = layer()
+    paint(picture, shape("line", [(200, 199), (201, 108)], width=4), ramp((XX - 198) / 5, [YELLOW, BROWN, RED]), BLACK)
+    paint(picture, shape("line", [(201, 120), (207, 113)], width=3), BROWN, BLACK)
+    return add(picture, 200, 199)
+
+
+def net_bundle():
+    picture = layer()
+    paint(picture, shape("ellipse", (186, 188, 214, 199)), np.where((XX // 3 + YY // 3) % 2, WHITE, CYAN), BLACK)
+    for x in (194, 206):
+        paint(picture, shape("line", [(x, 188), (x, 199)], width=2), BROWN)
+    return add(picture, 200, 199)
+
+
+def hammock(across, down, sag, front=False):
+    """From its one end at 200, 200 to the other. front: only its near edge, to lay over whoever is in it."""
+    picture = layer()
+    curve = lambda share, more: (200 + across * share, 200 + down * share + 4 * sag * share * (1 - share) + more)
+    shares = np.linspace(0.13, 0.87, 15)
+    if not front:
+        for start, end in (((200, 200), curve(0.13, 0)), ((200 + across, 200 + down), curve(0.87, 0))):
+            paint(picture, shape("line", [start, end], width=2), BROWN, BLACK)
+    body = shape("polygon", [curve(share, -1 if front else -3 - 9 * math.sin(math.pi * (share - 0.13) / 0.74)) for share in shares] + [curve(share, 6) for share in shares[::-1]])
+    paint(picture, body, np.where((XX // 3 + YY // 3) % 2, WHITE, CYAN), BLACK)
+    return add(picture, 200, 200)
 
 
 STARRY_GULL = [(-29, -6), (-15, -14), (-6, -19), (3, -12), (5, -2), (20, 2), (35, 0), (19, 13), (4, 14), (-5, 5), (-15, -14)]
@@ -2067,7 +2224,7 @@ def events():
     found = {}
     floating = [bottle(t) for t in (16, 9, 2, -6, -12, -6, 2, 9)]
     wings = [gull_flying(w) for w in range(4)]
-    stand = {pose: gull_standing(pose) for pose in ("ahead", "back", "down", "preen", "call", "reach", "gulp", "left foot", "right foot")}
+    stand = {pose: gull_standing(pose) for pose in ("ahead", "back", "down", "preen", "call", "reach", "gulp", "peek", "left foot", "right foot")}
     leaps = [dolphin(a) for a in (52, 42, 31, 20, 8, -4, -16, -28, -40, -52)]
     jumps = [fish(a) for a in (55, 30, 0, -30, -55)]
     fins = [fin(s) for s in range(3)]
@@ -2179,6 +2336,8 @@ def events():
         SPRITES.append(SPRITES[number])
         ANCHORS.append((SPRITES[number].shape[1] // 2, SPRITES[number].shape[0]))
         return len(SPRITES) - 1
+
+    rims = {}
 
     class Crab(Actor):
         """The one who lives here. Its days are what the scenes are about."""
@@ -2315,8 +2474,11 @@ def events():
                     grips = {1: (first - 1, y0 + row + 5, 38)}
                 if last < -6:
                     grips = {-1: (last + 1, y0 + row + 5, -38)}
+            if number in rims:
+                here = place_of(sprite)
+                grips = {way: (here[0] - self.x + x, here[1] - (self.y - rise + low) + y, tilt) for way, x, y, tilt in rims[number]}
             for way, (x, y, tilt) in grips.items():
-                if reaches(way, x, y):
+                if number in rims or reaches(way, x, y):
                     self.hands[way > 0] = round(x), round(y), tilt
             return self.bends([way for way in grips if self.hands[way > 0]])
 
@@ -5478,8 +5640,8 @@ def events():
                 event = found[f"{name} to {other}"] = Event()
                 event.lay(0, Crab(*place).to(*goal, 4))
     # New things to do, 2027. First somebody small.
-    def mini(step=0, claws=0, look=0, lids=0):
-        return once(small_crab, step, claws, look, lids)
+    def mini(step=0, claws=0, look_=0, lids=0):
+        return once(small_crab, step, claws, look_, lids)
 
     def scurries(small, x, y, speed=4):
         """Sideways, as fast as such legs go."""
@@ -5510,18 +5672,43 @@ def events():
         has(12, (2, 0), stalk=3)
         event.hear(crab.now, CLICK)
         has(12, (2, 0), shakes=3, stalk=3)
-        out = crab.now
-        small = Actor(crab.x + ear[0], crab.y + ear[1] - 15)
-        for index in range(1, 9):  # Who's there?
-            part = dipped(mini(0, 0, -1), small.y + 18 * (1 - index / 8), small.y + 1)
-            small.frames.append(([at(part, small.x, small.y + 18 * (1 - index / 8))] if part else [], None))
-        small.wait(18, [mini(0, 0, -1)]).wait(3, [mini(0, 0, -1, 1)]).wait(8, [mini(0, 0, -1)])
-        has(9, (2, 0), stalk=3)
-        has(28, (2, -2), stalk=6)
-        for index in range(12):
-            small.show(mini(0, (1, 2)[index // 3 % 2], -1))
-        has(12, (2, -2), stalk=6)
+        away, open_, front = (35, -18), once(nautilus_open), once(nautilus_open, True)
+        on_its_way = spins(thing)[3]
+        for index in range(1, 11):  # He turns its mouth up, to look in.
+            share = index / 10
+            x, y = crab.x + ear[0] + (away[0] - ear[0]) * share, crab.y + ear[1] + (away[1] - ear[1]) * share
+            crab.pose(0, 1, (2, -1), 3)
+            crab.holds(at(thing, x, y) if index < 4 else at(on_its_way, x, y - 13) if index < 8 else at(open_, x, y), side=1)
+
+        def inside(count, deep, to=None, look=(2, -1), stalk=4, **more):
+            """Somebody is in it. deep, to: how much of them is still in the shell, at first and in the end."""
+            for index in range(1, count + 1):
+                now = deep + ((deep if to is None else to) - deep) * index / count
+                crab.pose(0, 1, look, stalk)
+                x, y = crab.x + away[0], crab.y + away[1]
+                crab.holds(at(open_, x, y), side=1)
+                who = mini(**{key: value[index // 4 % len(value)] if isinstance(value, tuple) else value for key, value in more.items()})
+                part = dipped(who, y - 20 + now, y - 19)
+                if part:
+                    crab.adds(at(part, x, y - 20 + now))
+                if now > 0:
+                    crab.adds(at(front, x, y)).bends([1])
+
+        inside(14, 22)
+        inside(6, 22, 9, look_=-1)  # Who's there?
+        inside(20, 9, look_=-1)
+        inside(3, 9, lids=1)
+        inside(6, 9, look_=-1)
+        inside(4, 9, 22, look_=-1)
+        inside(12, 22, stalk=6)
+        event.hear(crab.now, CLICK)
+        inside(12, 22, 0, stalk=6, look_=-1, claws=3)  # Out it comes.
+        inside(8, 0, stalk=6, look_=-1)
+        inside(20, 0, stalk=6, look_=-1, claws=(1, 2))
+        inside(6, 0, stalk=6, look_=1)
         event.hear(crab.now, CRUNCH)
+        out = crab.now
+        small = Actor(crab.x + away[0], crab.y + away[1] - 20)
         x0, y0 = small.x, small.y
         for index in range(1, 13):  # Off it jumps.
             share = index / 12
@@ -5530,14 +5717,22 @@ def events():
         scurries(small, 548, 327, 4.5)
         small.wait(5, [mini(0, 0, -1)]).wait(8, [mini(0, 1, -1)])
         comes_up(small, mini(0, 0, -1), 18, -1)
+        def has_open(count, look, stalk=0, **more):
+            for _ in range(count):
+                crab.pose(0, 1, look, stalk, **more)
+                crab.holds(at(open_, crab.x + away[0], crab.y + away[1]), side=1)
+
         for index in range(12):
             crab.pose(index % 2, 1, (2, 0), 6, rise=9 * math.sin(math.pi * index / 11))
-            crab.holds(at(thing, crab.x + ear[0], crab.y + ear[1] - crab.posed[-1]), side=1)
+            crab.holds(at(open_, crab.x + away[0], crab.y + away[1] - crab.posed[-1]), side=1)
         while crab.now < out + len(small.frames) + 4:
-            has(1, (2, 0), stalk=5)
-        has(14, (0, 0))
-        has(20, (2, 0))  # Is there anybody else?
-        returns(crab, thing, ear)
+            has_open(1, (2, 0), 5)
+        has_open(12, (0, 0))
+        has_open(18, (2, -1), 5)  # Is there anybody else?
+        for index in range(4):
+            crab.pose(0, 1, (2, -1))
+            crab.holds(at(on_its_way, crab.x + away[0], crab.y + away[1] - 13), side=1)
+        returns(crab, thing, away)
         event.lay(out, small)
 
     found["finds somebody"] = finds(both(nautilus), -1, listens)
@@ -5615,20 +5810,29 @@ def events():
     look_around(gull, "ahead", "back", "ahead", "call", "ahead", "down", "ahead", "back", "ahead")
     crab.rest(12, (-2, -2), stalk=4)
     crab.rages(max(12, lands - crab.now - 10), (-2, -2)).rest(30, (-2, 0), lids=3, stalk=4)
-    small = Actor(552, 327)
-    steals = flies + 22
-    comes_up(small, mini(0, 0, -1), 18).wait(8, [mini(0, 0, -1)])
-    scurries(small, 522, 327, 4).wait(6, [mini(0, 3, -1)])
+    home = 610, 334  # In the water beside the island.
+    small = Actor(*home)
+    steals = flies + 10
+    event.lay(steals + 2, drop(*home, tiny, PLIP))
+    comes_up(small, mini(0, 0, -1), 14).wait(8, [mini(0, 0, -1)])
+    scurries(small, 590, 329, 3)
+    scurries(small, 520, 327, 4).wait(6, [mini(0, 3, -1)])
     takes = steals + len(small.frames)
     booty = Actor(500, 327)
-    for index in range(1, 27):  # It's bigger than who takes it.
-        pull = index // 3 * 3 / 26 + (index % 3 > 0) * 2 / 26
-        small.x, booty.x = 522 + 30 * min(1, pull), 500 + 30 * min(1, pull)
-        small.show(mini(1 + index // 2 % 2, 2, -1))
+    for index in range(1, 46):  # It's bigger than who takes it.
+        pull = (index // 3 * 3 + (index % 3 > 0) * 2) / 45
+        x = 520 + 90 * min(1, pull)
+        y = 327 + 7 * max(0, min(1, (x - 585) / 25))
+        small.x, small.y, booty.x = x, y, x - 25
+        booty.y = 327 + 7 * max(0, min(1, (x - 604) / 6))
+        small.show(mini(1 + index // 2 % 2, 0, -1))
         booty.show(lunch)
-    comes_up(small, mini(0, 2, -1), 18, -1)
-    booty.wait(4, [lunch])
-    comes_up(booty, lunch, 18, -1)
+    event.lay(takes + 45, drop(*home, middle, PLUNK))
+    comes_up(small, mini(0, 0, -1), 14, -1)
+    for index in range(1, 15):  # And down with it.
+        x, y = 585 + index, 334
+        part = dipped(lunch, y + index * 1.6, y)
+        booty.frames.append(([at(part, x, y + index * 1.6)] if part else [], None))
     crab.rest(8, (0, 0)).rest(16, (2, 1)).rest(18, (2, 1), stalk=7)  # There was something here.
     for index in range(6):
         crab.pose(0, 0, ((2, 1), (-2, 0))[index // 3], 7)
@@ -5641,16 +5845,28 @@ def events():
     settles(gull)
     crab.rest(18, (-2, -1), lids=3)
     thrown = crab.now + 4
-    bones = Actor(536, 327)
-    comes_up(bones, left_over, 14)
-    for index in range(1, 13):  # All done, thank you.
-        share = index / 12
-        bones.x, bones.y = 536 - 42 * share, 327 - 46 * math.sin(math.pi * share)
-        part = dipped(left_over, bones.y, 327)
-        bones.show(part) if part else bones.gone(1)
-    event.hear(thrown + 26, CLICK)
-    crab.rest(32, (0, 0)).rest(10, (2, 1), stalk=4).to(456, 326, 4, 0, (2, 1)).rest(18, (2, 1), stalk=7).rest(12, (0, 0), stalk=5)
-    bones.wait(crab.now - thrown - 26, [left_over])
+    bones, again = Actor(*home), Actor(*home)
+    event.lay(thrown, drop(*home, tiny, PLIP))
+    for index in range(1, 23):  # All done, thank you.
+        deep = 5 + 30 * max(0, 1 - index / 12)  # Its legs stay in the water.
+        part, rest_of_it = dipped(mini(0, 3, -1), home[1] + deep, home[1]), dipped(left_over, home[1] - 19 + deep, home[1])
+        again.frames.append(([at(part, home[0], home[1] + deep)] if part else [], None))
+        bones.frames.append(([at(rest_of_it, home[0], home[1] - 19 + deep)] if rest_of_it else [], None))
+    for index in range(1, 15):
+        share = index / 14
+        bones.x, bones.y = home[0] - 116 * share, home[1] - 14 + 7 * share - 46 * math.sin(math.pi * share)
+        bones.show(left_over)
+    again.y += 5
+    again.wait(16, [dipped(mini(0, 3, -1), again.y, home[1])])
+    for index in range(20):
+        again.show(dipped(mini(0, (1, 2)[index // 4 % 2], -1), again.y, home[1]))
+    event.lay(thrown + len(again.frames), drop(*home, tiny, PLIP))
+    for index in range(1, 11):
+        part = dipped(mini(0, 0, -1), again.y + index * 1.5, home[1])
+        again.frames.append(([at(part, again.x, again.y + index * 1.5)] if part else [], None))
+    event.hear(thrown + 36, CLICK)
+    crab.rest(42, (0, 0)).rest(10, (2, 1), stalk=4).to(450, 326, 4, 0, (2, 1)).rest(18, (2, 1), stalk=7).rest(12, (0, 0), stalk=5)
+    bones.wait(crab.now - thrown - 36, [left_over])
     crab.picks_up(left_over, (494, 327))
     crab.rest(10, (0, -2), claws=3)
     for index in range(14):
@@ -5659,6 +5875,7 @@ def events():
     event.lay(lies_there, Actor(500, 327).wait(takes - lies_there, [lunch]))
     event.lay(takes, booty)
     event.lay(steals, small)
+    event.lay(thrown, again)
     event.lay(thrown, bones)
     event.lay(flies, gull)
     event.lay(0, crab)
@@ -5679,7 +5896,7 @@ def events():
             x, y = crab.x + (index % 2) * shakes, crab.y + crab.posed[-2] * 0 - high
             crab.adds(at(thing or bar, x, y))
             for way in (-1, 1):
-                crab.claws_at(way, way * 20 + (index % 2) * shakes, -high - 8 - crab.posed[-2])
+                crab.claws_at(way, way * 20 + (index % 2) * shakes, -high - 3 - crab.posed[-2])
 
     lifts_to(10, HELD, 0, 0, (0, 1), low=2)
     event.hear(crab.now, THUD)
@@ -5708,7 +5925,7 @@ def events():
             crab.pose(1 + index // 2 % 2, 3, (0, -2), 3)
             crab.adds(at(bent, crab.x, crab.y - HELD))
             for way in (-1, 1):
-                crab.claws_at(way, way * 20, -HELD - 8)
+                crab.claws_at(way, way * 20, -HELD - 3)
     lifts_to(12, HELD, HELD, 3, (0, -2), 1, bent, stalk=2)
     for index in range(1, 25):  # And then it's too much for the sand.
         low = index * 25 // 24
@@ -5717,7 +5934,7 @@ def events():
         crab.adds(at(bent if index < 22 else bar, crab.x, crab.y - high))
         if high > 8:
             for way in (-1, 1):
-                crab.claws_at(way, way * 20, -high - 8 - low)
+                crab.claws_at(way, way * 20, -high - 3 - low)
     event.hear(crab.now - 1, THUD)
     down.append((crab.now, None))
     for index in range(44):
@@ -5745,13 +5962,14 @@ def events():
     # A mask, and a pipe for the air. Who knows what's down there?
     event = found["mask"] = Event()
     gear = diving_mask()
+    rims[gear] = ((-1, -20, -3, 38), (1, 21, -3, -38))  # Which claw, where from its point, and how he turns it.
     crab = Crab(*D).rest(8).fetches(gear).to(372, 326, 5, 3).puts_on(gear, 8, 19)
     crab.rest(18, (0, 0)).rest(8, (-2, 0)).rest(8, (2, 0)).wave(20, (0, 0), 5, (3, 0)).to(312, 326, 5)
     worn, crab.wears = crab.wears, None
 
     def wet(x, y, deep, look=(0, 0), claws=0, stroke=0, thing=None, lower=0):
         crab.x, crab.y = x, y
-        crab.show(once(crab_in, round(deep), claws, look, stroke) if deep < 34 else 0) if deep < 34 else crab.frames.append(([], None))
+        crab.show(once(crab_in, round(deep), claws, look, stroke, False, 0, (bool(thing), bool(thing)))) if deep < 34 else crab.frames.append(([], None))
         part = dipped(worn, y - 21 + deep + 2 * (deep >= 34), y)
         if part:
             crab.adds(at(part, x, y - 21 + deep + 2 * (deep >= 34)))
@@ -5759,6 +5977,13 @@ def events():
             part = dipped(thing, y - HELD + deep + lower, y)
             if part:
                 crab.adds(at(part, x, y - HELD + deep + lower))
+            for way in (-1, 1) if deep < 34 else ():  # A claw at each end of it.
+                high = lower - HELD - 4
+                if high + deep < -2:
+                    crab.frames[-1][0].insert(0, at(once(arm_to, way, way * 20, round(high), max(0, round(deep))), x, y + deep))
+                part = dipped(once(claw_over, way, -way * 38), y + deep + high, y)
+                if part:
+                    crab.adds(at(part, x + way * 20, y + deep + high))
 
     for index in range(1, 17):
         wet(312 - 26 * index / 16, 326 + 14 * index / 16, index, (-1, 0), 0, index // 2 % 4)
@@ -5962,7 +6187,7 @@ def events():
 
     def looks_in(count, **more):
         for index in range(count):
-            crab.pose(0, 2, (-2, -1), lids=0 if index % 40 < 37 else 2, **more)
+            crab.pose(0, 2, (-2, -1), lids=0 if index % 40 < 37 else 2, **more).claws_at(-1, -21, -24, -20)
 
     shows = []
 
@@ -5977,8 +6202,10 @@ def events():
     crab.rest(14, (0, 0), stalk=5).rest(12, (-2, -2), stalk=6)  # It can't be.
     for _ in range(3):
         crab.pose(lids=2).pose(lids=2).pose(lids=2).rest(5, (0, 0))
-    gull = Actor(-110, 90).go(250, 200, 7, soar, 1, 2).go(366, 272, 6, flap, 1)
-    comes_ = crab.now + 14 - len(gull.frames)
+    gull = Actor(-110, 90).go(250, 214, 7, soar, 1, 2).go(381, 283, 6, flap, 1)
+    comes_ = crab.now + 7 - len(gull.frames)
+    gull.wait(6, [stand["ahead"]])
+    gull.left = True  # Its eye comes before the glass.
     crab.rest(6, (-1, 0))
     sees(10, "stars", 10)
     sees(16, "eye")
@@ -5986,7 +6213,7 @@ def events():
     sees(12, "eye", -4)
     sees(4, "shut")
     sees(14, "eye")
-    gull.wait(crab.now - comes_ - len(gull.frames), [stand["down"]])
+    gull.wait(crab.now - comes_ - len(gull.frames), [stand["peek"]])
     startled = crab.now
     look_around(gull, "ahead", "call", "ahead")
     gull.go(250, 180, 7, flap, 1).go(-110, 70, 8, soar, 1)
@@ -6005,6 +6232,335 @@ def events():
     event.lay(0, crab)
     for start, count, what, stage in shows:
         event.lay(start, Actor(316, 196).wait(count, [once(through_glass, what, stage)]))
+    event.star = crab
+
+    # He writes again. This time there's an answer.
+    event = found["answered"] = Event()
+    crab = Crab(*D).rest(8).fetches(flasks[0]).to(330, 326, 5.5, 3).hop(1, 9, (-2, 0))
+    crab.carries = None
+    thrown = crab.now
+    post = Actor(330, 326 - HELD)
+    for index in range(1, 17):
+        share = index / 16
+        post.x, post.y = 330 - 170 * share, 326 - HELD + (28 + HELD) * share - 70 * math.sin(math.pi * share)
+        post.show(flasks[index // 2 % 8])
+    event.lay(thrown + 15, drop(158, 354, tiny, PLUNK))
+    post.go(-70, 360, 4, floating, 4, 2)
+    gone_at = thrown + len(post.frames)
+    post_at = lambda frame: (post.frames[max(0, min(frame - thrown, len(post.frames) - 1))][0][0][1] + 30, 340)
+    gull = Actor(770, 90).go(300, 130, 8, soar, 1, 2).go(-110, 300, 8, soar, 1, 2)  # It has seen that.
+    event.lay(thrown + 6, gull)
+    crab.watch(16, post_at).wave(24, (-2, 0)).watch(gone_at - crab.now - 4, post_at, 4)
+    crab.rest(8, (0, 0)).to(372, 326, 4).rest(8, (0, 1))
+    for index in range(36):  # Is it here yet?
+        crab.pose(0, (0, 1)[index // 4 % 2], (-2, 0) if index > 20 else (0, 0), sound=CLICK if index % 8 == 0 else None)
+    comes_ = crab.now - 30
+    post.gone(comes_ - gone_at).go(286, 344, 5, floating, 4, 2)
+    crab.rest(6, (-2, 0), stalk=7).hop(2, 11, (-2, 0)).to(326, 326, 5, 3, (-2, 0))
+    while crab.now < thrown + len(post.frames):
+        crab.pose(0, (1, 2)[crab.now // 4 % 2], (-2, 1), 4)
+    crab.picks_up(flasks[0], (286, 344))
+    crab.to(388, 326, 5, 3)
+    crab.sets_down((338, 327))
+    opened = crab.now
+    crab.rest(6, (-2, 1))
+    rolled, half, sheet = (once(reply, stage) for stage in range(3))
+    for index in range(1, 19):  # Out of its neck, and up.
+        out, up = min(1, index / 7), max(0, min(1, (index - 7) / 11))
+        crab.pose(0, (0, 11) if up > 0.6 else 0, (-2 + 2 * up, 1 - 3 * up))
+        aside = max(0, (up - 0.75) * 4)  # Past his eyes, and then over them.
+        x, y = 352 + 22 * out - 16 * min(1, up * 3) * (1 - aside) + 14 * aside, 325 - (HELD - 1) * up
+        part = once(comes_out, rolled, max(3, min(SPRITES[rolled].shape[1], round(x + 11 - 364)))) if not up else rolled
+        crab.adds(at(part, x, y)).claws_at(-1, x - crab.x + 2, min(-4, y - crab.y + 3))
+    crab.carries = rolled
+    crab.rest(3, (0, -2), claws=3)
+    crab.carries = half
+    crab.rest(4, (0, -2), claws=3)
+    crab.carries = sheet
+    crab.rest(66, (0, -2), claws=3).rest(18, (0, -2), claws=3, stalk=5).rest(18, (0, -1), claws=3, lids=3)
+    laughs = crab.now - 34
+    gull = Actor(-110, 190).go(150, 130, 7, soar, 1, 2).go(780, 90, 7, soar, 1, 2)
+    gull.frames[46] = gull.frames[46][0], CRY
+    gull.frames[66] = gull.frames[66][0], CRY
+    event.lay(laughs, gull)
+    balls = [once(paper_ball, turn) for turn in range(4)]
+    event.hear(crab.now, CRUNCH)
+    crab.carries = half
+    crab.rest(4, (0, -2), claws=3, lids=3)
+    crab.carries = balls[0]
+    crab.rest(5, (0, -2), claws=3, lids=3)
+    gull_at = lambda frame: (gull.frames[max(0, min(frame - laughs, len(gull.frames) - 1))][0][0][1] + 20, 110)
+    while gull_at(crab.now)[0] < 300:
+        crab.pose(0, 3, ((gull_at(crab.now)[0] - crab.x) / 60, -2), 3, 3)
+    crab.carries = None
+    hurled = crab.now
+    ball = Actor(388, 326 - HELD)
+    for index in range(1, 31):  # And it misses.
+        share = index / 30
+        ball.x, ball.y = 388 - 236 * share, 326 - HELD + (28 + HELD) * share - 190 * math.sin(math.pi * share)
+        ball.show(balls[index // 2 % 4])
+    event.lay(hurled, ball)
+    event.lay(hurled + 30, drop(152, 354, tiny, PLIP))
+    crab.hop(1, 8, (-1, -2)).watch(24, gull_at, 4).rest(14, (-2, 0), lids=1)
+    lifted = crab.now
+    crab.picks_up(flasks[0], (338, 327))
+    crab.stows().to(*D)
+    event.lay(thrown, post)
+    event.lay(opened, Actor(338, 327).wait(lifted - opened, [flasks[0]]))
+    event.lay(0, crab)
+    event.star = crab
+
+    # A castle for a king. Somebody moves in, and then the sea does.
+    event = found["moved in"] = Event()
+    castles_, flags = [once(big_castle, stage) for stage in range(7)], [once(small_flag, phase) for phase in range(3)]
+    place_x, place_y = 532, 331
+    crab = Crab(*D).rest(8).to(470, 327, 5)
+    built = []
+    for stage in range(5):
+        crab.dig(20, (2, 1)).rest(5, (2, -stage // 3), stalk=stage)
+        built.append(crab.now)
+    crab.hop(2, 11, (2, -1)).rest(8, (2, -1)).to(452, 327, 4).rest(20, (-1, 0), lids=2, claws=3)  # Isn't he good?
+    pile = Actor(place_x, place_y)
+    pile.gone(built[0] - 16)
+    comes_up(pile, castles_[0], 16)
+    for stage, until in enumerate(built[1:], 0):
+        pile.wait(until - len(pile.frames), [castles_[stage]])
+    flag_from = built[4] + 4
+    crowns = {4: 46, 5: 31, 6: 16, 0: 8}
+    small = Actor(*home)
+    moves_ = crab.now - 40
+    event.lay(moves_, drop(*home, tiny, PLIP))
+    comes_up(small, mini(0, 0, -1), 14)
+    scurries(small, 590, 330, 4)
+    scurries(small, place_x, place_y + 2, 4).wait(5, [mini(0, 3, 0)])
+    doorway = lambda deep: once(in_door, mini(0, 0, 0), deep)
+    for index in range(15):
+        small.frames.append(([at(doorway(round(index * 1.7)), place_x, place_y)], None))
+    small.gone(4)
+    small.y = place_y - crowns[4] - 2
+    for index in range(1, 11):  # What a view!
+        part = dipped(mini(0, 0, -1), small.y + 20 - index * 2, small.y)
+        small.frames.append(([at(part, small.x, small.y + 20 - index * 2)] if part else [], None))
+    small.wait(10, [mini(0, 0, -1)])
+    up_there = moves_ + len(small.frames)
+    crab.rest(max(1, up_there - crab.now - 14), (-1, 0)).rest(12, (2, -1)).rest(12, (2, -2), stalk=7)
+    crab.hop(1, 10, (2, -2)).rages(26, (2, -1)).rest(14, (2, -1), lids=3)
+    while moves_ + len(small.frames) < crab.now:
+        small.show(mini(0, (1, 2)[len(small.frames) // 5 % 2], -1))
+    waves = []
+    for count, (reach, look) in enumerate(((58, (2, 1)), (84, (2, 1)), (96, (2, 1)))):
+        begins = crab.now
+        waves.append((begins, reach))
+        event.hear(begins, WASH)
+        for index in range(36):
+            share = index / 35
+            crab.pose(index // 3 % 2 if count and index < 9 else 0, 3 if 8 < index < 20 else 0, look, 6 if index < 24 else 2, rise=0)
+            if count == 1 and index < 9:
+                crab.x -= 2
+            kind = (4, 5, 6)[count] if share < 0.5 else (5, 6, 0)[count]
+            small.y = place_y - crowns[kind] - (2 if kind in (4, 5) else 0)
+            if count < 2 or share < 0.5:
+                small.show(mini(0, 3 if 0.4 < share < 0.7 else (1, 2)[index // 5 % 2], -1, 0))
+    levels = []
+    for begins, reach in waves:
+        for index in range(36):
+            levels.append((begins + index, reach * math.sin(math.pi * index / 35)))
+    first = waves[0][0]
+    pile.wait(first + 18 - len(pile.frames), [castles_[4]])
+    pile.wait(4, [castles_[5]], sound=THUD).wait(32, [castles_[5]])
+    pile.wait(4, [castles_[6]], sound=THUD).wait(32, [castles_[6]])
+    pile.wait(4, [castles_[0]])
+    comes_up(pile, castles_[0], 12, -1)
+    sails = moves_ + len(small.frames)
+    for index in range(70):  # There it goes, and it has never had so much fun.
+        small.x = place_x + 2.6 * index
+        small.y = place_y + min(9, index * 0.5) + 2 * math.sin(index / 5)
+        part = dipped(mini(0, 1, 1), small.y, round(place_y + min(9, index * 0.5)) - 3)
+        small.show(part)
+    flag = Actor(place_x, 0)
+    for frame in range(flag_from, sails + 70):
+        index = frame - moves_
+        spot = (place_x, place_y - 50)
+        if frame >= first and index < len(small.frames) and small.frames[index][0]:
+            number, x, y, left = small.frames[index][0][0]
+            x, y = place_of(small.frames[index][0][0])
+            spot = x + 12, y - 15
+        elif frame >= up_there - 20:
+            spot = place_x + 12, place_y - 50
+        flag.frames.append(([at(flags[frame // 5 % 3], *spot)], None))
+    crab.rest(10, (2, 0), stalk=5).rest(12, (2, 1), lids=1)
+    crab.wave(36, (2, 0), 5, (0, 2)).rest(16, (2, 0)).rest(14, (0, 0), lids=1).to(*D)
+    event.lay(0, pile)
+    event.lay(flag_from, flag)
+    event.lay(moves_, small)
+    for frame, level in levels:
+        wave = once(washes_in, round(level / 4) * 4)
+        if wave is not None:
+            event.lay(frame, Actor(0, 0).wait(1, [wave]))
+    event.lay(0, crab)
+    event.star = crab
+
+    # A bed in the air. It looks so easy.
+    event = found["hammock"] = Event()
+    post_, bundle = once(net_pole), once(net_bundle)
+    post_x, hook_x, hook_y = 316, 447, 240
+    nets = {}  # In each frame where its far end is, how deep it hangs, and whether he's in it.
+    crab = Crab(*D).rest(6).fetches(post_, bundle).to(350, 326, 5.5, 3)
+    crab.sets_down((post_x, 329), (384, 328))
+    stands_ = crab.now
+    for index in range(16):
+        crab.pose(0, (2, 0)[index // 4 % 2], (-2, -1), sound=CLICK if index % 8 == 4 else None)
+    takes = crab.now
+    crab.picks_up(bundle, (384, 328))
+    crab.carries = None
+    ties = crab.now
+    for index in range(1, 27):
+        share = index / 26
+        crab.x = 350 + 72 * share
+        rise = 20 * math.sin(math.pi * min(1, (index - 20) / 6) / 2) if index > 20 else 0
+        crab.pose(1 + index // 2 % 2, (0, 11), (2, -1), rise=rise)
+        end = (crab.x + 24, 326 - 42 - rise) if index < 26 else (hook_x, hook_y)
+        nets[crab.now - 1] = end[0] - post_x, end[1] - hook_y, 12 + 14 * share, False
+        crab.claws_at(1, 23, -38)
+    full, loose = (hook_x - post_x, 0), 24
+
+    def lies(count, sag=loose, inside=True, move=None, **more):
+        """He's in it, or beside it. move: what else happens in each frame."""
+        for index in range(count):
+            deep = sag(index) if callable(sag) else sag
+            nets[crab.now] = *full, deep, inside
+            if inside:
+                crab.y = hook_y + deep + 3
+            if move:
+                move(index)
+            else:
+                crab.pose(**{key: value(index) if callable(value) else value for key, value in more.items()})
+
+    bed_x = (post_x + hook_x) / 2
+
+    def climbs(slow=1):
+        x0, y0 = crab.x, 326
+        count = round(10 * slow)
+        for index in range(1, count + 1):
+            share = index / count
+            nets[crab.now] = *full, loose if share < 0.9 else loose + 6, False
+            crab.x, crab.y = x0 + (bed_x - x0) * share, y0 + (hook_y + loose + 3 - y0) * share - 24 * math.sin(math.pi * share)
+            crab.pose(index % 2, 3, (0, -1))
+
+    def turns(count, start, end, x0, y0, x1, y1, high=0, sag=lambda share: loose):
+        """Round its middle, through the air."""
+        for index in range(1, count + 1):
+            share = index / count
+            nets[crab.now] = *full, sag(share), False
+            crab.x, crab.y = x0 + (x1 - x0) * share, y0 + (y1 - y0) * share * share - high * math.sin(math.pi * share)
+            crab.show(once(crab_turned, index // 2 % 2, 3, round((start + (end - start) * share) / 15) * 15, True))
+
+    swings = lambda index: loose + 5 * math.exp(-index / 6) * math.cos(index / 2)
+    lies(8, inside=False, look=(0, -1))
+    crab.to(bed_x + 44, 326, 4)
+    for frame in range(max(nets) + 1, crab.now):
+        nets[frame] = *full, loose, False
+    climbs()
+    lies(16, swings, look=(0, 0), claws=3, stalk=3)
+    lies(8, look=lambda index: (2, 1), lids=0, stalk=4)
+    turns(10, 0, -180, bed_x, hook_y + loose - 12, bed_x + 34, 313, 8)  # Out again, at the other side.
+    event.hear(crab.now - 1, THUD)
+    for index in range(16):
+        nets[crab.now] = *full, loose, False
+        crab.show(once(crab_turned, 1 + index // 2 % 2, 3, -180, True))
+    turns(6, -180, -360, crab.x, 313, crab.x, 311, 10)
+    crab.y = 326
+    lies(10, inside=False, look=(-2, -1), lids=3)
+    climbs()
+    lies(12, swings, look=(0, 0), claws=3, stalk=3)
+    for index in range(1, 9):  # And now it's the one on top.
+        share = index / 8
+        nets[crab.now] = *full, loose + 4, False
+        crab.x, crab.y = bed_x + 20 * math.sin(math.pi * share), hook_y + loose - 12 + 30 * share
+        crab.show(once(crab_turned, 0, 3, round(180 * share / 15) * 15, True))
+    for index in range(26):
+        nets[crab.now] = *full, loose + 4, False
+        crab.x = bed_x + 4 * math.sin(index / 4)
+        crab.show(once(crab_turned, 0, (3, 0)[index // 9 % 2], 180 + round(math.sin(index / 4)) * 15, True))
+    turns(8, 180, 360, bed_x, hook_y + loose + 18, bed_x + 40, 311, 0)
+    event.hear(crab.now - 1, THUD)
+    crab.y = 326
+    lies(16, inside=False, look=(-2, -1), lids=3)
+    climbs(1.6)
+    lies(14, swings, look=(0, 1), stalk=2)
+    lies(10, look=(0, 0), lids=1)
+    dozes = crab.now
+    event.hear(dozes + 6, SNORE)
+    breathes = lambda index: loose + 1.5 * math.sin(index / 7)
+    lies(58, breathes, look=(0, 0), lids=2)
+    hit = crab.now
+    event.hear(hit, THUD)
+    lies(4, lambda index: loose + 6 + index * 3, look=(0, -1), low=5)
+    turns(18, 0, 720, bed_x, hook_y + loose, 232, 340, 76, lambda share: loose + 14 * math.exp(-share * 5) * math.cos(share * 16))
+    event.lay(crab.now - 1, drop(232, 350, middle, SPLASH))  # That far.
+    crab.x, crab.y = 232, 350
+    for deep in (34, 34, 32, 28, 24, 20, 18, 16, 16, 16):
+        for _ in range(2):
+            crab.show(once(crab_in, deep, 0, (0, 0), 0))
+    crab.swim(286, 340, 4).wade(326, 326).shake()
+    crab.rest(8, (2, -2), stalk=6)
+    crab.rages(24, (2, -2)).rest(10, (2, -1), lids=3)
+    # It was the gull.
+    fell = hit - 12
+    hangs = Actor(408, 170)  # Behind the leaves, until it slips.
+    for index in range(1, 13):
+        hangs.y = 170 + 22 * index / 12
+        hangs.show(nuts[0])
+    hangs.wait(8, [nuts[0], nuts[1], nuts[0], nuts[7]], 3)
+    nut = Actor(408, 192)
+    for index in range(1, 13):
+        share = index / 12
+        nut.x, nut.y = 408 + (bed_x - 408) * share, 192 + (hook_y + loose - 30 - 192) * share * share
+        nut.show(nuts[index // 2 % 8])
+    for index in range(1, 15):  # Off his head, and into the sea.
+        share = index / 14
+        nut.x, nut.y = bed_x + 30 * share, hook_y + loose - 30 + (356 - hook_y - loose + 30) * share * share - 34 * math.sin(math.pi * share)
+        nut.show(nuts[index // 2 % 8])
+    event.lay(fell - 20, hangs, far=True)
+    event.lay(hit + 14, drop(bed_x + 30, 356, middle, PLUNK))
+    gull = Actor(810, 60).go(424, 148, 7, flap, 1)
+    gull_from = fell - 34 - len(gull.frames)
+    look_around(gull, "ahead", "down", "down")
+    while gull_from + len(gull.frames) < hit + 10:
+        gull.show(stand["down"])
+    look_around(gull, "call", "ahead")
+    while gull_from + len(gull.frames) < crab.now - 20:
+        gull.show(stand["ahead"])
+    gull.show(stand["call"], CRY)
+    gull.wait(10, [stand["call"]])
+    gull.go(600, 90, 7, flap, 1).go(820, 50, 8, soar, 1)
+    settles(gull)
+    crab.to(422, 326, 6, 0, (2, 0))
+    unties = crab.now
+    for frame in range(max(nets) + 1, unties):
+        nets[frame] = *full, loose, False
+    for index in range(1, 25):
+        share = index / 24
+        rise = 20 * math.cos(math.pi * index / 12) if index < 6 else 0
+        crab.x = 422 - 72 * share
+        crab.pose(1 + index // 2 % 2, (0, 11), (-2, 0), rise=rise, lids=1)
+        crab.claws_at(1, 23, -38)
+        nets[crab.now - 1] = crab.x + 24 - post_x, 326 - 42 - rise - hook_y, 26 - 14 * share, False
+    crab.carries = bundle
+    crab.rest(4, (-2, 0), claws=3)
+    pulls = crab.now
+    crab.picks_up(post_, (post_x, 329), other=bundle)
+    crab.stows().to(*D)
+    event.lay(stands_, Actor(post_x, 329).wait(pulls - stands_, [post_]))
+    event.lay(stands_, Actor(384, 328).wait(takes - stands_, [bundle]))
+    for frame, (across, down, sag, _) in sorted(nets.items()):
+        event.lay(frame, Actor(post_x, hook_y).wait(1, [once(hammock, round(across), round(down), round(sag))]))
+    event.lay(gull_from, gull)
+    event.lay(0, crab)
+    for frame, (across, down, sag, inside) in sorted(nets.items()):
+        if inside:
+            event.lay(frame, Actor(post_x, hook_y).wait(1, [once(hammock, round(across), round(down), round(sag), True)]))
+    event.lay(fell, nut)
     event.star = crab
 
     for name, event in found.items():
@@ -6136,7 +6692,7 @@ DAY = ["wakes", "wash", "breakfast", "jog", "gull", "butterfly", "fishing", "div
        "blanket", "night light", "sleepwalks", "dolphins at night", "snail at night", "nut at night", "whale at night", "bubble at night",
        "finds a fan", "finds a horn", "finds a hat", "finds long hair", "finds a weight", "finds a disc", "finds the future",
        "paints", "plays", "hides", "surfs", "big fish", "fish for the gull", "fish to go",
-       "mask", "weights", "finds somebody", "copied", "robbed", "airplane", "smoke signals", "telescope"]
+       "mask", "weights", "finds somebody", "copied", "robbed", "airplane", "smoke signals", "telescope", "answered", "moved in", "hammock"]
 STANDS = {1: "a", 2: "a", 3: "a", 4: "b", 5: "b", 6: "b", 7: "c", 8: "c", 9: "d", 10: "d", 11: "e", 12: "f", 13: "a", 14: "a", 15: "a", 16: "c"}
 
 

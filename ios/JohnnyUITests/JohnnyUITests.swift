@@ -119,7 +119,14 @@ final class JohnnyUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         app.launch()
         XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20), app.debugDescription)
-        sleep(1)
+        if turns {  // On a slow machine it takes a while to turn.
+            let isCentered = NSPredicate { [app] _, _ in
+                abs(app.buttons["add-files"].frame.midX - app.frame.midX) < 5
+            }
+            _ = XCTWaiter.wait(for: [expectation(for: isCentered, evaluatedWith: nil)], timeout: 10)
+        } else {
+            sleep(1)
+        }
         snap("island-title-again")
         if turns {
             XCTAssertEqual(app.buttons["add-files"].frame.midX, app.frame.midX, accuracy: 5)
