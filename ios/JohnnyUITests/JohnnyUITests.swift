@@ -399,6 +399,9 @@ final class JohnnyUITests: XCTestCase {
             XCTAssertTrue(item(last).isSelected, app.debugDescription)
             if look == "Old Monitor" { snap("look-menu") }
             item(look).tap()
+            // A slow simulator can miss a tap while its menu still moves. The
+            // next round checks that this look was really chosen.
+            if !item(look).waitForNonExistence(timeout: 4) { item(look).tap() }
             sleep(1)
             snap("look-\(look)-chosen")
             // Or the controls may hide just as the next round taps them.
