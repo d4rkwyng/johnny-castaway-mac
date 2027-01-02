@@ -148,6 +148,13 @@ struct SessionPlanner {
             scene.suits(limits.place) && !(settings.tide == nil && limits.tide == .low && scene.is(.touchesWater))
         }
         if !(opening + chosen).allSatisfy(fits) || pool.filter(fits).count < part.count { limits = other }
+        // At low tide, or with the island far to one side, little suits it. Once
+        // that was all on, it's the usual place and tide again.
+        let rested = pool.filter { lastShown($0) < progress.dayScenes.count - IslandDay.betweenQuiet }
+        if !isNight, rested.filter(fits).count < part.count * 2,
+           (opening + chosen).allSatisfy({ $0.suits(Self.usualPlace) }) {
+            limits = Limits(place: Self.usualPlace, tide: settings.tide ?? .high)
+        }
         if pool.filter(fits).count < part.count, (opening + chosen).allSatisfy({ $0.suits(Self.usualPlace) }) {
             limits = Limits(place: Self.usualPlace, tide: settings.tide ?? .high)
         }
@@ -172,7 +179,9 @@ struct SessionPlanner {
                 scenes.append(scene)
             }
         } else {
-            let quiet = IslandDay.quiet.compactMap(SceneCatalog.scene).filter(fits)
+            let quiet = IslandDay.quiet.compactMap(SceneCatalog.scene).filter {
+                fits($0) && (lastShown($0) < 0 || lastShown($0) < progress.dayScenes.count - IslandDay.betweenQuiet)
+            }
             for (number, scene) in chosen.enumerated() {
                 scenes.append(scene)
                 guard number % 2 == 1, let between = pick(from: quiet) else { continue }
