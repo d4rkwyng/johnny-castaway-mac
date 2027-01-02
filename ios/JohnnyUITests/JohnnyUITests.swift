@@ -119,7 +119,14 @@ final class JohnnyUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         app.launch()
         XCTAssertTrue(app.buttons["add-files"].waitForExistence(timeout: 20), app.debugDescription)
-        sleep(1)
+        if turns {  // On a slow machine it takes a while to turn.
+            let isCentered = NSPredicate { [app] _, _ in
+                abs(app.buttons["add-files"].frame.midX - app.frame.midX) < 5
+            }
+            _ = XCTWaiter.wait(for: [expectation(for: isCentered, evaluatedWith: nil)], timeout: 10)
+        } else {
+            sleep(1)
+        }
         snap("island-title-again")
         if turns {
             XCTAssertEqual(app.buttons["add-files"].frame.midX, app.frame.midX, accuracy: 5)
@@ -267,17 +274,25 @@ final class JohnnyUITests: XCTestCase {
 
     private func pickerCloses() -> Bool {
         let open = app.buttons["Open"].firstMatch
-        guard open.waitForExistence(timeout: 2) else { return true }
-        for _ in 0..<3 where open.exists {
-            if open.isEnabled {
-                if open.isHittable { open.tap() }
-            } else if let picked, picked.exists, picked.isHittable {
-                picked.tap()
-                continue
+        if !open.waitForExistence(timeout: 2), isPickerGone() { return true }
+        for _ in 0..<3 {
+            if open.exists {
+                if open.isEnabled {
+                    if open.isHittable { open.tap() }
+                } else if let picked, picked.exists, picked.isHittable {
+                    picked.tap()
+                    continue
+                }
             }
-            if open.waitForNonExistence(timeout: 4) { return true }
+            if open.waitForNonExistence(timeout: 4), isPickerGone() { return true }
         }
-        return !open.exists
+        return !open.exists && isPickerGone()
+    }
+
+    /// While it loads, the picker can be without its button for a moment. It's only
+    /// closed when the file is gone too.
+    private func isPickerGone() -> Bool {
+        picked?.waitForNonExistence(timeout: 4) ?? true
     }
 
     /// Opens the picker once more, in the folder used last.
@@ -384,6 +399,9 @@ final class JohnnyUITests: XCTestCase {
             XCTAssertTrue(item(last).isSelected, app.debugDescription)
             if look == "Old Monitor" { snap("look-menu") }
             item(look).tap()
+            // A slow simulator can miss a tap while its menu still moves. The
+            // next round checks that this look was really chosen.
+            if !item(look).waitForNonExistence(timeout: 4) { item(look).tap() }
             sleep(1)
             snap("look-\(look)-chosen")
             // Or the controls may hide just as the next round taps them.

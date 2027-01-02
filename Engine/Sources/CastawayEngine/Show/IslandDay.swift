@@ -22,7 +22,9 @@ enum IslandDay {
     static let sleeping = ids(40, 41, 42, 43, 51, 52, 53, 54, 55, 56, 57, 58)
     static let sleepsPerSession = 5
     /// Little things to do after every other scene, so the day isn't in a hurry.
-    static let quiet = ids(45, 46, 47, 48, 49)
+    static let quiet = ids(45, 46, 47, 48, 49, 74, 76)
+    /// How many other scenes come before one of them is on again.
+    static let betweenQuiet = 28
 
     /// How strong red, green and blue are in the light of a part of the day.
     struct Light: Equatable, Sendable {
@@ -151,25 +153,37 @@ enum IslandDay {
         Scene(file, 70, "Fishes up something big", from: .d, to: .d, shift: 0...0, [.touchesWater]),
         Scene(file, 71, "Fishes, and the gull has dinner", from: .d, to: .d, shift: 0...0, [.touchesWater]),
         Scene(file, 72, "Fishes, and the gull does too", from: .d, to: .d, shift: 0...0, [.touchesWater]),
+        Scene(file, 73, "Dives with a mask", from: .d, to: .d, shift: -103...40, [.touchesWater]),
+        Scene(file, 74, "Lifts weights", from: .d, to: .d, shift: -272...40),
+        Scene(file, 75, "Finds somebody in a shell", from: .d, to: .d, shift: -272...40, [.touchesWater]),
+        Scene(file, 76, "Is copied", from: .d, to: .d, shift: -272...40),
+        Scene(file, 77, "Loses its lunch", from: .d, to: .d, shift: -272...40, [.touchesWater]),
+        Scene(file, 78, "Sees an airplane", from: .d, to: .d, shift: -272...40),
+        Scene(file, 79, "Sends smoke signals", from: .d, to: .d, shift: -272...40),
+        Scene(file, 80, "Looks at the stars", from: .d, to: .d, shift: -272...40, [.night]),
+        Scene(file, 81, "Gets an answer", from: .d, to: .d, shift: 0...0, [.touchesWater]),
+        Scene(file, 82, "Builds a big castle for somebody", from: .d, to: .d, shift: -272...40, [.touchesWater]),
+        Scene(file, 83, "Gets into a hammock", from: .d, to: .d, shift: -103...40, [.touchesWater]),
     ]
     /// Of these, one in a session is enough.
-    static let alike: [Set<SceneID>] = [Set(ids(8, 35, 36)), Set(ids(15, 37, 38)), Set(ids(39, 67, 68)), Set(ids(7, 30, 70, 71, 72)), finds]
+    static let alike: [Set<SceneID>] = [Set(ids(8, 35, 36)), Set(ids(15, 37, 38)), Set(ids(39, 68)), Set(ids(7, 30, 70, 71, 72)),
+        Set(ids(46, 67)), Set(ids(19, 20, 81)), Set(ids(14, 82)), Set(ids(23, 79)), finds]
     /// What the sea brings. This many other scenes come between two of them,
     /// which is about three sessions.
-    static let finds = Set(ids(33, 34, 50, 59, 60, 61, 62, 63, 64, 65))
+    static let finds = Set(ids(33, 34, 50, 59, 60, 61, 62, 63, 64, 65, 75))
     static let betweenFinds = 20
     static let byID = Dictionary(uniqueKeysWithValues: scenes.map { ($0.id, $0) })
 
     /// What it may do at any time while it's light.
     private static let anytime = ids(
         4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 50,
-        59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72)
+        59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 75, 77, 78, 79, 81, 82, 83)
     static let parts: [Part] = [
         Part(name: "morning", sky: 0, opening: ids(1), pool: ids(2, 3) + anytime, count: 5, early: Set(ids(2, 3))),
         Part(name: "midday", sky: 1, pool: anytime, count: 5),
         Part(name: "afternoon", sky: 1, pool: anytime, count: 5),
         Part(name: "evening", sky: 2, pool: ids(23, 25) + anytime, count: 5, late: Set(ids(25))),
-        Part(name: "night", sky: nil, pool: ids(23, 24, 26, 27, 28, 39, 45, 47), count: 1),
+        Part(name: "night", sky: nil, pool: ids(23, 24, 26, 27, 28, 39, 45, 47, 79, 80), count: 1),
     ]
 
     private static func ids(_ numbers: Int...) -> [SceneID] { numbers.map { SceneID(file, $0) } }

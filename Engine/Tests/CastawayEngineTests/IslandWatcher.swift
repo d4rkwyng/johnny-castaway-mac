@@ -196,6 +196,14 @@ struct IslandWatcher {
                 }
             }
 
+            // It walks behind the palm, sinks into the sand or dives, but it isn't gone at once.
+            let crabBefore = before.filter(\.isCrab).max { $0.seen < $1.seen }
+            func stands(_ crab: Thing) -> Bool {
+                crab.seen >= 300 && crab.box.bottom - crab.box.top >= 30 && crab.foot > palm.y - 20
+                    && (palm.x - 190...palm.x + 90).contains(crab.middle.x)
+            }
+            if let crabBefore, crab == nil, stands(crabBefore) { note(.vanishes, "the crab", crabBefore.middle) }
+            if let crab, crabBefore == nil, !isNew, update > sceneBegan + 1, stands(crab) { note(.appears, "the crab", crab.middle) }
             if let crab, crab.seen >= 40 {
                 lastSeenCrab = update
             } else if update - lastSeenCrab == longest(show.currentScene) + 1 {

@@ -38,9 +38,14 @@ final class ClippingTests: XCTestCase {
 
     // MARK: What is meant to be so
 
-    /// In its nap (13) it's under a heap of sand with a gull on it, and for hide and seek (68) it digs itself in.
+    /// In its nap (13) it's under a heap of sand with a gull on it, for hide and seek (68) it digs itself in, with its
+    /// mask (73) it dives, and under its weights (74) it has to dig itself out.
     private static func longestAway(_ scene: SceneID?) -> Int {
-        scene == SceneID("CRAB", 13) || scene == SceneID("CRAB", 68) ? 120 : 45
+        switch scene {
+        case SceneID("CRAB", 73): return 300
+        case SceneID("CRAB", 13), SceneID("CRAB", 68), SceneID("CRAB", 74): return 120
+        default: return 45
+        }
     }
 
     /// By size, because the numbers of the pictures change whenever one is added.
@@ -49,6 +54,7 @@ final class ClippingTests: XCTestCase {
         "18 × 18", "13 × 17", // notes
         "63 × 53", // what it dreams of or says
         "15 × 15", "13 × 13", "25 × 25", // bubbles
+        "95 × 111", // what it sees in its telescope
     ]
 
     private static func isAtThePalm(_ fault: IslandWatcher.Fault) -> Bool { abs(fault.place.x - fault.palm.x) < 50 }
@@ -70,12 +76,20 @@ final class ClippingTests: XCTestCase {
              (.vanishes, 15), (.vanishes, 25), (.vanishes, 37), (.vanishes, 38):
             return isAtThePalm(fault)
         case (.vanishes, 22): return isSize("83 × 9") // A log becomes part of the raft.
-        case (.vanishes, 23), (.vanishes, 28): return isSize("39 × 11") // The crab has buried what is left of the fire.
+        case (.vanishes, 23), (.vanishes, 28), (.vanishes, 79): return isSize("39 × 11") // The crab has buried what is left of the fire.
         case (.appears, 51): return isSize("88 × 47") // A leaf comes off the palm.
         case (.appears, 56): return isSize("17 × 17") // So does a nut.
         case (.appears, 66): return isAtThePalm(fault) // The easel is large, and comes up and goes down faster than other things.
         case (.vanishes, 66): return isSize("53 × 63") // The painting changes.
         case (.wrongOrder, 67): return fault.what.contains(" × 34 behind") // It stands on its drawing in the sand.
+        case (.appears, 60), (.vanishes, 60): return isSize("16 × 25") // It turns the horn round.
+        case (.appears, 73): return isSize("35 × 22") && isAtThePalm(fault) // The mask comes up behind the palm.
+        case (.appears, 74), (.vanishes, 74):
+            return ["15 × 12", "9 × 15", "80 × 6", "73 × 6"].contains(where: isSize) // It lets go of its weights, sinks into the sand, and comes out beside them.
+        case (.wrongOrder, 74): return isSize("95 × 21") // It stands behind them.
+        case (.wrongOrder, 80): return isSize("56 × 44") || isSize("57 × 50") // The gull sits on the telescope, in front of it all.
+        case (.appears, 81), (.vanishes, 81): return isSize("23 × 10") || isSize("17 × 16") // It unrolls a letter, and makes a ball of it.
+        case (.wrongOrder, 83): return isSize("134 × ") // The hammock hangs in front of it all.
         default: return false
         }
     }

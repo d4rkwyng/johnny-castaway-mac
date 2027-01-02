@@ -136,7 +136,7 @@ final class SampleIslandTests: XCTestCase {
     /// app for one session and closes it again.
     func testFindsAreFarApart() throws {
         let files = try SampleIsland.load(from: folder).files
-        let finds = Set([33, 34, 50, 59, 60, 61, 62, 63, 64, 65].map { SceneID("CRAB", $0) })
+        let finds = Set([33, 34, 50, 59, 60, 61, 62, 63, 64, 65, 75].map { SceneID("CRAB", $0) })
         var settings = ShowSettings()
         settings.showsIntro = false
         settings.light = .alwaysDay
