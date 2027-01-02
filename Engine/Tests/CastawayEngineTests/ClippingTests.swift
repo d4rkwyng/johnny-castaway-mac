@@ -42,7 +42,7 @@ final class ClippingTests: XCTestCase {
     /// mask (73) it dives, and under its weights (74) it has to dig itself out.
     private static func longestAway(_ scene: SceneID?) -> Int {
         switch scene {
-        case SceneID("CRAB", 73): return 700
+        case SceneID("CRAB", 73): return 300
         case SceneID("CRAB", 13), SceneID("CRAB", 68), SceneID("CRAB", 74): return 120
         default: return 45
         }
@@ -84,7 +84,8 @@ final class ClippingTests: XCTestCase {
         case (.wrongOrder, 67): return fault.what.contains(" × 34 behind") // It stands on its drawing in the sand.
         case (.appears, 60), (.vanishes, 60): return isSize("16 × 25") // It turns the horn round.
         case (.appears, 73): return isSize("35 × 22") && isAtThePalm(fault) // The mask comes up behind the palm.
-        case (.appears, 74), (.vanishes, 74): return true // It lets go of its weights, sinks into the sand, and comes out beside them.
+        case (.appears, 74), (.vanishes, 74):
+            return ["15 × 12", "15 × 28", "16 × 28", "80 × 6", "73 × 6"].contains(where: isSize) // It lets go of its weights, sinks into the sand, and comes out beside them.
         case (.wrongOrder, 74): return isSize("95 × 21") // It stands behind them.
         case (.wrongOrder, 80): return isSize("56 × 44") // The gull sits on the telescope, in front of it all.
         default: return false
