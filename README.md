@@ -295,21 +295,6 @@ All of this is on the crab's island. Johnny's show hasn't changed.
   scenes, things it carried appeared or vanished in full view, and whales swam in
   front of the holiday decorations.
 
-## New in 0.5.0
-
-- **The crab's island.** The app and the screensaver now play something before
-  you have the original files: an island we drew ourselves. A crab gets up, fishes,
-  dives from the palm, cooks, tries to impress another crab and goes to bed, while
-  the light goes from morning to night. [More about it](#the-crabs-island)
-- **A play bar.** Move the mouse over the app's window to go back or skip a day,
-  pause, fast forward, turn the sound off and change the look. The keys still work.
-- S turns the app's sound on and off.
-- **File → Remove Game Files…** deletes the app's and the screensaver's copies.
-- More of the show matches the original:
-  - Johnny also fishes at low tide, and low tide can come wherever the island is.
-  - On three of the story's days, the island isn't always in the same place.
-  - A new day of the story begins at 9 in the morning instead of at midnight.
-
 The [releases](https://github.com/d4rkwyng/johnny-castaway-mac/releases) list what changed in
 earlier versions. The engine has been our own since 0.4.0.
 
